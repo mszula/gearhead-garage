@@ -22,7 +22,6 @@
 #include "common/debug.h"
 #include "graphics/managed_surface.h"
 
-#include "gearhead/car.h"
 #include "gearhead/gearhead.h"
 #include "gearhead/gfx.h"
 #include "gearhead/input.h"
@@ -64,8 +63,7 @@ void CreditsScreen::init() {
 void CreditsScreen::show() {
 	g_engine->_jukebox->playTrack(2);
 	g_engine->_gfx->blit(kPageBoth, *_background, 0, 0);
-	g_engine->_input->setRoot(this);
-	g_engine->_input->setKeyTarget(this);
+	g_engine->_input->activateScreen(this);
 	refresh();
 }
 
@@ -80,59 +78,6 @@ void CreditsScreen::onBack(Button *b) {
 
 void CreditsScreen::back() {
 	g_engine->_signIn->activate(true);
-}
-
-// ---------------------------------------------------------------- WorkShop (placeholder)
-
-WorkShopScreen::WorkShopScreen() : _background(nullptr), _car(nullptr) {
-}
-
-WorkShopScreen::~WorkShopScreen() {
-	delete _car;
-}
-
-void WorkShopScreen::init() {
-	setRect(0, 0, 640, 480);
-	_background = g_engine->_res->getImage("WorkShop.tga");
-	addChild(&_carView);
-}
-
-void WorkShopScreen::activate() {
-	debugC(1, kDebugGame, "Setting WorkShop Active..");
-	g_engine->_jukebox->stopTrack(); // the workshop has no music
-	Gfx *gfx = g_engine->_gfx;
-	gfx->blit(kPageBoth, *_background, 0, 0);
-	drawMechanicHud();
-
-	// Until the job dialogs exist: show the car of the job the original would offer
-	delete _car;
-	_car = nullptr;
-	Mechanic *m = g_engine->_mechanic;
-	const Job *job = m ? g_engine->_jobs.pickNext(*m, g_engine->_cars) : nullptr;
-	if (job) {
-		debugC(1, kDebugGame, "Job %d offered: car %d, fee %.2f", job->id, job->carId, job->fee);
-		_car = job->createCar(g_engine->_cars, g_engine->_rnd);
-	}
-	_carView.setCar(_car, 0);
-
-	g_engine->_input->setRoot(this);
-	g_engine->_input->setKeyTarget(this);
-	refresh();
-	debugC(1, kDebugGame, "..WorkShop Set Active.");
-}
-
-void WorkShopScreen::onKeyDown(int key) {
-	// WorkShop slot 12: called every frame while a key is held
-	if (key == kScanEsc) {
-		_carView.setCar(nullptr, 0);
-		g_engine->_signIn->activate(true);
-		return;
-	}
-	_carView.onArrowKey(key, g_engine->frameDelta());
-}
-
-void WorkShopScreen::onRefresh() {
-	_carView.update();
 }
 
 } // End of namespace Gearhead

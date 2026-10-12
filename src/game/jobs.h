@@ -27,6 +27,10 @@
 
 #include "gearhead/math3d.h"
 
+namespace Graphics {
+class ManagedSurface;
+}
+
 namespace Gearhead {
 
 class CarInstance;
@@ -34,6 +38,7 @@ class CarList;
 class Mechanic;
 class MsvcRandom;
 class Resources;
+struct PartDef;
 
 struct JobStat {
 	int type = 0;        ///< 0 = one part (subject = PD_ID), 1 = region (0 all, 1 engine, 2 body, 3 running gear)
@@ -45,6 +50,7 @@ struct JobPhase {
 	int type = 0;        ///< 0 request, 1 hint/update, 2 thank-you
 	Common::String text;
 	int imageIndex = 0;
+	Graphics::ManagedSurface *image = nullptr; ///< portrait, loaded by Job_loadPhaseImages (pool of JobList)
 };
 
 /** Job (0x70 bytes, job file record JOBDATA) */
@@ -60,20 +66,37 @@ struct Job {
 	Common::Array<JobStat> startStats;
 	Common::Array<JobStat> completeStats;
 
+	int phaseCursor = 0;          ///< +0x30
+	CarInstance *car = nullptr;   ///< +0x0c, owned while the job runs
+
 	/** Job_createAuto: a new car painted JOB_CARCOLOR, then the start stats */
-	CarInstance *createCar(CarList &cars, MsvcRandom &rnd) const;
+	void createCar(CarList &cars, MsvcRandom &rnd);
+	/** Job_destroyAuto */
+	void destroyCar();
+	/** Job_nextPhase: cycles through the phases of one type */
+	JobPhase *nextPhase(int type);
+	/** Job_isComplete: every JOB_COMPLETESTAT met */
+	bool isComplete() const;
+	/** Job_isPartAllowed */
+	bool isPartAllowed(const PartDef *pd) const;
 };
 
 class JobList {
 public:
+	~JobList();
 	/** Jobs_loadAll: every JOBDATA of Data\Jobs\*.jpk */
 	void loadAll(Resources &res, MsvcRandom &rnd);
 	/** Jobs_pickNext: cheapest uncompleted job whose car the skill allows (later one wins ties) */
-	const Job *pickNext(const Mechanic &mech, CarList &cars) const;
-	const Job *findById(int id) const;
+	Job *pickNext(const Mechanic &mech, CarList &cars);
+	Job *findById(int id);
+	/** Job_loadPhaseImages: portraits from the job's .jpk into the shared pool */
+	void loadPhaseImages(Job &job, Resources &res);
 
 	Common::Array<Job> _jobs;
 	Common::Array<Common::String> _fileNames;
+
+private:
+	Common::Array<Graphics::ManagedSurface *> _phaseImages; ///< g_JobPhaseImages, slot = phase number
 };
 
 /** Mechanic::hasCompletedJob (bit test of MECH_COMPLETEDJOBS) */

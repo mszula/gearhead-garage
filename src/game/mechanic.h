@@ -25,6 +25,8 @@
 #include "common/array.h"
 #include "common/str.h"
 
+#include "gearhead/car.h"
+
 namespace Common {
 class SeekableReadStream;
 class WriteStream;
@@ -33,24 +35,43 @@ class WriteStream;
 namespace Gearhead {
 
 class TLVChunk;
+class TLVWriter;
+struct Job;
 
 enum {
 	kNumMechanicSlots = 10,
 	kMechanicIdCarDev = 666,
 	kMechanicIdJobDev = 667,
-	kCompletedJobWords = 64
+	kCompletedJobWords = 64,
+	kMaxLotCars = 12
 };
 
 /** SkillLevel table (g_SkillTable): the display clamps the index */
 const char *skillName(int index);
 
-/** Seconds as "HH:MM:SS" */
+/** Seconds as "HH:MM:SS" (FormatDuration, compact) */
 Common::String formatWorkTime(int seconds);
+/** Seconds as "1 hour and 2 minutes and 3 seconds" (FormatDuration, long form) */
+Common::String formatDuration(int seconds);
+
+/**
+ * The parts of one car model the player owns (PartsBank, 0x30 bytes): the
+ * parts bin shown in the workshop and the junkyard stock.
+ */
+struct PartsBank {
+	int modelId = 0;
+	Common::Array<Part *> yard; ///< +0x08, PBANK_INYARDPART
+	Common::Array<Part *> bin;  ///< +0x1c, PBANK_INBINPART
+
+	~PartsBank();
+	bool load(const TLVChunk &c);
+	void save(TLVWriter &w) const;
+};
 
 /**
  * The player profile (Mechanic, mechanic.cpp, 0x394 bytes in the original).
- * Fields not yet reimplemented (cars, parts banks, decals) are kept as their
- * raw TLV chunks so that loading and saving a profile is lossless.
+ * Fields not yet reimplemented (lot cars, decals) are kept as their raw TLV
+ * chunks so that loading and saving a profile is lossless.
  */
 class Mechanic {
 public:
@@ -64,6 +85,58 @@ public:
 	bool load(Common::SeekableReadStream &stream);
 	/** Mechanic_saveToDisk + Mechanic_writeBody, same chunk order */
 	bool save(Common::WriteStream &stream) const;
+	/** Mechanic_save: write Mechanics\<id>.mek */
+	void saveToDisk() const;
+	/** Mechanic_saveIfReal: not for dev mechanics or while a job runs */
+	void saveIfReal() const;
+	/** Mechanic_load: re-read Mechanics\<id>.mek (a job is abandoned) */
+	bool reloadFromDisk();
+
+	// Money
+	/** Mechanic_canAfford */
+	bool canAfford(int amount) const { return _cash >= (float)amount; }
+	/** Mechanic_pay: "You don't have the cash!" if short */
+	bool pay(int amount, bool sound);
+	/** Mechanic_addRepairCost */
+	void addRepairCost(int amount);
+	void drawName() const;
+	/** Mechanic_drawCash */
+	void drawCash() const;
+
+	// Parts
+	/** Mechanic_ensureBank: the bank of the car's model, created and filled once */
+	void ensureBank(CarInstance *car);
+	/** Mechanic_removePart: car -> parts bin */
+	bool removePart(Part *part);
+	/** Mechanic_attachPart: parts bin -> car */
+	bool attachPart(Part *part);
+	/** Mechanic_repairPart: blocks while misc\repair.wav plays */
+	void repairPart(Part *part);
+	/** Mechanic_sellPart: scrap a bin part to the junkyard */
+	void sellPart(Part *part);
+	/** Mechanic_updateCurrentCar */
+	void updateCurrentCar(int region);
+
+	// Messages (the standard message box, Mechanic+0x80)
+	void msgNoCash();
+	void msgCarLotFull();
+	void msgAssemblyError(const AssemblyError &err);
+	void msgCarComplete();
+
+	// Clock and skill
+	/** Mechanic_update + Mechanic_tickSkillAndTime */
+	void update();
+	/** Mechanic_checkSkill */
+	void checkSkill();
+	/** Mechanic_advanceSkill */
+	void advanceSkill(int level);
+
+	// Jobs
+	bool isJobCompleted(int jobId) const;
+	/** Mechanic_setJobCompleted */
+	void setJobCompleted(int jobId);
+	/** Mechanic_countCompletedJobs */
+	int countCompletedJobs() const;
 
 	Common::String _name;
 	int _id;
@@ -72,19 +145,24 @@ public:
 	int _totalCareerAutos;
 	int _totalWorkTime;      ///< seconds
 	int _lastAutoNum;        ///< careerNum of the current car, -1 = none
-	bool _jobActive;
 	int32 _completedJobs[kCompletedJobWords];
 	bool _autoJobRequest;
-	uint32 _signInTime;      ///< game time when the work-time clock started
+	uint32 _clockTime;       ///< +0x18: game time of the last work-time update
+	uint32 _skillCheckTime;  ///< g_LastSkillCheck
+
+	Common::Array<PartsBank *> _banks;  ///< +0x380 (owned)
+	CarInstance *_car;   ///< +0x358 current car (not owned)
+	Job *_job;           ///< +0x374 current job
+	PartsBank *_bank;    ///< +0x37c parts bank of the current car's model
 
 	int numCars() const { return _rawAutos.size(); }
 	bool isDev() const { return _id >= kMechanicIdCarDev; }
 
 private:
 	void clear();
+	void seedBank(CarInstance *car, PartsBank *bank);
 
 	TLVChunk *_root;   ///< owns the raw chunks below
-	Common::Array<const TLVChunk *> _rawBanks;
 	Common::Array<const TLVChunk *> _rawAutos;
 	Common::Array<const TLVChunk *> _rawDecals;
 };
