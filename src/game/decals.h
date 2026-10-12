@@ -101,7 +101,7 @@ public:
 	/** DecalList_layoutTwo: right page, then left page (whose cells come first), rows doubled */
 	void layoutTwo(const Common::Rect &left, const Common::Rect &right, ButtonCallback *onClick);
 	/** DecalList_setOwned */
-	void setOwned(Common::Array<OwnedDecal> *list);
+	void setOwned(Common::Array<OwnedDecal *> *list);
 	/** DecalList_setCatalog */
 	void setCatalog(const Common::Array<DecalData *> *list);
 	/** DecalList_fillCells */
@@ -124,7 +124,7 @@ private:
 	int count() const;
 
 	Graphics::ManagedSurface *_background; ///< +0x34
-	Common::Array<OwnedDecal> *_owned;     ///< +0x38
+	Common::Array<OwnedDecal *> *_owned;   ///< +0x38
 	const Common::Array<DecalData *> *_catalog; ///< +0x3c
 	Common::Array<DecalCell *> _cells;     ///< +0x40 (owned)
 	ButtonCallback *_onClick;
