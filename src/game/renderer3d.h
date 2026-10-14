@@ -1,34 +1,15 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef GEARHEAD_RENDERER3D_H
 #define GEARHEAD_RENDERER3D_H
 
 #include "common/array.h"
-#include "common/hashmap.h"
 #include "common/rect.h"
 #include "graphics/pixelformat.h"
 
-#include "gearhead/cardata.h"
-#include "gearhead/math3d.h"
+#include "game/cardata.h"
+#include "game/math3d.h"
+#include "render/rasterizer.h"
 
 namespace Gearhead {
 
@@ -52,7 +33,7 @@ struct Light3D {
  * the driver transforms and lights on the CPU (ambient + directional + point
  * lights with linear fall-off, vertex colour added), culls with the stored
  * face normals and defers translucent polygons, sorted back to front.
- * Rasterisation (Z buffer, texture MODULATE, blending) is done by TinyGL.
+ * Rasterisation (Z buffer, texture MODULATE, blending) is done by Render::Rasterizer.
  */
 class Renderer3D {
 public:
@@ -72,8 +53,6 @@ public:
 	void setAmbient(const Vec3 &ambient) { _ambient = ambient; }
 	void clearLights() { _lights.clear(); }
 	void addLight(const Light3D &light) { _lights.push_back(light); }
-	/** Frees the uploaded copy of a texture that is being destroyed */
-	void forgetTexture(Texture3D *t);
 
 	/**
 	 * DrawMesh: @p materials holds one material per polygon (nullptr = skip);
@@ -96,9 +75,6 @@ public:
 	void drawScreenQuad(const Common::Rect &r, float u0, float v0, float u1, float v1, const Material3D *mat, float depth);
 	/** Scene(1): draw the deferred translucent polygons now (next layer) */
 	void flushTranslucent();
-	/** The draw calls until endLayer() are one blended layer: each pixel gets one of them (the gloss of adjacent meshes) */
-	void beginLayer() { _layerCall = ++_call; }
-	void endLayer() { _layerCall = 0; }
 	/** Draw the deferred translucent polygons and copy the viewport to the front page */
 	void endFrame(Gfx &gfx);
 
@@ -114,57 +90,23 @@ private:
 		Vert v[3];
 		const Material3D *mat;
 		float depth;
-		uint32 call; ///< the draw call it comes from
 	};
 
 	Vec3 light(const Vec3 &p, const Vec3 &n, const Vec3 &base, bool unlit,
 	           const Common::Array<Light3D> &objLights) const;
-	void bindMaterial(const Material3D *m);
-	/** Queue a triangle; consecutive triangles of one material go out in one tglBegin/tglEnd */
+	/** Draws an opaque triangle (or a deferred one when its turn comes) */
 	void emit(const Tri &t);
-	/**
-	 * Send the queued batch to TinyGL. Every ~30000 vertices the TinyGL draw
-	 * calls are executed (presentBuffer) so that their memory stays bounded
-	 * however big the scene is.
-	 */
-	void flushBatch();
-	uint32 textureId(Texture3D *t);
-	/**
-	 * TinyGL fills the pixels on both sides of an edge, so the pixels on the
-	 * edges shared by two triangles of a blended mesh would be blended twice
-	 * (light or dark lines). Every draw call gets a stencil value and blends
-	 * each pixel once.
-	 */
-	byte stencilFor(const Tri &t);
+	void draw(const Tri &t, bool depthTest);
 
-	bool _initialized;
+	Render::Rasterizer _raster;
 	Common::Rect _viewport;
 	Mat4 _view;
 	Vec3 _cameraPos;
-	Mat4 _projection;
 	float _zoom, _aspect, _far;
 	Vec3 _ambient;
 	Common::Array<Light3D> _lights;
 	Common::Array<Tri> _deferred;
-	const Material3D *_bound;
 	int _triangles;
-	Common::Array<Tri> _batch;
-	const Material3D *_batchMat;
-	uint _pendingVerts;
-	uint32 _call, _layerCall;
-	Common::HashMap<uint32, byte> _callStencil;
-	int _stencilNext;
-	byte _batchStencil, _glStencil;
-
-	struct TexEntry {
-		uint32 id;
-		uint32 version;
-	};
-	struct PtrHash {
-		uint operator()(const Texture3D *p) const { return (uint)((uintptr)p >> 4); }
-	};
-	typedef Common::HashMap<Texture3D *, TexEntry, PtrHash> TextureMap;
-	TextureMap _textures;
 };
 
 } // End of namespace Gearhead

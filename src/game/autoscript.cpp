@@ -1,52 +1,33 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include <memory>
 
 #include "common/debug.h"
-#include "common/events.h"
-#include "common/file.h"
-#include "common/fs.h"
 #include "common/stream.h"
-#include "common/system.h"
+#include "common/textconsole.h"
 #include "common/tokenizer.h"
 
-#include "gearhead/autoscript.h"
-#include "gearhead/car.h"
-#include "gearhead/catalog.h"
-#include "gearhead/console.h"
-#include "gearhead/gearhead.h"
-#include "gearhead/gfx.h"
-#include "gearhead/input.h"
-#include "gearhead/jobengine.h"
-#include "gearhead/jobs.h"
-#include "gearhead/junkyard.h"
-#include "gearhead/mechanic.h"
-#include "gearhead/paint.h"
-#include "gearhead/ui.h"
-#include "gearhead/workshop.h"
+#include "game/autoscript.h"
+#include "game/car.h"
+#include "game/catalog.h"
+#include "game/console.h"
+#include "game/gearhead.h"
+#include "game/gfx.h"
+#include "game/input.h"
+#include "game/jobengine.h"
+#include "game/jobs.h"
+#include "game/junkyard.h"
+#include "game/mechanic.h"
+#include "game/paint.h"
+#include "game/ui.h"
+#include "game/workshop.h"
+#include "platform/fs.h"
+#include "platform/platform.h"
 
 namespace Gearhead {
 
 bool AutoScript::load(const Common::String &hostPath) {
-	Common::FSNode node(Common::Path(hostPath, '/'));
-	Common::SeekableReadStream *s = node.createReadStream();
+	Common::SeekableReadStream *s = Platform::openFile(hostPath.c_str());
 	if (!s)
 		return false;
 	while (!s->eos() && !s->err()) {
@@ -86,8 +67,7 @@ static int namedKey(const Common::String &name, int &ascii) {
 	}
 	if (name.size() == 1) {
 		ascii = name[0];
-		Common::KeyState ks((Common::KeyCode)tolower(name[0]), name[0]);
-		return Input::toScanCode(ks);
+		return Input::scanCodeForChar(name[0]);
 	}
 	return 0;
 }
@@ -117,7 +97,7 @@ void AutoScript::execute(const Common::String &line) {
 	debugC(2, kDebugScript, "AutoScript: %s", line.c_str());
 
 	if (cmd == "wait") {
-		_waitUntil = g_system->getMillis() + atoi(tok.nextToken().c_str());
+		_waitUntil = Platform::millis() + atoi(tok.nextToken().c_str());
 	} else if (cmd == "frames") {
 		a.type = Action::kFrames;
 		a.a = atoi(tok.nextToken().c_str());
@@ -158,10 +138,8 @@ void AutoScript::execute(const Common::String &line) {
 		pushKey(scan, ascii);
 	} else if (cmd == "type") {
 		const Common::String text = line.substr(5);
-		for (uint i = 0; i < text.size(); i++) {
-			Common::KeyState ks((Common::KeyCode)tolower(text[i]), text[i]);
-			pushKey(Input::toScanCode(ks), (byte)text[i]);
-		}
+		for (uint i = 0; i < text.size(); i++)
+			pushKey(Input::scanCodeForChar(text[i]), (byte)text[i]);
 	} else if (cmd == "shot") {
 		Common::String path = line.substr(4); // the rest of the line (paths may contain spaces)
 		path.trim();
@@ -185,11 +163,13 @@ void AutoScript::execute(const Common::String &line) {
 		} else if (cmd == "savemech") {
 			Common::String path = line.substr(8);
 			path.trim();
-			Common::DumpFile f;
-			if (f.open(Common::Path(path, '/'), true))
-				m->save(f);
-			else
+			std::unique_ptr<Common::WriteStream> f(Platform::createFile(path.c_str()));
+			if (f) {
+				m->save(*f);
+				f->finalize();
+			} else {
 				warning("AutoScript: cannot write %s", path.c_str());
+			}
 		} else {
 			m->saveToDisk();
 			m->reloadFromDisk();
@@ -221,48 +201,37 @@ void AutoScript::execute(const Common::String &line) {
 		const size_t space = rest.findFirstOf(' ');
 		Common::String path = space == Common::String::npos ? Common::String() : rest.substr(space + 1);
 		path.trim();
-		Common::File in;
-		Common::WriteStream *out = in.open(Common::FSNode(Common::Path(path, '/'))) ? g_engine->createMechanic(slot) : nullptr;
+		std::unique_ptr<Common::SeekableReadStream> in(Platform::openFile(path.c_str()));
+		Common::WriteStream *out = in ? g_engine->createMechanic(slot) : nullptr;
 		if (!out) {
 			warning("AutoScript: %s failed", line.c_str());
 		} else {
 			byte buf[4096];
 			uint32 n;
-			while ((n = in.read(buf, sizeof(buf))) > 0)
+			while ((n = in->read(buf, sizeof(buf))) > 0)
 				out->write(buf, n);
 			out->finalize();
 			delete out;
 		}
-	} else if (cmd == "scummvmsave" || cmd == "scummvmload") {
-		// Test helpers: what ScummVM's menu does for a slot
+	} else if (cmd == "slotsave" || cmd == "slotload") {
+		// Test helpers: what the pause menu does for a slot
 		const int slot = atoi(tok.nextToken().c_str());
-		Common::U32String msg;
-		const bool save = cmd == "scummvmsave";
+		Common::String msg;
+		const bool save = cmd == "slotsave";
 		const bool can = save ? g_engine->canSaveGameStateCurrently(&msg) : g_engine->canLoadGameStateCurrently(&msg);
-		Common::Error err = Common::kNoError;
+		bool ok = false;
 		if (can)
-			err = save ? g_engine->saveGameState(slot, "", false) : g_engine->loadGameState(slot);
-		debug("AutoScript: %s %d: allowed %d, %s%s", cmd.c_str(), slot, can, can ? err.getDesc().c_str() : "",
-		      can ? "" : msg.encode().c_str());
-	} else if (cmd == "pushaction") {
-		// Test helper: "pushaction up|down|left|right|back start|end", the event the keymapper sends
-		static const char *const kNames[] = { "", "up", "down", "left", "right", "back" };
-		const Common::String name = tok.nextToken();
-		Common::Event e;
-		e.type = tok.nextToken() == "end" ? Common::EVENT_CUSTOM_ENGINE_ACTION_END : Common::EVENT_CUSTOM_ENGINE_ACTION_START;
-		e.customType = kActionNone;
-		for (int i = 1; i <= kActionBack; i++)
-			if (name == kNames[i])
-				e.customType = i;
-		g_system->getEventManager()->pushEvent(e);
+			ok = save ? g_engine->saveGameState(slot) : g_engine->loadGameState(slot);
+		debug("AutoScript: %s %d: allowed %d, %s%s", cmd.c_str(), slot, can, can ? (ok ? "OK" : "failed") : "",
+		      can ? "" : msg.c_str());
 	} else if (cmd == "pausetest") {
-		// Test helper: "pausetest MS" pauses the engine like ScummVM's menu; the game time must not move
+		// Test helper: "pausetest MS" pauses the game like the pause menu; the game time must not move
 		const uint32 ms = atoi(tok.nextToken().c_str());
 		g_engine->tickTimer();
 		const uint32 before = g_engine->gameTimeMs();
-		PauseToken pt = g_engine->pauseEngine();
-		g_system->delayMillis(ms);
-		pt.clear();
+		g_engine->setPaused(true);
+		Platform::delay(ms);
+		g_engine->setPaused(false);
 		g_engine->tickTimer();
 		debug("AutoScript: pausetest %u ms: game time %u -> %u", ms, before, g_engine->gameTimeMs());
 	} else if (cmd == "campaign") {
@@ -272,7 +241,7 @@ void AutoScript::execute(const Common::String &line) {
 		debug("AutoScript: %s", line.substr(4).c_str());
 	} else if (cmd == "quit") {
 		g_engine->requestQuit();
-	} else if (!static_cast<Console *>(g_engine->getDebugger())->runLine(line)) {
+	} else if (!g_engine->console()->runLine(line)) {
 		// The rest are the console's commands
 		warning("AutoScript: unknown command '%s'", line.c_str());
 	}
@@ -325,9 +294,9 @@ void AutoScript::update() {
 		_inStep = false;
 		return;
 	}
-	if (g_system->getMillis() < _waitUntil)
+	if (Platform::millis() < _waitUntil)
 		return;
-	while (_pc < _lines.size() && _queue.empty() && !_campaign && g_system->getMillis() >= _waitUntil)
+	while (_pc < _lines.size() && _queue.empty() && !_campaign && Platform::millis() >= _waitUntil)
 		execute(_lines[_pc++]);
 }
 
@@ -396,7 +365,7 @@ bool AutoScript::campaignDialogs() {
 			_noMoreSkill = g_engine->_mechanic ? g_engine->_mechanic->_skillIndex : -1;
 		}
 	}
-	const uint32 now = g_system->getMillis();
+	const uint32 now = Platform::millis();
 	if (now < _campaignNext)
 		return true;
 	// OK is the first button (the left one of a question)
@@ -407,7 +376,7 @@ bool AutoScript::campaignDialogs() {
 }
 
 void AutoScript::campaignStep() {
-	const uint32 now = g_system->getMillis();
+	const uint32 now = Platform::millis();
 	if (now < _campaignNext)
 		return;
 	if (campaignDialogs())

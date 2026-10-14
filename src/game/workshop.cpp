@@ -1,45 +1,26 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "common/debug.h"
 #include "graphics/managed_surface.h"
 
-#include "gearhead/auction.h"
-#include "gearhead/car.h"
-#include "gearhead/carlot.h"
-#include "gearhead/catalog.h"
-#include "gearhead/console.h"
-#include "gearhead/gearhead.h"
-#include "gearhead/gfx.h"
-#include "gearhead/input.h"
-#include "gearhead/jobengine.h"
-#include "gearhead/jobs.h"
-#include "gearhead/junkyard.h"
-#include "gearhead/mechanic.h"
-#include "gearhead/paint.h"
-#include "gearhead/resources.h"
-#include "gearhead/signin.h"
-#include "gearhead/snapshot.h"
-#include "gearhead/sound.h"
-#include "gearhead/workshop.h"
+#include "game/auction.h"
+#include "game/car.h"
+#include "game/carlot.h"
+#include "game/catalog.h"
+#include "game/console.h"
+#include "game/gearhead.h"
+#include "game/gfx.h"
+#include "game/input.h"
+#include "game/jobengine.h"
+#include "game/jobs.h"
+#include "game/junkyard.h"
+#include "game/mechanic.h"
+#include "game/paint.h"
+#include "game/resources.h"
+#include "game/signin.h"
+#include "game/snapshot.h"
+#include "game/sound.h"
+#include "game/workshop.h"
 
 namespace Gearhead {
 

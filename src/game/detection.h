@@ -1,28 +1,11 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef GEARHEAD_DETECTION_H
 #define GEARHEAD_DETECTION_H
 
-#include "engines/advancedDetector.h"
+#include <string>
+
+#include "common/debug.h"
 
 namespace Gearhead {
 
@@ -35,41 +18,25 @@ enum GearheadDebugChannels {
 	kDebugScript
 };
 
-enum GearheadGameFlags {
-	/** Data comes straight from the CD (InstallShield data1.cab) */
-	GF_INSTALLER_CAB = (1 << 0)
+/** The channels of --debugflags */
+extern const Common::DebugChannelDef kDebugChannels[];
+
+enum GameDataKind {
+	kDataNone,
+	kDataInstalled, ///< an installed game: ghg.exe and Data\ (Gfx24.dat, Sound16.dat, Cars\ ...)
+	kDataCD         ///< the CD: data1.cab (not supported yet)
 };
 
-extern const PlainGameDescriptor gearheadGames[];
+/** What @p dir holds: the installed game is recognised by Data\Gfx24.dat and Data\Sound16.dat */
+GameDataKind detectGameData(const std::string &dir);
 
-extern const ADGameDescription gameDescriptions[];
-
-#define GAMEOPTION_FIX_ORIGINAL_BUGS GUIO_GAMEOPTIONS1
+/**
+ * The data directory: @p explicitDir when given, otherwise the first of
+ * $GHG_DATA, ./data, the directory of the executable (and its data/), and
+ * <user dir>/data that holds the game. Empty when there is none.
+ */
+std::string findGameData(const std::string &explicitDir);
 
 } // End of namespace Gearhead
-
-class GearheadMetaEngineDetection : public AdvancedMetaEngineDetection<ADGameDescription> {
-	static const DebugChannelDef debugFlagList[];
-
-public:
-	GearheadMetaEngineDetection();
-	~GearheadMetaEngineDetection() override {}
-
-	const char *getName() const override {
-		return "gearhead";
-	}
-
-	const char *getEngineName() const override {
-		return "Gearhead Garage";
-	}
-
-	const char *getOriginalCopyright() const override {
-		return "Snap-on Gearhead Garage (C) 1999 Ratloop, Inc. / Mekada";
-	}
-
-	const DebugChannelDef *getDebugChannels() const override {
-		return debugFlagList;
-	}
-};
 
 #endif // GEARHEAD_DETECTION_H

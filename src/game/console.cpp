@@ -1,38 +1,28 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <cstdarg>
+#include <cstdio>
+#include <deque>
+#include <iostream>
+#include <mutex>
+#include <string>
+#include <thread>
+
+#include "common/debug.h"
+#include "common/str-array.h"
 #include "common/tokenizer.h"
-#include "engines/metaengine.h"
 
-#include "gearhead/auction.h"
-#include "gearhead/car.h"
-#include "gearhead/catalog.h"
-#include "gearhead/console.h"
-#include "gearhead/gearhead.h"
-#include "gearhead/input.h"
-#include "gearhead/jobengine.h"
-#include "gearhead/jobs.h"
-#include "gearhead/junkyard.h"
-#include "gearhead/mechanic.h"
-#include "gearhead/workshop.h"
+#include "game/auction.h"
+#include "game/car.h"
+#include "game/catalog.h"
+#include "game/console.h"
+#include "game/gearhead.h"
+#include "game/input.h"
+#include "game/jobengine.h"
+#include "game/jobs.h"
+#include "game/junkyard.h"
+#include "game/mechanic.h"
+#include "game/workshop.h"
 
 namespace Gearhead {
 
@@ -42,21 +32,19 @@ void dumpLine(const char *format, ...) {
 	const Common::String s = Common::String::vformat(format, va);
 	va_end(va);
 	debug("%s", s.c_str());
-	GUI::Debugger *console = g_engine->getDebugger();
-	if (console && console->isActive())
-		console->debugPrintf("%s\n", s.c_str());
 }
 
-Console::Console() : GUI::Debugger(), _fromScript(false) {
-	registerCmd("cash", WRAP_METHOD(Console, cmdCash));
-	registerCmd("skill", WRAP_METHOD(Console, cmdSkill));
-	registerCmd("jobs", WRAP_METHOD(Console, cmdJobs));
-	registerCmd("job", WRAP_METHOD(Console, cmdJob));
-	registerCmd("completejob", WRAP_METHOD(Console, cmdCompleteJob));
-	registerCmd("givecar", WRAP_METHOD(Console, cmdGiveCar));
-	registerCmd("buypart", WRAP_METHOD(Console, cmdBuyPart));
-	registerCmd("mechanics", WRAP_METHOD(Console, cmdMechanics));
-	registerCmd("dump", WRAP_METHOD(Console, cmdDump));
+Console::Console() {
+	registerCmd("help", &Console::cmdHelp);
+	registerCmd("cash", &Console::cmdCash);
+	registerCmd("skill", &Console::cmdSkill);
+	registerCmd("jobs", &Console::cmdJobs);
+	registerCmd("job", &Console::cmdJob);
+	registerCmd("completejob", &Console::cmdCompleteJob);
+	registerCmd("givecar", &Console::cmdGiveCar);
+	registerCmd("buypart", &Console::cmdBuyPart);
+	registerCmd("mechanics", &Console::cmdMechanics);
+	registerCmd("dump", &Console::cmdDump);
 }
 
 bool Console::runLine(const Common::String &line) {
@@ -69,11 +57,65 @@ bool Console::runLine(const Common::String &line) {
 	Common::Array<const char *> argv;
 	for (uint i = 0; i < words.size(); i++)
 		argv.push_back(words[i].c_str());
-	bool keepRunning = true;
-	_fromScript = true;
-	const bool known = handleCommand(argv.size(), argv.data(), keepRunning);
-	_fromScript = false;
-	return known;
+	std::map<std::string, Command>::const_iterator it = _commands.find(words[0].c_str());
+	if (it == _commands.end())
+		return false;
+	(this->*(it->second))((int)argv.size(), argv.data());
+	return true;
+}
+
+namespace {
+std::mutex g_termLock;
+std::deque<std::string> g_termLines;
+bool g_termStarted = false;
+} // namespace
+
+void Console::startTerminal() {
+	if (g_termStarted)
+		return;
+	g_termStarted = true;
+	std::thread([]() {
+		std::string line;
+		while (std::getline(std::cin, line)) {
+			std::lock_guard<std::mutex> l(g_termLock);
+			g_termLines.push_back(line);
+		}
+	}).detach();
+	debug("Console: type commands (help lists them)");
+}
+
+void Console::pollTerminal() {
+	if (!g_termStarted)
+		return;
+	for (;;) {
+		std::string line;
+		{
+			std::lock_guard<std::mutex> l(g_termLock);
+			if (g_termLines.empty())
+				return;
+			line = g_termLines.front();
+			g_termLines.pop_front();
+		}
+		Common::String cmd(line.c_str());
+		cmd.trim();
+		if (!cmd.empty() && !runLine(cmd))
+			print("Unknown command %s (help lists them)\n", cmd.c_str());
+	}
+}
+
+Common::String Console::commandList() const {
+	Common::String s;
+	for (const auto &c : _commands) {
+		if (!s.empty())
+			s += ' ';
+		s += c.first.c_str();
+	}
+	return s;
+}
+
+bool Console::cmdHelp(int, const char **) {
+	print("Commands: %s\n", commandList().c_str());
+	return true;
 }
 
 void Console::print(const char *format, ...) {
@@ -81,11 +123,8 @@ void Console::print(const char *format, ...) {
 	va_start(va, format);
 	Common::String s = Common::String::vformat(format, va);
 	va_end(va);
-	debugPrintf("%s", s.c_str());
-	if (_fromScript) {
-		s.trim();
-		debug("console: %s", s.c_str());
-	}
+	s.trim();
+	debug("console: %s", s.c_str());
 }
 
 static Mechanic *mechanicOrComplain(Console *console) {
@@ -191,9 +230,11 @@ bool Console::cmdBuyPart(int argc, const char **argv) {
 }
 
 bool Console::cmdMechanics(int argc, const char **argv) {
-	const SaveStateList saves = g_engine->getMetaEngine()->listSaves(g_engine->targetName().c_str());
-	for (uint i = 0; i < saves.size(); i++)
-		dumpLine("slot %d: %s", saves[i].getSaveSlot(), saves[i].getDescription().c_str());
+	for (int slot = 0; slot < kNumMechanicSlots; slot++) {
+		Common::String desc;
+		if (g_engine->describeMechanic(slot, desc))
+			dumpLine("slot %d: %s", slot, desc.c_str());
+	}
 	return true;
 }
 

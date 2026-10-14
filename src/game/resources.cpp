@@ -1,42 +1,22 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include <vector>
 
 #include "common/algorithm.h"
-#include "common/archive.h"
 #include "common/debug.h"
 #include "common/stream.h"
 #include "common/textconsole.h"
+#include "formats/image.h"
 #include "graphics/managed_surface.h"
-#include "graphics/surface.h"
-#include "image/bmp.h"
-#include "image/jpeg.h"
-#include "image/tga.h"
 
-#include "gearhead/archive.h"
-#include "gearhead/detection.h"
-#include "gearhead/resources.h"
+#include "game/archive.h"
+#include "game/detection.h"
+#include "game/resources.h"
+#include "platform/fs.h"
 
 namespace Gearhead {
 
-Resources::Resources() : _cabinet(nullptr) {
+Resources::Resources() {
 }
 
 Resources::~Resources() {
@@ -44,11 +24,9 @@ Resources::~Resources() {
 		delete it->_value.surface;
 	for (ArchiveMap::iterator it = _archives.begin(); it != _archives.end(); ++it)
 		delete it->_value;
-	delete _cabinet;
 }
 
-void Resources::init(Common::Archive *cabinet, const Graphics::PixelFormat &screenFormat) {
-	_cabinet = cabinet;
+void Resources::init(const Graphics::PixelFormat &screenFormat) {
 	_format = screenFormat;
 }
 
@@ -62,16 +40,7 @@ Common::String Resources::normalize(const Common::String &path) {
 }
 
 Common::SeekableReadStream *Resources::openRaw(const Common::String &norm) {
-	const Common::Path p(norm, '/');
-	if (SearchMan.hasFile(p))
-		return SearchMan.createReadStreamForMember(p);
-	if (_cabinet) {
-		// The InstallShield cabinet has no directories: look the file up by name
-		const Common::Path base(p.baseName());
-		if (_cabinet->hasFile(base))
-			return _cabinet->createReadStreamForMember(base);
-	}
-	return nullptr;
+	return Platform::openData(norm.c_str());
 }
 
 CLibArchive *Resources::getArchive(const Common::String &normArchivePath) {
@@ -105,7 +74,7 @@ Common::SeekableReadStream *Resources::open(const Common::String &path) {
 		CLibArchive *archive = getArchive(Common::String(norm.c_str(), pos) + ".dat");
 		if (!archive)
 			continue;
-		const Common::Path member(norm.substr(pos + 1), '/');
+		const Common::String member = norm.substr(pos + 1);
 		s = archive->createReadStreamForMember(member);
 		debugC(2, kDebugResources, "open %s: %s in %s", norm.c_str(), s ? "found" : "NOT found", archive->getName().c_str());
 		return s;
@@ -122,18 +91,13 @@ bool Resources::exists(const Common::String &path) {
 
 Common::StringArray Resources::list(const Common::String &dir, const Common::String &pattern) {
 	Common::StringArray names;
-	Common::ArchiveMemberList members;
-	SearchMan.listMatchingMembers(members, Common::Path(normalize(dir) + "/" + pattern, '/'));
-	if (_cabinet)
-		_cabinet->listMatchingMembers(members, Common::Path(pattern, '/'));
-
-	for (Common::ArchiveMemberList::const_iterator it = members.begin(); it != members.end(); ++it) {
-		const Common::String name = (*it)->getFileName();
+	const std::vector<std::string> files = Platform::listData(normalize(dir).c_str(), pattern.c_str());
+	for (const std::string &f : files) {
 		bool dup = false;
 		for (uint i = 0; i < names.size() && !dup; i++)
-			dup = names[i].equalsIgnoreCase(name);
+			dup = names[i].equalsIgnoreCase(f.c_str());
 		if (!dup)
-			names.push_back(name);
+			names.push_back(f.c_str());
 	}
 	Common::sort(names.begin(), names.end());
 	return names;
@@ -148,37 +112,22 @@ Graphics::ManagedSurface *Resources::loadImage(const Common::String &path, const
 	const size_t dot = path.findLastOf('.');
 	if (dot != Common::String::npos)
 		ext = path.substr(dot + 1);
-	ext.toLowercase();
+	std::vector<byte> data((size_t)s->size());
+	if (!data.empty())
+		s->read(data.data(), (uint32)data.size());
+	delete s;
 
-	Image::ImageDecoder *dec = nullptr;
-	if (ext == "tga") {
-		dec = new Image::TGADecoder();
-	} else if (ext == "bmp") {
-		dec = new Image::BitmapDecoder();
-	} else if (ext == "jpg" || ext == "jpeg") {
-		Image::JPEGDecoder *jpeg = new Image::JPEGDecoder();
-		jpeg->setOutputPixelFormat(Graphics::PixelFormat::createFormatRGB24());
-		dec = jpeg;
-	} else {
-		warning("Resources: unsupported image type %s", path.c_str());
-		delete s;
+	Formats::Image img;
+	if (!Formats::decodeImage(data.data(), data.size(), ext.c_str(), img)) {
+		warning("Resources: cannot decode %s", path.c_str());
 		return nullptr;
 	}
-
-	Graphics::ManagedSurface *out = nullptr;
-	if (dec->loadStream(*s) && dec->getSurface()) {
-		const Graphics::Surface *src = dec->getSurface();
-		const Graphics::Palette &pal = dec->getPalette();
-		Graphics::Surface *conv = src->convertTo(format ? *format : _format, pal.size() ? pal.data() : nullptr, pal.size());
-		out = new Graphics::ManagedSurface();
-		out->copyFrom(*conv);
-		conv->free();
-		delete conv;
-	} else {
-		warning("Resources: cannot decode %s", path.c_str());
-	}
-	delete dec;
-	delete s;
+	const Graphics::PixelFormat &fmt = format ? *format : _format;
+	Graphics::ManagedSurface *out = new Graphics::ManagedSurface(img.w, img.h, fmt);
+	const byte *p = img.rgba.data();
+	for (int y = 0; y < img.h; y++)
+		for (int x = 0; x < img.w; x++, p += 4)
+			out->setPixel(x, y, fmt.ARGBToColor(p[3], p[0], p[1], p[2]));
 	return out;
 }
 

@@ -1,32 +1,16 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef GEARHEAD_SOUND_H
 #define GEARHEAD_SOUND_H
 
-#include "audio/mixer.h"
+#include <memory>
+
 #include "common/array.h"
 #include "common/hash-str.h"
 #include "common/hashmap.h"
 #include "common/str.h"
+#include "common/str-array.h"
+#include "platform/mixer.h"
 
 namespace Gearhead {
 
@@ -39,7 +23,7 @@ class Resources;
  */
 class Sound {
 public:
-	Sound(Audio::Mixer::SoundType type = Audio::Mixer::kSFXSoundType);
+	Sound(Platform::Mixer::Type type = Platform::Mixer::kSfx);
 	~Sound();
 
 	bool load(const byte *data, uint32 size);
@@ -49,11 +33,10 @@ public:
 	void setLoop(bool loop) { _loop = loop; }
 
 private:
-	byte *_data;
-	uint32 _size;
+	std::shared_ptr<const Platform::PcmClip> _clip;
 	bool _loop;
-	Audio::Mixer::SoundType _type;
-	Audio::SoundHandle _handles[2];
+	Platform::Mixer::Type _type;
+	Platform::Mixer::Handle _handles[2];
 };
 
 class SoundManager {
@@ -64,7 +47,7 @@ public:
 	/** Resourcer_getSound: cached, relative to "Data\Sound16\". Missing sounds are fatal. */
 	Sound *get(const Common::String &name);
 	/** Uncached (the caller owns it), used for music */
-	Sound *loadUncached(const Common::String &name, Audio::Mixer::SoundType type);
+	Sound *loadUncached(const Common::String &name, Platform::Mixer::Type type);
 	void play(const Common::String &name);
 
 private:

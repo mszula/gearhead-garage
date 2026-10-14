@@ -1,23 +1,4 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef GEARHEAD_RESOURCES_H
 #define GEARHEAD_RESOURCES_H
@@ -30,7 +11,6 @@
 #include "graphics/pixelformat.h"
 
 namespace Common {
-class Archive;
 class SeekableReadStream;
 }
 
@@ -47,16 +27,14 @@ class CLibArchive;
  * paths are DOS style ("Data\Gfx24\Fonts\Standard.tga"). A real file always
  * wins; otherwise each path prefix is tried as an archive ("Data.dat",
  * "Data\Gfx24.dat", ...) and the rest of the path is looked up inside it.
- * When the game runs from the CD, files are additionally looked up by bare
- * name in the (flat) InstallShield cabinet.
+ * Files are found in the data directory without regard to case.
  */
 class Resources {
 public:
 	Resources();
 	~Resources();
 
-	/** @param cabinet InstallShield archive with the installed files, or nullptr (owned) */
-	void init(Common::Archive *cabinet, const Graphics::PixelFormat &screenFormat);
+	void init(const Graphics::PixelFormat &screenFormat);
 
 	Common::SeekableReadStream *open(const Common::String &path);
 	bool exists(const Common::String &path);
@@ -99,7 +77,6 @@ private:
 
 	ArchiveMap _archives;
 	ImageMap _images;
-	Common::Archive *_cabinet;
 	Graphics::PixelFormat _format;
 };
 

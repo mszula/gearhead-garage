@@ -1,29 +1,9 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef GEARHEAD_INPUT_H
 #define GEARHEAD_INPUT_H
 
 #include "common/array.h"
-#include "common/keyboard.h"
 #include "common/rect.h"
 
 namespace Gearhead {
@@ -56,16 +36,6 @@ enum ScanCode {
 	kScanDelete = 0x53
 };
 
-/** Keymapper actions (custom engine actions); each one stands for the key the game reads */
-enum KeyAction {
-	kActionNone = 0,
-	kActionUp,
-	kActionDown,
-	kActionLeft,
-	kActionRight,
-	kActionBack
-};
-
 /** Text-entry hook (ALIBI KeyState callback): called for every key event as it arrives */
 class KeyHook {
 public:
@@ -82,7 +52,7 @@ class Input {
 public:
 	Input();
 
-	/** Pump the ScummVM event queue. Returns false if the engine should quit. */
+	/** Pump the platform's event queue. Returns false if the engine should quit. */
 	bool poll();
 	/** Generate this frame's events and tick the root */
 	void dispatchFrame();
@@ -117,7 +87,8 @@ public:
 	void injectButton(int button, bool down);
 	void injectKey(int scanCode, int ascii, bool down);
 
-	static int toScanCode(const Common::KeyState &ks);
+	/** The scan code of the key that types @p c on a US keyboard (automation), 0 if none */
+	static int scanCodeForChar(int c);
 
 private:
 	void handleKey(int scanCode, int ascii, bool down);

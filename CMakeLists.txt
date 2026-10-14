@@ -24,9 +24,25 @@ target_include_directories(cxx-check PRIVATE src)
 
 if(GHG_WITH_SDL)
 	include(cmake/sdl2.cmake)
-	add_executable(gearhead-garage src/main.cpp src/core/cxx_check.cpp)
-	target_include_directories(gearhead-garage PRIVATE src)
+	find_package(Threads REQUIRED)
+	file(GLOB GHG_SOURCES CONFIGURE_DEPENDS
+		src/main.cpp
+		src/compat/common/*.cpp
+		src/compat/graphics/*.cpp
+		src/core/*.cpp
+		src/formats/*.cpp
+		src/game/*.cpp
+		src/platform/*.cpp
+		src/render/*.cpp)
+	add_executable(gearhead-garage ${GHG_SOURCES})
+	# src/compat: the transitional ScummVM-like API (common/..., graphics/...)
+	target_include_directories(gearhead-garage PRIVATE src src/compat)
 	target_compile_definitions(gearhead-garage PRIVATE GHG_VERSION="${PROJECT_VERSION}")
+	target_link_libraries(gearhead-garage PRIVATE Threads::Threads)
+	# The engine code overrides many event handlers without using every argument
+	if(NOT MSVC)
+		target_compile_options(gearhead-garage PRIVATE -Wno-unused-parameter -Wno-reorder)
+	endif()
 	if(TARGET SDL2::SDL2main)
 		target_link_libraries(gearhead-garage PRIVATE SDL2::SDL2main)
 	endif()

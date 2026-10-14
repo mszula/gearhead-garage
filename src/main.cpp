@@ -1,302 +1,198 @@
-// Phase 0 "hello SDL2": the 640x480 RGB565 frame the game will draw into, scaled to the window,
-// with a cursor driven by mouse, touch or a game controller. It proves the toolchain, SDL2 and
-// the presentation path on every target before any engine code moves here.
-//
-//   gearhead-garage [--info] [--smoke FRAMES] [--shot FILE.bmp] [--fullscreen]
-#include <SDL.h>
-
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Gearhead Garage: start-up (options, data, settings, saves) and the game
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <vector>
+#include <string>
 
+#include "common/debug.h"
+#include "common/str.h"
+#include "common/textconsole.h"
+#include "core/config.h"
 #include "core/cxx_check.h"
+#include "game/console.h"
+#include "game/detection.h"
+#include "game/gearhead.h"
+#include "platform/fs.h"
+#include "platform/hello.h"
+#include "platform/main.h"
+#include "platform/platform.h"
 
 namespace {
 
-constexpr int kScreenWidth = 640;
-constexpr int kScreenHeight = 480;
+const char kUsage[] =
+	"Usage: gearhead-garage [options]\n"
+	"  --data DIR         the installed game (the directory with ghg.exe and Data)\n"
+	"  --saves DIR        mechanics and snapshots (default: <user dir>/saves)\n"
+	"  --config FILE      settings file (default: <user dir>/gearhead.cfg)\n"
+	"  --set KEY=VALUE    a setting for this run only (repeatable)\n"
+	"  --script FILE      run an automation script\n"
+	"  --load SLOT        sign in the mechanic of a slot (0-9) at start\n"
+	"  --console          read console commands from the terminal\n"
+	"  --fullscreen, --window, --novsync, --mute, --hidden\n"
+	"  -d N, --debuglevel N, --debugflags A,B,...  debug output (flags: all,\n"
+	"                     resources, graphics, ui, sound, game, script)\n"
+	"  -CarID N, -JobID N, -Skill N, -PrintableSnaps   the original's options\n"
+	"  --hello [--smoke N]  test the display and input without the game data\n"
+	"  --version, --help\n";
 
-struct Options {
-	bool info = false;
-	bool fullscreen = false;
-	int smokeFrames = 0; // > 0: draw that many frames and exit
-	const char *shot = nullptr; // the last frame saved as BMP on exit
-};
-
-Options parseArgs(int argc, char **argv) {
-	Options o;
-	for (int i = 1; i < argc; i++) {
-		if (!std::strcmp(argv[i], "--info"))
-			o.info = true;
-		else if (!std::strcmp(argv[i], "--fullscreen"))
-			o.fullscreen = true;
-		else if (!std::strcmp(argv[i], "--smoke") && i + 1 < argc)
-			o.smokeFrames = std::atoi(argv[++i]);
-		else if (!std::strcmp(argv[i], "--shot") && i + 1 < argc)
-			o.shot = argv[++i];
-	}
-	return o;
+void showFatal(const char *message) {
+	Platform::showError(message);
 }
 
-std::uint16_t rgb565(int r, int g, int b) {
-	return (std::uint16_t)((r >> 3) << 11 | (g >> 2) << 5 | (b >> 3));
-}
-
-void printInfo() {
-	SDL_version linked;
-	SDL_GetVersion(&linked);
-	std::printf("gearhead-garage %s\n", GHG_VERSION);
-	std::printf("compiler: %s, C++ %ld\n", ghg::compilerInfo(), (long)__cplusplus);
-	std::printf("C++17 check: %s\n", ghg::cxxCheck() == 0 ? "OK" : "FAILED");
-	std::printf("SDL %d.%d.%d (built against %d.%d.%d), platform %s\n", linked.major, linked.minor,
-	            linked.patch, SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_PATCHLEVEL, SDL_GetPlatform());
-	std::printf("video driver: %s\n", SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "(none)");
-	for (int i = 0; i < SDL_GetNumRenderDrivers(); i++) {
-		SDL_RendererInfo ri;
-		if (SDL_GetRenderDriverInfo(i, &ri) == 0)
-			std::printf("render driver %d: %s\n", i, ri.name);
-	}
-	SDL_DisplayMode dm;
-	if (SDL_GetDesktopDisplayMode(0, &dm) == 0)
-		std::printf("display 0: %dx%d @ %d Hz\n", dm.w, dm.h, dm.refresh_rate);
-}
-
-class Hello {
-public:
-	bool init(const Options &opt);
-	void run(int smokeFrames);
-	bool saveShot(const char *path);
-	~Hello();
-
-private:
-	void handle(const SDL_Event &e);
-	void update(float dt);
-	void draw(std::uint32_t frame);
-	void openController(int index);
-
-	SDL_Window *_window = nullptr;
-	SDL_Renderer *_renderer = nullptr;
-	SDL_Texture *_texture = nullptr;
-	SDL_GameController *_pad = nullptr;
-	std::vector<std::uint16_t> _pixels = std::vector<std::uint16_t>(kScreenWidth * kScreenHeight);
-	float _cursorX = kScreenWidth / 2.0f, _cursorY = kScreenHeight / 2.0f;
-	float _stickX = 0, _stickY = 0;
-	bool _pressed = false;
-	bool _quit = false;
-};
-
-bool Hello::init(const Options &opt) {
-	Uint32 flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
-	if (opt.fullscreen)
-		flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-	_window = SDL_CreateWindow("Gearhead Garage", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-	                           kScreenWidth, kScreenHeight, flags);
-	if (!_window) {
-		std::fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
+bool takeArg(int argc, char **argv, int &i, std::string &out) {
+	if (i + 1 >= argc) {
+		std::fprintf(stderr, "%s needs a value\n%s", argv[i], kUsage);
 		return false;
 	}
-	_renderer = SDL_CreateRenderer(_window, -1, SDL_RENDERER_PRESENTVSYNC);
-	if (!_renderer)
-		_renderer = SDL_CreateRenderer(_window, -1, SDL_RENDERER_SOFTWARE);
-	if (!_renderer) {
-		std::fprintf(stderr, "SDL_CreateRenderer: %s\n", SDL_GetError());
-		return false;
-	}
-	// 640x480 with black bars on wider screens; the scaling quality is chosen per device later
-	SDL_RenderSetLogicalSize(_renderer, kScreenWidth, kScreenHeight);
-	_texture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING,
-	                             kScreenWidth, kScreenHeight);
-	if (!_texture) {
-		std::fprintf(stderr, "SDL_CreateTexture: %s\n", SDL_GetError());
-		return false;
-	}
-	SDL_RendererInfo ri;
-	if (SDL_GetRendererInfo(_renderer, &ri) == 0)
-		std::printf("renderer: %s\n", ri.name);
-	for (int i = 0; i < SDL_NumJoysticks() && !_pad; i++)
-		openController(i);
+	out = argv[++i];
 	return true;
-}
-
-Hello::~Hello() {
-	if (_pad)
-		SDL_GameControllerClose(_pad);
-	if (_texture)
-		SDL_DestroyTexture(_texture);
-	if (_renderer)
-		SDL_DestroyRenderer(_renderer);
-	if (_window)
-		SDL_DestroyWindow(_window);
-}
-
-void Hello::openController(int index) {
-	if (_pad || !SDL_IsGameController(index))
-		return;
-	_pad = SDL_GameControllerOpen(index);
-	if (_pad)
-		std::printf("controller: %s\n", SDL_GameControllerName(_pad));
-}
-
-void Hello::handle(const SDL_Event &e) {
-	switch (e.type) {
-	case SDL_QUIT:
-		_quit = true;
-		break;
-	case SDL_KEYDOWN:
-		if (e.key.keysym.sym == SDLK_ESCAPE)
-			_quit = true;
-		break;
-	case SDL_MOUSEMOTION:
-		if (e.motion.which != SDL_TOUCH_MOUSEID) {
-			_cursorX = (float)e.motion.x;
-			_cursorY = (float)e.motion.y;
-		}
-		break;
-	case SDL_MOUSEBUTTONDOWN:
-	case SDL_MOUSEBUTTONUP:
-		if (e.button.which != SDL_TOUCH_MOUSEID && e.button.button == SDL_BUTTON_LEFT)
-			_pressed = e.type == SDL_MOUSEBUTTONDOWN;
-		break;
-	case SDL_FINGERDOWN:
-	case SDL_FINGERMOTION:
-	case SDL_FINGERUP: {
-		// Touch coordinates are normalised to the window; map them through the letterbox
-		int ww, wh;
-		SDL_GetWindowSize(_window, &ww, &wh);
-		const float scale = std::min(ww / (float)kScreenWidth, wh / (float)kScreenHeight);
-		const float ox = (ww - kScreenWidth * scale) / 2, oy = (wh - kScreenHeight * scale) / 2;
-		_cursorX = std::clamp((e.tfinger.x * ww - ox) / scale, 0.0f, kScreenWidth - 1.0f);
-		_cursorY = std::clamp((e.tfinger.y * wh - oy) / scale, 0.0f, kScreenHeight - 1.0f);
-		_pressed = e.type != SDL_FINGERUP;
-		break;
-	}
-	case SDL_CONTROLLERDEVICEADDED:
-		openController(e.cdevice.which);
-		break;
-	case SDL_CONTROLLERDEVICEREMOVED:
-		if (_pad && e.cdevice.which == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(_pad))) {
-			SDL_GameControllerClose(_pad);
-			_pad = nullptr;
-			_stickX = _stickY = 0;
-			std::printf("controller removed\n");
-		}
-		break;
-	case SDL_CONTROLLERBUTTONDOWN:
-	case SDL_CONTROLLERBUTTONUP:
-		if (e.cbutton.button == SDL_CONTROLLER_BUTTON_A)
-			_pressed = e.type == SDL_CONTROLLERBUTTONDOWN;
-		else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_BACK && e.type == SDL_CONTROLLERBUTTONDOWN &&
-		         SDL_GameControllerGetButton(_pad, SDL_CONTROLLER_BUTTON_START))
-			_quit = true;
-		break;
-	case SDL_CONTROLLERAXISMOTION: {
-		const float v = e.caxis.value / 32767.0f;
-		if (e.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX)
-			_stickX = v;
-		else if (e.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY)
-			_stickY = v;
-		break;
-	}
-	default:
-		break;
-	}
-}
-
-void Hello::update(float dt) {
-	// Virtual cursor: left stick or d-pad, with a dead zone
-	float dx = std::fabs(_stickX) > 0.2f ? _stickX : 0, dy = std::fabs(_stickY) > 0.2f ? _stickY : 0;
-	if (_pad) {
-		dx += SDL_GameControllerGetButton(_pad, SDL_CONTROLLER_BUTTON_DPAD_RIGHT) -
-		      SDL_GameControllerGetButton(_pad, SDL_CONTROLLER_BUTTON_DPAD_LEFT);
-		dy += SDL_GameControllerGetButton(_pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN) -
-		      SDL_GameControllerGetButton(_pad, SDL_CONTROLLER_BUTTON_DPAD_UP);
-	}
-	_cursorX = std::clamp(_cursorX + dx * 400 * dt, 0.0f, kScreenWidth - 1.0f);
-	_cursorY = std::clamp(_cursorY + dy * 400 * dt, 0.0f, kScreenHeight - 1.0f);
-}
-
-void Hello::draw(std::uint32_t frame) {
-	// A gradient that scrolls, so a stuck or torn frame is visible
-	for (int y = 0; y < kScreenHeight; y++) {
-		std::uint16_t *row = &_pixels[y * kScreenWidth];
-		for (int x = 0; x < kScreenWidth; x++)
-			row[x] = rgb565((x + frame) & 255, y * 255 / kScreenHeight, 96);
-	}
-	// The cursor: a 9x9 cross, white while pressed
-	const std::uint16_t c = _pressed ? rgb565(255, 255, 255) : rgb565(255, 220, 0);
-	const int cx = (int)_cursorX, cy = (int)_cursorY;
-	for (int i = -4; i <= 4; i++) {
-		if (cx + i >= 0 && cx + i < kScreenWidth)
-			_pixels[cy * kScreenWidth + cx + i] = c;
-		if (cy + i >= 0 && cy + i < kScreenHeight)
-			_pixels[(cy + i) * kScreenWidth + cx] = c;
-	}
-	SDL_UpdateTexture(_texture, nullptr, _pixels.data(), kScreenWidth * 2);
-	SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
-	SDL_RenderClear(_renderer);
-	SDL_RenderCopy(_renderer, _texture, nullptr, nullptr);
-	SDL_RenderPresent(_renderer);
-}
-
-void Hello::run(int smokeFrames) {
-	Uint64 last = SDL_GetPerformanceCounter();
-	const Uint64 start = last;
-	std::uint32_t frame = 0;
-	while (!_quit) {
-		SDL_Event e;
-		while (SDL_PollEvent(&e))
-			handle(e);
-		const Uint64 now = SDL_GetPerformanceCounter();
-		update((float)(now - last) / SDL_GetPerformanceFrequency());
-		last = now;
-		draw(frame++);
-		if (smokeFrames > 0 && (int)frame >= smokeFrames)
-			break;
-	}
-	const double secs = (double)(SDL_GetPerformanceCounter() - start) / SDL_GetPerformanceFrequency();
-	std::printf("%u frames in %.2f s (%.1f fps)\n", frame, secs, secs > 0 ? frame / secs : 0.0);
-}
-
-bool Hello::saveShot(const char *path) {
-	SDL_Surface *s = SDL_CreateRGBSurfaceWithFormatFrom(_pixels.data(), kScreenWidth, kScreenHeight, 16,
-	                                                    kScreenWidth * 2, SDL_PIXELFORMAT_RGB565);
-	const bool ok = s && SDL_SaveBMP(s, path) == 0;
-	if (!ok)
-		std::fprintf(stderr, "saving %s: %s\n", path, SDL_GetError());
-	SDL_FreeSurface(s);
-	return ok;
 }
 
 } // namespace
 
 int main(int argc, char **argv) {
-	const Options opt = parseArgs(argc, argv);
-	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
-		std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
-		return 1;
-	}
-	int rc = 0;
-	if (opt.info) {
-		printInfo();
-	} else {
-		if (ghg::cxxCheck() != 0) {
-			std::fprintf(stderr, "C++17 check failed\n");
-			rc = 2;
-		} else {
-			Hello hello;
-			if (hello.init(opt)) {
-				hello.run(opt.smokeFrames);
-				if (opt.shot && !hello.saveShot(opt.shot))
-					rc = 1;
-			} else {
-				rc = 1;
+	Core::Config &cfg = Core::config();
+	Platform::Options popt;
+	std::string dataDir, saveDir, configFile, value;
+	bool hello = false, terminal = false;
+	int smoke = 0;
+	Common::setDebugChannels(Gearhead::kDebugChannels);
+
+	for (int i = 1; i < argc; i++) {
+		const char *a = argv[i];
+		if (!std::strcmp(a, "--help") || !std::strcmp(a, "-h")) {
+			std::fputs(kUsage, stdout);
+			return 0;
+		} else if (!std::strcmp(a, "--version")) {
+			std::printf("gearhead-garage %s (%s)\n", GHG_VERSION, ghg::compilerInfo());
+			return 0;
+		} else if (!std::strcmp(a, "--data")) {
+			if (!takeArg(argc, argv, i, dataDir))
+				return 2;
+		} else if (!std::strcmp(a, "--saves")) {
+			if (!takeArg(argc, argv, i, saveDir))
+				return 2;
+		} else if (!std::strcmp(a, "--config")) {
+			if (!takeArg(argc, argv, i, configFile))
+				return 2;
+		} else if (!std::strcmp(a, "--set")) {
+			if (!takeArg(argc, argv, i, value))
+				return 2;
+			const size_t eq = value.find('=');
+			if (eq == std::string::npos) {
+				std::fprintf(stderr, "--set needs KEY=VALUE\n");
+				return 2;
 			}
+			cfg.setOverride(value.substr(0, eq), value.substr(eq + 1));
+		} else if (!std::strcmp(a, "--script")) {
+			if (!takeArg(argc, argv, i, value))
+				return 2;
+			cfg.setOverride("gearhead_script", value);
+		} else if (!std::strcmp(a, "--load")) {
+			if (!takeArg(argc, argv, i, value))
+				return 2;
+			cfg.setOverride("save_slot", value);
+		} else if (!std::strcmp(a, "--console")) {
+			terminal = true;
+		} else if (!std::strcmp(a, "--fullscreen")) {
+			popt.fullscreen = true;
+		} else if (!std::strcmp(a, "--window")) {
+			popt.fullscreen = false;
+		} else if (!std::strcmp(a, "--novsync")) {
+			popt.vsync = false;
+		} else if (!std::strcmp(a, "--mute")) {
+			popt.mute = true;
+		} else if (!std::strcmp(a, "--hidden")) {
+			popt.showWindow = false;
+		} else if (!std::strcmp(a, "-d") || !std::strcmp(a, "--debuglevel")) {
+			if (!takeArg(argc, argv, i, value))
+				return 2;
+			Common::setDebugLevel(std::atoi(value.c_str()));
+		} else if (!std::strncmp(a, "--debugflags", 12)) {
+			if (a[12] == '=')
+				value = a + 13;
+			else if (!takeArg(argc, argv, i, value))
+				return 2;
+			size_t start = 0;
+			while (start <= value.size()) {
+				const size_t comma = value.find(',', start);
+				const std::string flag = value.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+				if (!flag.empty() && !Common::enableDebugChannel(flag.c_str()))
+					std::fprintf(stderr, "Unknown debug flag %s\n", flag.c_str());
+				if (comma == std::string::npos)
+					break;
+				start = comma + 1;
+			}
+			if (Common::debugLevel() < 0)
+				Common::setDebugLevel(1);
+		} else if (!std::strcmp(a, "--hello")) {
+			hello = true;
+		} else if (!std::strcmp(a, "--smoke")) {
+			if (!takeArg(argc, argv, i, value))
+				return 2;
+			smoke = std::atoi(value.c_str());
+		} else if (!scumm_stricmp(a, "-CarID") || !scumm_stricmp(a, "-JobID") || !scumm_stricmp(a, "-Skill")) {
+			// The original's developer starts
+			if (!takeArg(argc, argv, i, value))
+				return 2;
+			const char *key = !scumm_stricmp(a, "-CarID") ? "gearhead_carid" : !scumm_stricmp(a, "-JobID") ? "gearhead_jobid" : "gearhead_skill";
+			cfg.setOverride(key, value);
+		} else if (!scumm_stricmp(a, "-PrintableSnaps")) {
+			cfg.setOverride("gearhead_printablesnaps", "true");
+		} else {
+			std::fprintf(stderr, "Unknown option %s\n%s", a, kUsage);
+			return 2;
 		}
 	}
-	SDL_Quit();
+
+	if (ghg::cxxCheck() != 0) {
+		std::fprintf(stderr, "This build is broken: the C++17 check failed (%d)\n", ghg::cxxCheck());
+		return 1;
+	}
+	if (!Platform::init(popt))
+		return 1;
+	if (hello) {
+		const int rc = Platform::runHello(smoke);
+		Platform::shutdown();
+		return rc;
+	}
+	Common::setErrorHandler(showFatal);
+
+	const std::string pref = Platform::prefDir();
+	cfg.load(configFile.empty() ? Platform::joinPath(pref, "gearhead.cfg") : configFile);
+	if (dataDir.empty() && cfg.hasKey("data_dir"))
+		dataDir = cfg.get("data_dir");
+	const std::string found = Gearhead::findGameData(dataDir);
+	if (found.empty()) {
+		const std::string msg = dataDir.empty()
+			? "The game data was not found. Start with --data <directory of the installed game> "
+			  "(the one with ghg.exe and Data), or copy the game to a \"data\" folder next to the program."
+			: "No installed game in " + dataDir + " (it needs Data\\Gfx24.dat and Data\\Sound16.dat).";
+		std::fprintf(stderr, "%s\n", msg.c_str());
+		Platform::showError(msg.c_str());
+		Platform::shutdown();
+		return 1;
+	}
+	if (Gearhead::detectGameData(found) == Gearhead::kDataCD) {
+		const char *msg = "Running from the CD (data1.cab) is not supported yet: install the game and point --data at it.";
+		std::fprintf(stderr, "%s\n", msg);
+		Platform::showError(msg);
+		Platform::shutdown();
+		return 1;
+	}
+	Platform::setDataDir(found);
+	Platform::setSaveDir(saveDir.empty() ? Platform::joinPath(pref, "saves") : saveDir);
+	debug(1, "Data: %s, saves: %s", found.c_str(), Platform::saveDir().c_str());
+
+	int rc;
+	{
+		Gearhead::GearheadEngine engine;
+		if (terminal)
+			engine.console()->startTerminal();
+		rc = engine.run() ? 0 : 1;
+	}
+	cfg.save();
+	Platform::shutdown();
 	return rc;
 }

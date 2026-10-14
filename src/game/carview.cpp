@@ -1,37 +1,18 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "common/debug.h"
 #include "graphics/managed_surface.h"
 
-#include "gearhead/car.h"
-#include "gearhead/carview.h"
-#include "gearhead/gearhead.h"
-#include "gearhead/gfx.h"
-#include "gearhead/input.h"
-#include "gearhead/mechanic.h"
-#include "gearhead/renderer3d.h"
-#include "gearhead/resources.h"
-#include "gearhead/sound.h"
-#include "gearhead/workshop.h"
+#include "game/car.h"
+#include "game/carview.h"
+#include "game/gearhead.h"
+#include "game/gfx.h"
+#include "game/input.h"
+#include "game/mechanic.h"
+#include "game/renderer3d.h"
+#include "game/resources.h"
+#include "game/sound.h"
+#include "game/workshop.h"
 
 namespace Gearhead {
 
@@ -376,8 +357,6 @@ void CarView::renderScene(const Common::Rect &viewport, const Vec3 &clearColour)
 	Mat4 camB = _cameraWorld;
 	camB.setRow(3, _cameraWorld.row(3) + _cameraWorld.row(2), 1.0f);
 	r3d->setCamera(camB, kZoom, 1.0f, 1000.0f);
-	// The gloss of adjacent meshes is added once on their shared edges
-	r3d->beginLayer();
 	r3d->setAmbient(Vec3(0, 0, 0));
 	r3d->clearLights();
 	const Vec3 glossLight = _cameraWorld.transformPoint(Vec3(-400.0f, 1000.0f, -600.0f));
@@ -405,7 +384,6 @@ void CarView::renderScene(const Common::Rect &viewport, const Vec3 &clearColour)
 		}
 		r3d->drawMesh(*m, m->local, mats, &gloss);
 	}
-	r3d->endLayer();
 	debugC(3, kDebugGraphics, "CarView: %d triangles", r3d->trianglesDrawn());
 }
 

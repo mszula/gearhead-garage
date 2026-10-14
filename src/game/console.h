@@ -1,46 +1,43 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef GEARHEAD_CONSOLE_H
 #define GEARHEAD_CONSOLE_H
 
-#include "gui/debugger.h"
+#include <map>
+#include <string>
+
+#include "common/str.h"
 
 namespace Gearhead {
 
 /**
- * The debugger console (Ctrl+Alt+D): the mechanic's state, a few cheats and
- * the dumps of the screens. The automation script runs the same commands.
+ * The developer console: the mechanic's state, a few cheats and the dumps of
+ * the screens. Commands come from the terminal (--console) or the automation
+ * script; the output goes to stdout.
  */
-class Console : public GUI::Debugger {
+class Console {
 public:
 	Console();
 
 	/** Runs one command line; false when the command is unknown */
 	bool runLine(const Common::String &line);
 
-	/** debugPrintf, and the log too when the command comes from the automation script */
+	/** The output of a command */
 	void print(const char *format, ...) GCC_PRINTF(2, 3);
 
+	/** The names of the commands, for "help" */
+	Common::String commandList() const;
+
+	/** Reads command lines from stdin (in a thread) */
+	void startTerminal();
+	/** Runs the lines typed since the last call (main loop) */
+	void pollTerminal();
+
 private:
+	typedef bool (Console::*Command)(int argc, const char **argv);
+	void registerCmd(const char *name, Command cmd) { _commands[name] = cmd; }
+
+	bool cmdHelp(int argc, const char **argv);
 	bool cmdCash(int argc, const char **argv);
 	bool cmdSkill(int argc, const char **argv);
 	bool cmdJobs(int argc, const char **argv);
@@ -51,10 +48,10 @@ private:
 	bool cmdMechanics(int argc, const char **argv);
 	bool cmdDump(int argc, const char **argv);
 
-	bool _fromScript;
+	std::map<std::string, Command> _commands;
 };
 
-/** A line of a dump: to the log, and to the console while it is open */
+/** A line of a dump, to the log */
 void dumpLine(const char *format, ...) GCC_PRINTF(1, 2);
 
 } // End of namespace Gearhead

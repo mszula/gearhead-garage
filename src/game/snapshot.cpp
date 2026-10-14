@@ -1,43 +1,27 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/config-manager.h"
+#include <memory>
+#include <vector>
+
+#include "common/algorithm.h"
 #include "common/debug.h"
 #include "common/hashmap.h"
-#include "common/savefile.h"
-#include "common/system.h"
+#include "common/stream.h"
+#include "core/config.h"
+#include "formats/image.h"
 #include "graphics/managed_surface.h"
-#include "image/bmp.h"
-#include "image/png.h"
 
-#include "gearhead/car.h"
-#include "gearhead/cardata.h"
-#include "gearhead/gearhead.h"
-#include "gearhead/gfx.h"
-#include "gearhead/input.h"
-#include "gearhead/mechanic.h"
-#include "gearhead/renderer3d.h"
-#include "gearhead/resources.h"
-#include "gearhead/snapshot.h"
-#include "gearhead/sound.h"
+#include "game/car.h"
+#include "game/cardata.h"
+#include "game/gearhead.h"
+#include "game/gfx.h"
+#include "game/input.h"
+#include "game/mechanic.h"
+#include "game/renderer3d.h"
+#include "game/resources.h"
+#include "game/snapshot.h"
+#include "game/sound.h"
+#include "platform/fs.h"
 
 namespace Gearhead {
 
@@ -157,63 +141,67 @@ Graphics::ManagedSurface *CameraTool::takePicture(const Vec3 &clearColour) {
 	return shot;
 }
 
+/** Writes @p data to <save dir>/@p name */
+static bool writeSave(const Common::String &name, const std::vector<byte> &data) {
+	std::unique_ptr<Common::WriteStream> f(Platform::createSave(name.c_str()));
+	if (!f)
+		return false;
+	f->write(data.data(), (uint32)data.size());
+	f->finalize();
+	return !f->err();
+}
+
+/** An 8-bit BMP of an RGBA picture (Bitmap_convert(8) + Bitmap_save) */
+static bool writeBMP8(const Common::String &name, int w, int h, const Common::Array<byte> &rgba) {
+	Graphics::Surface pal8;
+	byte palette[256 * 3];
+	quantize8(w, h, rgba, pal8, palette);
+	std::vector<byte> indices((size_t)w * h);
+	for (int y = 0; y < h; y++)
+		memcpy(&indices[(size_t)y * w], pal8.getBasePtr(0, y), w);
+	pal8.free();
+	std::vector<byte> bmp;
+	return Formats::encodeBMP8(w, h, indices.data(), palette, bmp) && writeSave(name, bmp);
+}
+
 void CameraTool::save(Graphics::ManagedSurface *img, bool printable) {
 	if (!img)
 		return;
-	Common::SaveFileManager *sfm = g_system->getSavefileManager();
-	// SnapShots\Shots_<name>\Shot<N>.jpg / Shot<N>p.bmp: as save files "<target>-Shots_<name>-Shot<N>...";
-	// the first free N of 0..999 (Shot999 is overwritten when all are taken)
+	// <save dir>/SnapShots/Shots_<name>/Shot<N>.jpg (+ the 100x75 thumbnail Shot<N>.bmp) or
+	// Shot<N>p.bmp: the first free N of 0..999 (Shot999 is overwritten when all are taken)
 	Common::String who = g_engine->_mechanic->_name;
 	for (uint i = 0; i < who.size(); i++)
 		if (!Common::isAlnum(who[i]))
 			who.setChar('_', i);
-	const Common::String base = Common::String::format("%s-Shots_%s-Shot", g_engine->targetName().c_str(), who.c_str());
-	// No JPEG encoder: the picture is written as PNG
-	const char *ext = printable ? "p.bmp" : ".png";
+	const Common::String dir = "SnapShots/Shots_" + who;
+	Platform::makeDirectories(Platform::joinPath(Platform::saveDir(), dir.c_str()));
+	const Common::String base = dir + "/Shot";
+	const char *ext = printable ? "p.bmp" : ".jpg";
 	Common::String name;
 	for (int n = 0; n < 1000; n++) {
 		name = base + Common::String::format("%i", n) + ext;
-		if (!sfm->exists(name))
+		if (!Platform::fileExists(Platform::joinPath(Platform::saveDir(), name.c_str())))
 			break;
 	}
 	Common::Array<byte> rgba;
 	surfaceToRGBA(*img, rgba);
 	if (printable) {
 		// Converted to 8 bits and saved as BMP
-		Graphics::Surface pal8;
-		byte palette[256 * 3];
-		quantize8(img->w, img->h, rgba, pal8, palette);
-		Common::OutSaveFile *f = sfm->openForSaving(name, false);
-		if (f) {
-			Image::writeBMP(*f, pal8, palette, 256);
-			f->finalize();
-			delete f;
+		if (writeBMP8(name, img->w, img->h, rgba))
 			_lastFiles.push_back(name);
-		}
-		pal8.free();
 	} else {
-		Common::OutSaveFile *f = sfm->openForSaving(name, false);
-		if (f) {
-			Image::writePNG(*f, img->rawSurface());
-			f->finalize();
-			delete f;
+		// Bitmap_saveEx {8, 75}: JPEG quality 75
+		std::vector<byte> rgb((size_t)img->w * img->h * 3), jpg;
+		for (size_t i = 0; i < (size_t)img->w * img->h; i++)
+			memcpy(&rgb[i * 3], &rgba[i * 4], 3);
+		if (Formats::encodeJPEG(img->w, img->h, rgb.data(), 75, jpg) && writeSave(name, jpg))
 			_lastFiles.push_back(name);
-		}
 		// The 100x75 thumbnail Shot<N>.bmp, 8 bits
 		Common::Array<byte> thumb;
 		resizeRGBA(img->w, img->h, rgba, 100, 75, thumb);
-		Graphics::Surface pal8;
-		byte palette[256 * 3];
-		quantize8(100, 75, thumb, pal8, palette);
 		const Common::String tname = name.substr(0, name.size() - 4) + ".bmp";
-		f = sfm->openForSaving(tname, false);
-		if (f) {
-			Image::writeBMP(*f, pal8, palette, 256);
-			f->finalize();
-			delete f;
+		if (writeBMP8(tname, 100, 75, thumb))
 			_lastFiles.push_back(tname);
-		}
-		pal8.free();
 	}
 	debugC(1, kDebugGame, "Snapshot saved as %s", name.c_str());
 	delete img;
@@ -242,7 +230,7 @@ void CameraTool::onLeftDown(const Common::Point &p) {
 	_sound->play();
 	flashWhite();
 	// -PrintableSnaps: also a picture on white (Shot<N>p.bmp)
-	if (ConfMan.getBool("gearhead_printablesnaps"))
+	if (Core::config().getBool("gearhead_printablesnaps"))
 		save(takePicture(Vec3(0.9999f, 0.9999f, 0.9999f)), true);
 	save(takePicture(Vec3(0.3f, 0.29f, 0.3f)), false);
 	// The picture stays while the button is held

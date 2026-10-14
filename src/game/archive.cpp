@@ -1,33 +1,14 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/compression/deflate.h"
 #include "common/debug.h"
 #include "common/endian.h"
 #include "common/memstream.h"
 #include "common/stream.h"
 #include "common/textconsole.h"
 
-#include "gearhead/archive.h"
-#include "gearhead/detection.h"
+#include "formats/inflate.h"
+#include "game/archive.h"
+#include "game/detection.h"
 
 namespace Gearhead {
 
@@ -117,7 +98,7 @@ bool CLibArchive::open(Common::SeekableReadStream *stream, const Common::String 
 			e.offset = d[1];
 			e.storedSize = d[2];
 			e.size = d[3];
-			_entries[Common::Path(member, '/')] = e;
+			_entries[member] = e;
 			debugC(3, kDebugResources, "CLibArchive %s: %s flags=%d size=%d", name.c_str(), member.c_str(), e.flags, e.size);
 		}
 
@@ -131,23 +112,11 @@ bool CLibArchive::open(Common::SeekableReadStream *stream, const Common::String 
 	return true;
 }
 
-bool CLibArchive::hasFile(const Common::Path &path) const {
+bool CLibArchive::hasFile(const Common::String &path) const {
 	return _entries.contains(path);
 }
 
-int CLibArchive::listMembers(Common::ArchiveMemberList &list) const {
-	for (EntryMap::const_iterator it = _entries.begin(); it != _entries.end(); ++it)
-		list.push_back(Common::ArchiveMemberPtr(new Common::GenericArchiveMember(it->_key, *this)));
-	return _entries.size();
-}
-
-const Common::ArchiveMemberPtr CLibArchive::getMember(const Common::Path &path) const {
-	if (!hasFile(path))
-		return Common::ArchiveMemberPtr();
-	return Common::ArchiveMemberPtr(new Common::GenericArchiveMember(path, *this));
-}
-
-Common::SeekableReadStream *CLibArchive::createReadStreamForMember(const Common::Path &path) const {
+Common::SeekableReadStream *CLibArchive::createReadStreamForMember(const Common::String &path) const {
 	EntryMap::const_iterator it = _entries.find(path);
 	if (it == _entries.end())
 		return nullptr;
@@ -155,7 +124,7 @@ Common::SeekableReadStream *CLibArchive::createReadStreamForMember(const Common:
 	const Entry &e = it->_value;
 	if (e.flags & kFlagBlockCipher) {
 		// Thin-ICE block cipher: never used by the shipped data
-		warning("CLibArchive: %s in %s uses the unsupported block cipher", path.toString().c_str(), _name.c_str());
+		warning("CLibArchive: %s in %s uses the unsupported block cipher", path.c_str(), _name.c_str());
 		return nullptr;
 	}
 
@@ -163,7 +132,7 @@ Common::SeekableReadStream *CLibArchive::createReadStreamForMember(const Common:
 	_stream->seek(e.offset);
 	if (_stream->read(stored, e.storedSize) != e.storedSize) {
 		free(stored);
-		warning("CLibArchive: short read of %s", path.toString().c_str());
+		warning("CLibArchive: short read of %s", path.c_str());
 		return nullptr;
 	}
 	xorKeyStream(stored, e.storedSize);
@@ -172,12 +141,12 @@ Common::SeekableReadStream *CLibArchive::createReadStreamForMember(const Common:
 		return new Common::MemoryReadStream(stored, e.storedSize, DisposeAfterUse::YES);
 
 	byte *data = (byte *)malloc(e.size ? e.size : 1);
-	unsigned long outLen = e.size;
-	const bool ok = Common::inflateZlib(data, &outLen, stored, e.storedSize);
+	size_t outLen = e.size;
+	const bool ok = Formats::inflateZlib(data, &outLen, stored, e.storedSize);
 	free(stored);
 	if (!ok || outLen != e.size) {
 		free(data);
-		warning("CLibArchive: failed to inflate %s", path.toString().c_str());
+		warning("CLibArchive: failed to inflate %s", path.c_str());
 		return nullptr;
 	}
 	return new Common::MemoryReadStream(data, e.size, DisposeAfterUse::YES);

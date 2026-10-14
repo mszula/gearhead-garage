@@ -1,30 +1,13 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/file.h"
-#include "common/system.h"
-#include "graphics/cursorman.h"
-#include "image/png.h"
+#include <memory>
+#include <vector>
 
-#include "gearhead/gfx.h"
+#include "common/stream.h"
+#include "formats/image.h"
+#include "game/gfx.h"
+#include "platform/fs.h"
+#include "platform/platform.h"
 
 namespace Gearhead {
 
@@ -137,24 +120,35 @@ uint32 Gfx::rgb(float r, float g, float b) const {
 }
 
 void Gfx::setCursor(const Graphics::ManagedSurface *image, int hotspotX, int hotspotY) {
-	if (image)
-		CursorMan.replaceCursor(image->rawSurface(), hotspotX, hotspotY, 0);
+	// Pointer images are screen-format surfaces; black (0) is transparent
+	if (image && image->format.bytesPerPixel == 2)
+		Platform::setCursor((const uint16 *)image->getPixels(), image->w, image->h, image->pitch, hotspotX, hotspotY, 0);
 }
 
 void Gfx::showCursor(bool show) {
-	CursorMan.showMouse(show);
+	Platform::showCursor(show);
 }
 
 void Gfx::present() {
-	g_system->copyRectToScreen(_pages[1].getPixels(), _pages[1].pitch, 0, 0, kScreenWidth, kScreenHeight);
-	g_system->updateScreen();
+	Platform::present((const uint16 *)_pages[1].getPixels(), _pages[1].pitch);
 }
 
 bool Gfx::saveScreenshot(const Common::String &hostPath) {
-	Common::DumpFile f;
-	if (!f.open(Common::Path(hostPath, '/'), true))
+	// The front page as PNG
+	std::vector<uint8> rgb((size_t)kScreenWidth * kScreenHeight * 3);
+	for (int y = 0; y < kScreenHeight; y++)
+		for (int x = 0; x < kScreenWidth; x++)
+			_format.colorToRGB(_pages[1].getPixel(x, y), rgb[(y * kScreenWidth + x) * 3], rgb[(y * kScreenWidth + x) * 3 + 1],
+			                   rgb[(y * kScreenWidth + x) * 3 + 2]);
+	std::vector<uint8> png;
+	if (!Formats::encodePNG(kScreenWidth, kScreenHeight, rgb.data(), png))
 		return false;
-	return Image::writePNG(f, _pages[1].rawSurface());
+	std::unique_ptr<Common::WriteStream> f(Platform::createFile(hostPath.c_str()));
+	if (!f)
+		return false;
+	f->write(png.data(), (uint32)png.size());
+	f->finalize();
+	return !f->err();
 }
 
 } // End of namespace Gearhead

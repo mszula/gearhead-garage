@@ -1,66 +1,47 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/path.h"
-#include "common/compression/installshield_cab.h"
-#include "common/config-manager.h"
+#include <memory>
+
 #include "common/debug.h"
-#include "common/savefile.h"
-#include "common/system.h"
-#include "common/translation.h"
-#include "engines/util.h"
+#include "common/stream.h"
+#include "common/textconsole.h"
+#include "core/config.h"
 #include "graphics/managed_surface.h"
+#include "platform/fs.h"
+#include "platform/platform.h"
 
-#include "gearhead/auction.h"
-#include "gearhead/autoscript.h"
-#include "gearhead/carlot.h"
-#include "gearhead/catalog.h"
-#include "gearhead/console.h"
-#include "gearhead/gearhead.h"
-#include "gearhead/gfx.h"
-#include "gearhead/input.h"
-#include "gearhead/jobengine.h"
-#include "gearhead/junkyard.h"
-#include "gearhead/mechanic.h"
-#include "gearhead/renderer3d.h"
-#include "gearhead/resources.h"
-#include "gearhead/screens.h"
-#include "gearhead/signin.h"
-#include "gearhead/sound.h"
-#include "gearhead/ui.h"
-#include "gearhead/workshop.h"
+#include "game/auction.h"
+#include "game/autoscript.h"
+#include "game/carlot.h"
+#include "game/catalog.h"
+#include "game/console.h"
+#include "game/gearhead.h"
+#include "game/gfx.h"
+#include "game/input.h"
+#include "game/jobengine.h"
+#include "game/junkyard.h"
+#include "game/mechanic.h"
+#include "game/renderer3d.h"
+#include "game/resources.h"
+#include "game/screens.h"
+#include "game/signin.h"
+#include "game/sound.h"
+#include "game/ui.h"
+#include "game/workshop.h"
 
 namespace Gearhead {
 
 GearheadEngine *g_engine;
 
-GearheadEngine::GearheadEngine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(syst),
-	_gameDescription(gameDesc), _res(nullptr), _gfx(nullptr), _input(nullptr), _snd(nullptr), _jukebox(nullptr),
+GearheadEngine::GearheadEngine() : _res(nullptr), _gfx(nullptr), _input(nullptr), _snd(nullptr), _jukebox(nullptr),
 	_script(nullptr), _renderer3d(nullptr), _pointer(nullptr), _mechanic(nullptr), _msgBox(nullptr), _jobEngine(nullptr),
 	_cmdCarId(-1), _cmdSkill(0), _cmdJobId(-1), _signIn(nullptr), _workShop(nullptr),
 	_auction(nullptr), _carLot(nullptr), _catalog(nullptr), _junkYard(nullptr), _credits(nullptr),
-	_fixOriginalBugs(false), _quitRequested(false), _saveOnQuit(false), _startTime(0), _realTime(0), _gameTime(0),
-	_prevGameTime(0), _frameDelta(0.1f), _pauseStart(0), _pendingLoad(-1), _pendingJob(-1), _walkBobPhase(0.0f), _walkBobPrev(0.0f) {
+	_console(nullptr), _fixOriginalBugs(false), _quitRequested(false), _saveOnQuit(false), _startTime(0), _realTime(0), _gameTime(0),
+	_prevGameTime(0), _frameDelta(0.1f), _pauseStart(0), _paused(false), _pendingLoad(-1), _pendingJob(-1),
+	_walkBobPhase(0.0f), _walkBobPrev(0.0f) {
 	g_engine = this;
-	setDebugger(new Console());
+	_console = new Console();
 }
 
 GearheadEngine::~GearheadEngine() {
@@ -83,50 +64,47 @@ GearheadEngine::~GearheadEngine() {
 	delete _input;
 	delete _gfx;
 	delete _res;
+	delete _console;
 	g_engine = nullptr;
-}
-
-bool GearheadEngine::hasFeature(EngineFeature f) const {
-	return f == kSupportsReturnToLauncher || f == kSupportsLoadingDuringRuntime || f == kSupportsSavingDuringRuntime;
 }
 
 // ---------------------------------------------------------------- profiles
 
-Common::String mechanicFileName(const Common::String &target, int id) {
-	return Common::String::format("%s-mechanic%d.mek", target.c_str(), id);
+Common::String mechanicFileName(int id) {
+	return Common::String::format("mechanic%d.mek", id);
 }
 
 Common::String GearheadEngine::mechanicSaveName(int id) const {
-	return mechanicFileName(_targetName, id);
+	return mechanicFileName(id);
 }
 
-// ---------------------------------------------------------------- ScummVM saves
+// ---------------------------------------------------------------- save slots
 
-bool GearheadEngine::canLoadGameStateCurrently(Common::U32String *msg) {
+bool GearheadEngine::canLoadGameStateCurrently(Common::String *msg) {
 	// A dialog open makes the dialog the root; a job is ended by the workshop's Exit only
 	const Widget *root = _input ? _input->root() : nullptr;
 	if (_pendingLoad < 0 && ((root == _workShop && _mechanic && !_mechanic->_job) || (root && root == _signIn)))
 		return true;
 	if (msg)
-		*msg = _("Mechanics can be loaded in the workshop when no job is running, or on the sign-in screen.");
+		*msg = "Mechanics can be loaded in the workshop when no job is running, or on the sign-in screen.";
 	return false;
 }
 
-bool GearheadEngine::canSaveGameStateCurrently(Common::U32String *msg) {
+bool GearheadEngine::canSaveGameStateCurrently(Common::String *msg) {
 	const Widget *root = _input ? _input->root() : nullptr;
 	if (_pendingLoad < 0 && root == _workShop && _mechanic && !_mechanic->_job && !_mechanic->isDev())
 		return true;
 	if (msg)
-		*msg = _mechanic && _mechanic->isDev() ? _("The developer mechanics are not saved.")
-		                                      : _("Mechanics can be saved in the workshop when no job is running.");
+		*msg = _mechanic && _mechanic->isDev() ? "The developer mechanics are not saved."
+		                                      : "Mechanics can be saved in the workshop when no job is running.";
 	return false;
 }
 
-Common::Error GearheadEngine::loadGameState(int slot) {
+bool GearheadEngine::loadGameState(int slot) {
 	if (slot < 0 || slot >= kNumMechanicSlots || !mechanicExists(slot))
-		return Common::kReadingFailed;
+		return false;
 	_pendingLoad = slot;
-	return Common::kNoError;
+	return true;
 }
 
 void GearheadEngine::loadPendingSlot() {
@@ -139,10 +117,9 @@ void GearheadEngine::loadPendingSlot() {
 		warning("Cannot sign in the mechanic of slot %d", slot);
 }
 
-Common::Error GearheadEngine::saveGameState(int slot, const Common::String &desc, bool isAutosave) {
-	// The description is the mechanic's name, the text typed in the save dialog is not used
+bool GearheadEngine::saveGameState(int slot) {
 	if (slot < 0 || slot >= kNumMechanicSlots || !_mechanic)
-		return Common::kWritingFailed;
+		return false;
 	// In another slot the copy becomes the mechanic of that slot
 	const int id = _mechanic->_id;
 	_mechanic->_id = slot;
@@ -154,29 +131,42 @@ Common::Error GearheadEngine::saveGameState(int slot, const Common::String &desc
 		delete ws;
 	}
 	_mechanic->_id = id;
-	return ok ? Common::kNoError : Common::kWritingFailed;
+	return ok;
 }
 
-void GearheadEngine::pauseEngineIntern(bool pause) {
-	Engine::pauseEngineIntern(pause);
-	// The game clock stands still while ScummVM's menu is open
+bool GearheadEngine::describeMechanic(int slot, Common::String &desc) {
+	std::unique_ptr<Common::SeekableReadStream> s(openMechanic(slot));
+	MechSummary summary;
+	if (!s || !summary.load(*s))
+		return false;
+	Common::String cash = summary.cash;
+	cash.trim();
+	desc = Common::String::format("%s (%s, $%s)", summary.name.c_str(), summary.skill.c_str(), cash.c_str());
+	return true;
+}
+
+void GearheadEngine::setPaused(bool pause) {
+	if (pause == _paused)
+		return;
+	_paused = pause;
+	// The game clock stands still while paused
 	if (pause)
-		_pauseStart = g_system->getMillis();
+		_pauseStart = Platform::millis();
 	else
-		_startTime += g_system->getMillis() - _pauseStart;
+		_startTime += Platform::millis() - _pauseStart;
 }
 
 Common::SeekableReadStream *GearheadEngine::openMechanic(int id) {
-	return _saveFileMan->openForLoading(mechanicSaveName(id));
+	return Platform::openSave(mechanicSaveName(id).c_str());
 }
 
 Common::WriteStream *GearheadEngine::createMechanic(int id) {
 	debugC(1, kDebugGame, "Saving Mechanic %d to %s", id, mechanicSaveName(id).c_str());
-	return _saveFileMan->openForSaving(mechanicSaveName(id), false);
+	return Platform::createSave(mechanicSaveName(id).c_str());
 }
 
 void GearheadEngine::deleteMechanic(int id) {
-	_saveFileMan->removeSavefile(mechanicSaveName(id));
+	Platform::removeSave(mechanicSaveName(id).c_str());
 }
 
 bool GearheadEngine::mechanicExists(int id) {
@@ -187,7 +177,7 @@ bool GearheadEngine::mechanicExists(int id) {
 
 void GearheadEngine::importOriginalSaves() {
 	// Profiles of an installed original (Data\Mechanics\<id>.mek) are copied once
-	if (ConfMan.getBool("gearhead_saves_imported"))
+	if (Core::config().getBool("gearhead_saves_imported"))
 		return;
 	for (int id = 0; id < kNumMechanicSlots; id++) {
 		if (mechanicExists(id))
@@ -210,8 +200,8 @@ void GearheadEngine::importOriginalSaves() {
 		}
 		delete in;
 	}
-	ConfMan.setBool("gearhead_saves_imported", true);
-	ConfMan.flushToDisk();
+	Core::config().setBool("gearhead_saves_imported", true);
+	Core::config().save();
 }
 
 // ---------------------------------------------------------------- main loop
@@ -227,14 +217,15 @@ bool GearheadEngine::runFrame() {
 		if (job)
 			_jobEngine->offer(job);
 	}
-	if (!_input->poll() || shouldQuit()) {
-		// Closing the window / quitting through ScummVM behaves like Alt+F4
+	if (!_input->poll()) {
+		// Closing the window behaves like Alt+F4
 		_saveOnQuit = true;
 		_quitRequested = true;
 		return false;
 	}
 	if (_script)
 		_script->update();
+	_console->pollTerminal();
 	if (_input->isKeyDown(kScanAlt) && _input->isKeyDown(kScanF4)) {
 		_saveOnQuit = true;
 		_quitRequested = true;
@@ -243,14 +234,14 @@ bool GearheadEngine::runFrame() {
 	tickTimer();
 	_input->dispatchFrame();
 	_gfx->present();
-	g_system->delayMillis(10);
-	return !_quitRequested && !shouldQuit();
+	Platform::delay(10);
+	return !_quitRequested;
 }
 
 void GearheadEngine::tickTimer() {
 	// Timer_tick: game time and the smoothed frame time
 	const uint32 prevReal = _realTime;
-	_realTime = g_system->getMillis() - _startTime;
+	_realTime = Platform::millis() - _startTime;
 	_frameDelta = (float)((_realTime - prevReal) / 1000.0 * 0.15 + _frameDelta * 0.85);
 	_prevGameTime = _gameTime;
 	_gameTime += _realTime - prevReal;
@@ -259,7 +250,7 @@ void GearheadEngine::tickTimer() {
 bool GearheadEngine::pollOnly() {
 	if (_quitRequested)
 		return false;
-	if (!_input->poll() || shouldQuit()) {
+	if (!_input->poll()) {
 		_saveOnQuit = true;
 		_quitRequested = true;
 		return false;
@@ -268,22 +259,25 @@ bool GearheadEngine::pollOnly() {
 		_script->update();
 	tickTimer();
 	_gfx->present();
-	g_system->delayMillis(10);
+	Platform::delay(10);
 	return true;
 }
 
 void GearheadEngine::waitMs(uint32 ms, bool skippable) {
-	const uint32 end = g_system->getMillis() + ms;
-	while (g_system->getMillis() < end && !shouldQuit()) {
+	const uint32 end = Platform::millis() + ms;
+	while (Platform::millis() < end && !shouldQuit()) {
 		const uint before = _input->buttons();
-		if (!_input->poll())
+		if (!_input->poll()) {
+			_saveOnQuit = true;
+			_quitRequested = true;
 			break;
+		}
 		if (_script)
 			_script->update();
 		if (skippable && _input->buttons() && !before)
 			break;
 		_gfx->present();
-		g_system->delayMillis(10);
+		Platform::delay(10);
 	}
 }
 
@@ -388,58 +382,48 @@ void GearheadEngine::startGame() {
 		_mechanic->_clockTime = gameTimeMs();
 		_workShop->activate();
 		_jobEngine->offerJob();
-	} else if (ConfMan.getInt("save_slot") >= 0 && _signIn->signInSlot(ConfMan.getInt("save_slot"))) {
-		// Loaded from the launcher: that mechanic signs in
+	} else if (Core::config().getInt("save_slot") >= 0 && _signIn->signInSlot(Core::config().getInt("save_slot"))) {
+		// --load SLOT: that mechanic signs in
 	} else {
 		_signIn->activate(true);
 	}
 }
 
-Common::Error GearheadEngine::run() {
-	const Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
-	initGraphics(kScreenWidth, kScreenHeight, &format);
-	if (g_system->getScreenFormat() != format)
-		return Common::kUnsupportedColorMode;
-
-	ConfMan.registerDefault("fix_original_bugs", false);
-	ConfMan.registerDefault("gearhead_saves_imported", false);
+bool GearheadEngine::run() {
+	const Graphics::PixelFormat format = Graphics::PixelFormat::createFormatRGB565();
+	Core::Config &cfg = Core::config();
+	cfg.registerDefault("fix_original_bugs", false);
+	cfg.registerDefault("gearhead_saves_imported", false);
 	// -PrintableSnaps: the camera also saves a picture on white
-	ConfMan.registerDefault("gearhead_printablesnaps", false);
-	_fixOriginalBugs = ConfMan.getBool("fix_original_bugs");
-	if (ConfMan.hasKey("gearhead_carid"))
-		_cmdCarId = ConfMan.getInt("gearhead_carid");
-	if (ConfMan.hasKey("gearhead_skill"))
-		_cmdSkill = ConfMan.getInt("gearhead_skill");
-	if (ConfMan.hasKey("gearhead_jobid"))
-		_cmdJobId = ConfMan.getInt("gearhead_jobid");
+	cfg.registerDefault("gearhead_printablesnaps", false);
+	cfg.registerDefault("save_slot", -1);
+	_fixOriginalBugs = cfg.getBool("fix_original_bugs");
+	if (cfg.hasKey("gearhead_carid"))
+		_cmdCarId = cfg.getInt("gearhead_carid");
+	if (cfg.hasKey("gearhead_skill"))
+		_cmdSkill = cfg.getInt("gearhead_skill");
+	if (cfg.hasKey("gearhead_jobid"))
+		_cmdJobId = cfg.getInt("gearhead_jobid");
 
-	_startTime = g_system->getMillis();
+	_startTime = Platform::millis();
 	// srand(GetTickCount()); a fixed seed can be set for reproducible runs
-	_rnd.setSeed(ConfMan.hasKey("gearhead_seed") ? (uint32)ConfMan.getInt("gearhead_seed") : g_system->getMillis());
-
-	Common::Archive *cabinet = nullptr;
-	if (_gameDescription->flags & GF_INSTALLER_CAB) {
-		cabinet = Common::makeInstallShieldArchive(Common::Path("data"));
-		if (!cabinet)
-			return Common::Error(Common::kNoGameDataFoundError, "data1.cab");
-	}
+	_rnd.setSeed(cfg.hasKey("gearhead_seed") ? (uint32)cfg.getInt("gearhead_seed") : Platform::millis());
 
 	_gfx = new Gfx();
 	_gfx->init(format);
-#ifdef USE_TINYGL
 	_renderer3d = new Renderer3D();
-	_renderer3d->init(format);
-#endif
+	if (!_renderer3d->init(format))
+		error("The 3D renderer needs an RGB565 screen");
 	_res = new Resources();
-	_res->init(cabinet, format);
+	_res->init(format);
 	_input = new Input();
 	_snd = new SoundManager(*_res);
 	_jukebox = new JukeBox(*_snd);
 
-	if (ConfMan.hasKey("gearhead_script")) {
+	if (cfg.hasKey("gearhead_script")) {
 		_script = new AutoScript();
-		if (!_script->load(ConfMan.get("gearhead_script"))) {
-			warning("Cannot read automation script %s", ConfMan.get("gearhead_script").c_str());
+		if (!_script->load(cfg.get("gearhead_script").c_str())) {
+			warning("Cannot read automation script %s", cfg.get("gearhead_script").c_str());
 			delete _script;
 			_script = nullptr;
 		}
@@ -462,7 +446,7 @@ Common::Error GearheadEngine::run() {
 			delete ws;
 		}
 	}
-	return Common::kNoError;
+	return true;
 }
 
 } // End of namespace Gearhead

@@ -1,38 +1,17 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef GEARHEAD_H
 #define GEARHEAD_H
 
-#include "common/error.h"
 #include "common/scummsys.h"
 #include "common/str.h"
-#include "engines/engine.h"
 
-#include "gearhead/cardata.h"
-#include "gearhead/decals.h"
-#include "gearhead/detection.h"
-#include "gearhead/font.h"
-#include "gearhead/jobs.h"
-#include "gearhead/random.h"
+#include "game/cardata.h"
+#include "game/decals.h"
+#include "game/detection.h"
+#include "game/font.h"
+#include "game/jobs.h"
+#include "game/random.h"
 
 namespace Common {
 class SeekableReadStream;
@@ -57,6 +36,7 @@ namespace Gearhead {
 
 class AutoScript;
 class AuctionScreen;
+class Console;
 class CarLotScreen;
 class CatalogScreen;
 class CreditsScreen;
@@ -73,25 +53,30 @@ class SignInScreen;
 class SoundManager;
 class WorkShopScreen;
 
-class GearheadEngine : public Engine {
+class GearheadEngine {
 public:
-	GearheadEngine(OSystem *syst, const ADGameDescription *gameDesc);
-	~GearheadEngine() override;
+	GearheadEngine();
+	~GearheadEngine();
 
-	bool hasFeature(EngineFeature f) const override;
+	/** Runs the game until it quits; false when it cannot start */
+	bool run();
 
 	/**
-	 * The ScummVM save slots are the ten sign-in slots: loading signs in the
-	 * mechanic of the slot, saving writes the current mechanic to the slot (a
-	 * copy when it is another slot). Only in the workshop with no job running
+	 * The save slots (of the pause menu) are the ten sign-in slots: loading signs
+	 * in the mechanic of the slot, saving writes the current mechanic to the slot
+	 * (a copy when it is another slot). Only in the workshop with no job running
 	 * (loading also on the sign-in screen); there is no autosave slot.
 	 */
-	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
-	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
-	Common::Error loadGameState(int slot) override;
-	Common::Error saveGameState(int slot, const Common::String &desc, bool isAutosave = false) override;
-	Common::String getSaveStateName(int slot) const override { return mechanicSaveName(slot); }
-	int getAutosaveSlot() const override { return -1; }
+	bool canLoadGameStateCurrently(Common::String *msg = nullptr);
+	bool canSaveGameStateCurrently(Common::String *msg = nullptr);
+	bool loadGameState(int slot);
+	bool saveGameState(int slot);
+	/** "Name (Skill, $cash)" of the mechanic in @p slot; false when the slot is empty */
+	bool describeMechanic(int slot, Common::String &desc);
+	/** The clock stops while the game is paused (pause menu, window in the background) */
+	void setPaused(bool pause);
+	bool shouldQuit() const { return _quitRequested; }
+	Console *console() { return _console; }
 
 	/** Option "fix_original_bugs": off = behave exactly like the original */
 	bool fixOriginalBugs() const { return _fixOriginalBugs; }
@@ -128,8 +113,6 @@ public:
 
 	// Mechanic profiles, one per sign-in slot (originals: Data\Mechanics\<id>.mek)
 	Common::String mechanicSaveName(int id) const;
-	/** The prefix of the engine's save files (the target) */
-	const Common::String &targetName() const { return _targetName; }
 	Common::SeekableReadStream *openMechanic(int id);
 	Common::WriteStream *createMechanic(int id);
 	void deleteMechanic(int id);
@@ -167,34 +150,31 @@ public:
 	JunkYardScreen *_junkYard;
 	CreditsScreen *_credits;
 
-protected:
-	Common::Error run() override;
-
 private:
 	void importOriginalSaves();
 	void runStartup();
 	/** CmdLine_startGame: the dev starts -CarID / -JobID, else the sign-in screen */
 	void startGame();
-	void pauseEngineIntern(bool pause) override;
-	/** The ScummVM load, done at the start of a frame (it is requested from inside the event polling) */
+	/** A load from the menu, done at the start of a frame (it is requested from inside the event polling) */
 	void loadPendingSlot();
 
-	const ADGameDescription *_gameDescription;
+	Console *_console;
 	bool _fixOriginalBugs;
 	bool _quitRequested;
-	bool _saveOnQuit;   ///< Alt+F4 (and quitting through ScummVM) saves the mechanic
+	bool _saveOnQuit;   ///< Alt+F4 (and closing the window) saves the mechanic
 	uint32 _startTime;
 	uint32 _realTime;
 	uint32 _gameTime;
 	uint32 _prevGameTime;
 	float _frameDelta;
 	uint32 _pauseStart;
+	bool _paused;
 	int _pendingLoad;   ///< slot to sign in at the next frame, -1 = none
 	int _pendingJob;    ///< job the console offers at the next frame, -1 = none
 };
 
-/** The save file of a mechanic: <target>-mechanic<id>.mek */
-Common::String mechanicFileName(const Common::String &target, int id);
+/** The save file of a mechanic: mechanic<id>.mek */
+Common::String mechanicFileName(int id);
 
 extern GearheadEngine *g_engine;
 

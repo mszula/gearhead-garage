@@ -1,23 +1,4 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef GEARHEAD_CARDATA_H
 #define GEARHEAD_CARDATA_H
@@ -26,7 +7,7 @@
 #include "common/noncopyable.h"
 #include "common/str.h"
 
-#include "gearhead/math3d.h"
+#include "game/math3d.h"
 
 namespace Graphics {
 class ManagedSurface;
@@ -51,11 +32,9 @@ struct Texture3D : Common::NonCopyable {
 	int size = 0;
 	uint32 flags = 1;              ///< TEX_FLAGS: bit0 bilinear, bit2/3 clamp U/V
 	Common::Array<byte> rgba;      ///< size * size * 4, top row first
-	uint32 version = 0;            ///< bumped whenever the pixels change (re-upload)
+	uint32 version = 0;            ///< bumped whenever the pixels change (for a renderer that keeps copies)
 
 	Texture3D() {}
-	/** The renderer drops its copy, so that a new texture at the same address is uploaded again */
-	~Texture3D();
 	void create(int sz);
 	void fill(byte r, byte g, byte b);
 	void setPixel(int x, int y, byte r, byte g, byte b);

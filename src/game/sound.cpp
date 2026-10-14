@@ -1,78 +1,47 @@
-/* ScummVM - Graphic Adventure Engine
- *
- * ScummVM is the legal property of its developers, whose names
- * are too numerous to list here. Please refer to the COPYRIGHT
- * file distributed with this source distribution.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "audio/audiostream.h"
-#include "audio/decoders/wave.h"
 #include "common/debug.h"
-#include "common/memstream.h"
-#include "common/system.h"
+#include "common/stream.h"
 #include "common/textconsole.h"
 
-#include "gearhead/detection.h"
-#include "gearhead/resources.h"
-#include "gearhead/sound.h"
+#include "game/detection.h"
+#include "game/resources.h"
+#include "game/sound.h"
 
 namespace Gearhead {
 
-Sound::Sound(Audio::Mixer::SoundType type) : _data(nullptr), _size(0), _loop(false), _type(type) {
+Sound::Sound(Platform::Mixer::Type type) : _loop(false), _type(type) {
+	_handles[0] = _handles[1] = 0;
 }
 
 Sound::~Sound() {
 	stop();
-	free(_data);
 }
 
 bool Sound::load(const byte *data, uint32 size) {
-	free(_data);
-	_data = (byte *)malloc(size);
-	if (!_data)
-		return false;
-	memcpy(_data, data, size);
-	_size = size;
-	return true;
+	_clip = Platform::decodeWav(data, size);
+	return _clip != nullptr;
 }
 
 void Sound::play() {
-	Audio::Mixer *mixer = g_system->getMixer();
+	// Two instances of a sound can play at once (a third start is dropped)
 	for (int i = 0; i < 2; i++) {
-		if (mixer->isSoundHandleActive(_handles[i]))
+		if (Platform::Mixer::isActive(_handles[i]))
 			continue;
-		Common::MemoryReadStream *s = new Common::MemoryReadStream(_data, _size, DisposeAfterUse::NO);
-		Audio::SeekableAudioStream *wav = Audio::makeWAVStream(s, DisposeAfterUse::YES);
-		if (!wav)
-			return;
-		Audio::AudioStream *stream = _loop ? Audio::makeLoopingAudioStream(wav, 0) : wav;
-		mixer->playStream(_type, &_handles[i], stream);
+		_handles[i] = Platform::Mixer::play(_clip, _loop, _type);
 		return;
 	}
 }
 
 void Sound::stop() {
-	for (int i = 0; i < 2; i++)
-		g_system->getMixer()->stopHandle(_handles[i]);
+	for (int i = 0; i < 2; i++) {
+		Platform::Mixer::stop(_handles[i]);
+		_handles[i] = 0;
+	}
 }
 
 bool Sound::isPlaying() const {
-	return g_system->getMixer()->isSoundHandleActive(_handles[0]) ||
-	       g_system->getMixer()->isSoundHandleActive(_handles[1]);
+	return Platform::Mixer::isActive(_handles[0]) || Platform::Mixer::isActive(_handles[1]);
 }
 
 SoundManager::SoundManager(Resources &res) : _res(res) {
@@ -83,7 +52,7 @@ SoundManager::~SoundManager() {
 		delete it->_value;
 }
 
-Sound *SoundManager::loadUncached(const Common::String &name, Audio::Mixer::SoundType type) {
+Sound *SoundManager::loadUncached(const Common::String &name, Platform::Mixer::Type type) {
 	Common::SeekableReadStream *s = _res.openSound(name);
 	if (!s)
 		error("Couldn't load sound: %s", name.c_str());
@@ -92,7 +61,8 @@ Sound *SoundManager::loadUncached(const Common::String &name, Audio::Mixer::Soun
 	s->read(buf, size);
 	delete s;
 	Sound *snd = new Sound(type);
-	snd->load(buf, size);
+	if (!snd->load(buf, size))
+		warning("Sound %s is not a PCM WAVE file", name.c_str());
 	free(buf);
 	debugC(2, kDebugSound, "Loaded sound %s (%d bytes)", name.c_str(), size);
 	return snd;
@@ -102,7 +72,7 @@ Sound *SoundManager::get(const Common::String &name) {
 	SoundMap::iterator it = _cache.find(name);
 	if (it != _cache.end())
 		return it->_value;
-	Sound *snd = loadUncached(name, Audio::Mixer::kSFXSoundType);
+	Sound *snd = loadUncached(name, Platform::Mixer::kSfx);
 	_cache[name] = snd;
 	return snd;
 }
@@ -125,7 +95,7 @@ void JukeBox::playTrack(int index) {
 	stopTrack();
 	if (index < 0 || index >= (int)_tracks.size())
 		return;
-	_current = _snd.loadUncached(_tracks[index], Audio::Mixer::kMusicSoundType);
+	_current = _snd.loadUncached(_tracks[index], Platform::Mixer::kMusic);
 	_current->setLoop(true);
 	_current->play();
 	_currentIndex = index;
