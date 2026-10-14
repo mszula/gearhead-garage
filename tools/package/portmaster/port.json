@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "name": "gearheadgarage.zip",
+  "items": [
+    "Gearhead Garage.sh",
+    "gearheadgarage"
+  ],
+  "items_opt": [],
+  "attr": {
+    "title": "Gearhead Garage",
+    "porter": [
+      "Mateusz Szuła"
+    ],
+    "desc": "The virtual car-repair game of 1999: take cars apart in the workshop, repair, paint and sell them. A reimplementation of its engine.",
+    "inst": "Copy all the files of the Gearhead Garage CD (about 60 MB), or the folder of the installed game, into ports/gearheadgarage/data.",
+    "genres": [
+      "simulation"
+    ],
+    "image": {},
+    "rtr": false,
+    "exp": false,
+    "runtime": null,
+    "reqs": [],
+    "arch": [
+      "aarch64",
+      "armhf"
+    ]
+  }
+}
