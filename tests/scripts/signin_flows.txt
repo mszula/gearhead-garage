@@ -1,4 +1,5 @@
-# Sign-in screen flows: credits, create, sign in, sign out, delete, exit(cancel)
+# Sign-in screen flows: credits, create, sign in (the tutorial job), sign out (leaving the job), delete,
+# exit (cancel)
 wait 4500
 click 490 63
 wait 800
@@ -14,7 +15,12 @@ wait 600
 click 380 171
 wait 1200
 shot @RUN@/12_workshop.png
-key esc
+click 295 367
+wait 2500
+move 610 466
+click 615 466
+wait 800
+click 270 281
 wait 1000
 shot @RUN@/13_signed_out.png
 click 45 171
