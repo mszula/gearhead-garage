@@ -6,12 +6,22 @@ features the code relies on.
 
 Two programs are built:
 
-* `gearhead-garage` — for now the phase 0 "hello SDL2": a 640×480 RGB565 frame scaled to the window,
-  with a cursor moved by mouse, touch, the left stick or the d-pad. Esc or Select+Start quits.
-  * `--info` prints the compiler, SDL version, video and render drivers, and the display mode.
-  * `--smoke N` draws N frames and exits; `--shot FILE.bmp` saves the last frame.
-  * `--fullscreen` starts in desktop fullscreen.
+* `gearhead-garage` — the game (`--help` lists the options). `--hello [--smoke N]` tests the
+  display, the cursor and the input without the game data (a scrolling gradient; Esc quits).
 * `cxx-check` — prints the compiler and `OK`, or the number of the first failed check.
+
+## Source layout
+
+| Directory | Contents |
+| --- | --- |
+| `src/game` | the engine: screens, jobs, auction, paint, ... (moved from the ScummVM engine with its history) |
+| `src/platform` | the only code that uses SDL: window and presentation, input events, mixer, files and saves |
+| `src/render` | the software rasteriser of the 3D views |
+| `src/formats` | inflate (cLib archives), TGA / BMP / JPEG decoders, PNG / JPEG / BMP writers |
+| `src/core` | settings, the C++17 check |
+| `src/compat` | transitional: the subset of ScummVM's `Common::` / `Graphics::` API the engine uses |
+| `src/third_party` | `stb_image_write.h` |
+| `tests/scripts` | automation scripts (see below) |
 
 ## macOS
 
@@ -19,7 +29,7 @@ Two programs are built:
 brew install cmake sdl2
 cmake --preset macos
 cmake --build build/macos
-./build/macos/gearhead-garage --smoke 120
+./build/macos/gearhead-garage --data /path/to/the/installed/game
 ```
 
 ## Linux
@@ -42,14 +52,15 @@ copied next to it.
 export GHG_SDL2_MINGW=/path/to/SDL2-2.30.10/x86_64-w64-mingw32
 cmake --preset windows-mingw
 cmake --build build/windows-mingw
-wine build/windows-mingw/gearhead-garage.exe --info
+wine build/windows-mingw/gearhead-garage.exe --data /path/to/the/installed/game
 ```
 
 ## Miyoo Mini
 
 In Docker with the `aemiii91/miyoomini-toolchain` image (GCC 8.3, CMake 3.13). The image has only
 SDL 1.2, so for now only `cxx-check` is built; when the `arm32v7/debian:bullseye-slim` image is
-present, the script also runs it under ARMv7 emulation.
+present, the script also runs it under ARMv7 emulation. The other sources can be compiled
+(without SDL) with `tools/docker/syntax-check.sh`.
 
 ```bash
 tools/build-miyoo-mini.sh
@@ -59,3 +70,19 @@ tools/build-miyoo-mini.sh
 
 The `vita` and `switch` presets expect `VITASDK` and `DEVKITPRO`; PortMaster (aarch64/armhf),
 Steam Deck and Android come next.
+
+## Test scripts
+
+The game can be driven by an automation script (`src/game/autoscript.h`): clicks, keys, waits,
+screenshots, console commands and a bot that plays the whole campaign. `tests/scripts` holds the
+regression scripts; they run without a window or sound:
+
+```bash
+ln -s /path/to/the/installed/game data      # or GHG_DATA=...
+tools/run_script.sh tests/scripts/signin_new.txt
+tests/run_all.sh                            # every script but the campaign
+tests/run_all.sh --campaign campaign        # the campaign bot, ~6 minutes
+```
+
+Each run writes `runs/<timestamp>/` (log, screenshots, saves). `tools/compare.py` puts a screenshot
+next to one of the original game taken under Wine.

@@ -1,4 +1,5 @@
-# Phase 0: every toolchain builds the hello program; headless smoke runs where the target can run
+# Every toolchain builds the game; where the target can run, a headless test of the platform
+# layer (--hello, no game data needed)
 name: build
 
 on:
@@ -13,7 +14,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y cmake g++ libsdl2-dev
       - run: cmake --preset linux && cmake --build build/linux -j4
       - run: ./build/linux/cxx-check
-      - run: SDL_VIDEODRIVER=dummy ./build/linux/gearhead-garage --smoke 30
+      - run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/linux/gearhead-garage --hello --smoke 30 --novsync
 
   macos:
     runs-on: macos-14
@@ -22,7 +23,7 @@ jobs:
       - run: brew install sdl2
       - run: cmake --preset macos && cmake --build build/macos -j4
       - run: ./build/macos/cxx-check
-      - run: SDL_VIDEODRIVER=dummy ./build/macos/gearhead-garage --smoke 30
+      - run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/macos/gearhead-garage --hello --smoke 30 --novsync
 
   windows-mingw:
     runs-on: ubuntu-24.04
@@ -50,3 +51,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh tools/docker/miyoo-mini.sh "$GITHUB_WORKSPACE"
+      # No SDL2 in the image yet: the rest of the sources are only compiled
+      - run: sh tools/docker/syntax-check.sh "$GITHUB_WORKSPACE" /opt/miyoomini-toolchain/bin/arm-linux-gnueabihf-g++
