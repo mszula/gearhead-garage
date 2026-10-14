@@ -624,8 +624,14 @@ void AutoScript::deviceKey(const std::string &name, int scan, int ascii, int how
 		return;
 	}
 	if (scan == kScanEsc && !kb && !inMenu) {
-		// Only the credits, the name entry and the pause menu read Esc (above and below)
-		debugC(1, kDebugScript, "AutoScript: touch: esc does nothing here");
+		// Elsewhere Esc opens the pause menu: a tap on the black bar
+		if (how != 2) {
+			pushTouch(0, 9, -20.0f, 240.0f);
+			pushFrames(3);
+			pushTouch(2, 9, -20.0f, 240.0f);
+			pushFrames(2);
+			_menuSel = -1;
+		}
 		return;
 	}
 	const bool keyboardKey = kb && (scan == kScanEnter || scan == kScanEsc || scan == kScanBackspace || scan == kScanSpace);

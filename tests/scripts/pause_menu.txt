@@ -47,4 +47,9 @@ wait 300
 key esc
 wait 300
 shot @RUN@/m7_closed.png
+key esc
+wait 300
+shot @RUN@/m8_esc_opens.png
+key esc
+wait 300
 quit

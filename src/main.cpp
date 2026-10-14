@@ -39,7 +39,7 @@ const char kUsage[] =
 	"  -CarID N, -JobID N, -Skill N, -PrintableSnaps   the original's options\n"
 	"  --hello [--smoke N]  test the display and input without the game data\n"
 	"  --version, --help\n"
-	"In the game: F10 the pause menu (saves, settings), Alt+Enter fullscreen.\n";
+	"In the game: Esc or F10 the pause menu (saves, settings, graphics), Alt+Enter fullscreen.\n";
 
 void showFatal(const char *message) {
 	Platform::showError(message);

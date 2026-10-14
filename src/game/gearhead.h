@@ -173,7 +173,7 @@ private:
 	bool _paused;
 	int _pendingLoad;   ///< slot to sign in at the next frame, -1 = none
 	int _pendingJob;    ///< job the console offers at the next frame, -1 = none
-	bool _pauseKeyHeld;
+	bool _f10Held, _escHeld; ///< the keys of the pause menu, down at the last frame
 };
 
 /** The save file of a mechanic: mechanic<id>.mek */

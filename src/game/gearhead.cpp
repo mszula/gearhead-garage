@@ -39,7 +39,7 @@ GearheadEngine::GearheadEngine() : _res(nullptr), _gfx(nullptr), _input(nullptr)
 	_auction(nullptr), _carLot(nullptr), _catalog(nullptr), _junkYard(nullptr), _credits(nullptr),
 	_console(nullptr), _fixOriginalBugs(false), _quitRequested(false), _saveOnQuit(false), _startTime(0), _realTime(0), _gameTime(0),
 	_prevGameTime(0), _frameDelta(0.1f), _pauseStart(0), _paused(false), _pendingLoad(-1), _pendingJob(-1),
-	_pauseKeyHeld(false) {
+	_f10Held(false), _escHeld(false) {
 	g_engine = this;
 	_console = new Console();
 }
@@ -224,6 +224,8 @@ bool GearheadEngine::runFrame() {
 		if (job)
 			_jobEngine->offer(job);
 	}
+	// (typing a name: its Esc cancels the name, also when that ends the typing in this poll)
+	const bool typing = _input->keyHook() != nullptr;
 	if (!_input->poll()) {
 		// Closing the window behaves like Alt+F4
 		_saveOnQuit = true;
@@ -233,15 +235,18 @@ bool GearheadEngine::runFrame() {
 	if (_script)
 		_script->update();
 	_console->pollTerminal();
-	// F10: the pause menu (the clock stands still while it is open)
-	const bool menuKey = _input->isKeyDown(kScanF10);
-	if (menuKey && !_pauseKeyHeld && _pauseMenu) {
-		_pauseMenu->run();
-		_pauseKeyHeld = false;
+	// F10, or Esc where the game does not read it itself (the credits, typing a name): the pause
+	// menu, while which the clock stands still. (macOS keeps F10 for Mission Control.)
+	// A press of either (a held Esc that the credits took stays theirs on the next screen)
+	const bool f10 = _input->isKeyDown(kScanF10), esc = _input->isKeyDown(kScanEsc);
+	const bool open = (f10 && !_f10Held) || (esc && !_escHeld && !typing && _input->root() != (Widget *)_credits);
+	_f10Held = f10;
+	_escHeld = esc;
+	if (open && _pauseMenu) {
+		_pauseMenu->run(); // (it forgets the keys held: they count again when pressed again)
+		_f10Held = _escHeld = false;
 		if (_quitRequested)
 			return false;
-	} else {
-		_pauseKeyHeld = menuKey;
 	}
 	if (_input->isKeyDown(kScanAlt) && _input->isKeyDown(kScanF4)) {
 		_saveOnQuit = true;

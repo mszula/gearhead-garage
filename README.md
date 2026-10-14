@@ -38,7 +38,7 @@ gearhead-garage --data /Volumes/GEARHEAD
 On handhelds the files go into the `data` folder of the port (see the README.txt in each package).
 
 Mechanics and snapshots go to the user directory (`--saves` changes it); mechanics of an installed
-original (`Data\Mechanics`) are imported on the first start. F10 opens the pause menu: saving and
+original (`Data\Mechanics`) are imported on the first start. Esc or F10 opens the pause menu: saving and
 loading the mechanics of the ten slots, fullscreen, scaling, sound volume and "Fix original bugs"
 (off by default: the game behaves exactly like the original). Alt+Enter toggles fullscreen. `--help`
 lists the options, among them the original's `-CarID`, `-JobID`, `-Skill` and `-PrintableSnaps`.
@@ -53,7 +53,7 @@ The game follows the device used last (the pause menu's "Controls" item fixes on
 | Left button (click, hold, drag) | left button | A | tap, or hold / drag the finger |
 | Right button (turn the car) | right button drag | B held + left stick | two fingers dragged |
 | Arrows (turn the car, walk) | arrow keys | d-pad or right stick | two fingers / the on-screen arrows |
-| Pause menu | F10 | Start | tap the black bar beside the picture (where the pause sign is), three fingers, or Android's back |
+| Pause menu | Esc or F10 | Start | tap the black bar beside the picture (where the pause sign is), three fingers, or Android's back |
 | In the pause menu | arrows, Enter, Esc | d-pad, A, B | tap the items |
 | Typing the name | the keyboard | on-screen keyboard: d-pad, A types, B deletes, X space, Y shift, Start done, Back cancel | on-screen keyboard (or the system's, pause menu "Text entry") |
 
