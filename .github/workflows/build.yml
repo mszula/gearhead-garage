@@ -17,8 +17,6 @@ jobs:
       - run: ./build/linux/cxx-check
       - run: cd build/linux && ./gearhead-tests
       - run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/linux/gearhead-garage --hello --smoke 30 --novsync
-      # The optional GPU renderer (docs/GLES2.md) builds too
-      - run: cmake -S . -B build/linux-gles2 -DGHG_GLES2=ON && cmake --build build/linux-gles2 -j4
 
   linux-asan:
     runs-on: ubuntu-24.04

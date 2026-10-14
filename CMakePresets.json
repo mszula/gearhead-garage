@@ -12,20 +12,12 @@
     {
       "name": "macos",
       "inherits": "base",
-      "displayName": "macOS (Homebrew SDL2)"
+      "displayName": "macOS (Homebrew SDL2, with the GPU renderer)"
     },
     {
       "name": "linux",
       "inherits": "base",
       "displayName": "Linux (system SDL2)"
-    },
-    {
-      "name": "macos-gles2",
-      "inherits": "base",
-      "displayName": "macOS with the optional GPU renderer (renderer=gles2, docs/GLES2.md)",
-      "cacheVariables": {
-        "GHG_GLES2": "ON"
-      }
     },
     {
       "name": "macos-asan",

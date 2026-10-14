@@ -8,7 +8,7 @@ usage: tools/graphics_compare.py [--crop X0,Y0,X1,Y1] [--scale N] [--args "key=v
 Each configuration is a label and the settings of its run, e.g.
     tools/graphics_compare.py --args "gearhead_carid=4 gearhead_seed=5" --crop 5,85,385,342 --scale 2 \\
         runs/graphics/aa.png tests/scripts/graphics.txt g1_side.png "original:" "ssaa: antialiasing=ssaa"
-GHG_BIN picks the executable (default: build/macos-gles2/gearhead-garage, which has both renderers);
+GHG_BIN picks the executable (default: build/macos/gearhead-garage, which has both renderers);
 GHG_DATA the game data. The runs stay in runs/ like any other; their directories are printed."""
 import os
 import subprocess
@@ -36,7 +36,7 @@ def main():
         sys.exit(__doc__)
     out, script, shot, configs = args[0], args[1], args[2], args[3:]
     env = dict(os.environ)
-    env.setdefault('GHG_BIN', os.path.join(ROOT, 'build/macos-gles2/gearhead-garage'))
+    env.setdefault('GHG_BIN', os.path.join(ROOT, 'build/macos/gearhead-garage'))
     tiles = []
     for config in configs:
         label, _, settings = config.partition(':')
