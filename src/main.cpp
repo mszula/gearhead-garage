@@ -29,6 +29,8 @@ const char kUsage[] =
 	"  --load SLOT        sign in the mechanic of a slot (0-9) at start\n"
 	"  --console          read console commands from the terminal\n"
 	"  --fullscreen, --window, --novsync, --mute, --hidden\n"
+	"  --virtual-time     the clock moves only when the game waits (automation:\n"
+	"                     repeatable and fast runs)\n"
 	"  -d N, --debuglevel N, --debugflags A,B,...  debug output (flags: all,\n"
 	"                     resources, graphics, ui, sound, game, script)\n"
 	"  -CarID N, -JobID N, -Skill N, -PrintableSnaps   the original's options\n"
@@ -104,6 +106,8 @@ int main(int argc, char **argv) {
 			popt.mute = true;
 		} else if (!std::strcmp(a, "--hidden")) {
 			popt.showWindow = false;
+		} else if (!std::strcmp(a, "--virtual-time")) {
+			popt.virtualTime = true;
 		} else if (!std::strcmp(a, "-d") || !std::strcmp(a, "--debuglevel")) {
 			if (!takeArg(argc, argv, i, value))
 				return 2;

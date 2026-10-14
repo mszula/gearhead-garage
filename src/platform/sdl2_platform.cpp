@@ -20,6 +20,8 @@ SDL_Renderer *g_renderer = nullptr;
 SDL_Texture *g_texture = nullptr;
 SDL_AudioDeviceID g_audio = 0;
 std::uint32_t g_start = 0;
+bool g_virtualTime = false;
+std::uint32_t g_virtualNow = 0;
 std::uint32_t g_lastMix = 0; ///< without an audio device the mixer follows the clock
 std::deque<InputEvent> g_queue;
 std::vector<std::uint16_t> g_frame(kScreenWidth * kScreenHeight);
@@ -174,6 +176,8 @@ bool init(const Options &opt) {
 		return false;
 	}
 	g_start = SDL_GetTicks();
+	g_virtualTime = opt.virtualTime;
+	g_virtualNow = 0;
 	Uint32 flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
 	if (opt.fullscreen)
 		flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -202,7 +206,7 @@ bool init(const Options &opt) {
 	SDL_ShowCursor(SDL_DISABLE);
 
 	Mixer::setMuted(opt.mute);
-	if (SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
+	if (!g_virtualTime && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
 		SDL_AudioSpec want, have;
 		SDL_zero(want);
 		want.freq = 44100;
@@ -217,7 +221,8 @@ bool init(const Options &opt) {
 		}
 	}
 	if (!g_audio) {
-		std::fprintf(stderr, "No audio device (%s): sounds are timed by the clock\n", SDL_GetError());
+		if (!g_virtualTime)
+			std::fprintf(stderr, "No audio device (%s): sounds are timed by the clock\n", SDL_GetError());
 		Mixer::setOutputRate(22050);
 		g_lastMix = millis();
 	}
@@ -243,11 +248,14 @@ void shutdown() {
 }
 
 std::uint32_t millis() {
-	return SDL_GetTicks() - g_start;
+	return g_virtualTime ? g_virtualNow : SDL_GetTicks() - g_start;
 }
 
 void delay(std::uint32_t ms) {
-	SDL_Delay(ms);
+	if (g_virtualTime)
+		g_virtualNow += ms;
+	else
+		SDL_Delay(ms);
 	followClock();
 }
 

@@ -17,6 +17,12 @@ struct Options {
 	bool vsync = true;
 	bool mute = false;
 	bool showWindow = true;
+	/**
+	 * Virtual time (automation): millis() moves only by what delay() is asked
+	 * to wait and nothing sleeps, so a run is the same every time and as fast as
+	 * the CPU allows. Sounds are timed by this clock (no audio device).
+	 */
+	bool virtualTime = false;
 	std::string title = "Gearhead Garage";
 };
 
@@ -33,7 +39,7 @@ struct InputEvent {
 bool init(const Options &opt);
 void shutdown();
 
-/** Milliseconds since init() */
+/** Milliseconds since init() (virtual with Options::virtualTime) */
 std::uint32_t millis();
 void delay(std::uint32_t ms);
 

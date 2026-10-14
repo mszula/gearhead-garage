@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs every automation script of tests/scripts (the campaign only with --campaign) and lists
-# each run's directory, exit status and the warnings/errors in its log.
+# each run's directory, exit status and the warnings/errors in its log; the list is also written
+# to runs/batch-<timestamp>.txt for tests/compare_batches.py.
 #   tests/run_all.sh [--campaign] [script names...]
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CAMPAIGN=0
@@ -21,6 +22,8 @@ if [ $# -gt 0 ]; then
 else
 	NAMES=$(cd "$ROOT/tests/scripts" && ls *.txt | sed 's/\.txt$//')
 fi
+mkdir -p "$ROOT/runs"
+BATCH="$ROOT/runs/batch-$(date +%Y%m%d-%H%M%S).txt"
 for n in $NAMES; do
 	[ "$n" = campaign ] && [ $CAMPAIGN = 0 ] && continue
 	timeout=300
@@ -30,5 +33,6 @@ for n in $NAMES; do
 	dir=${out##*-> }
 	status=${out%% ->*}
 	warnings=$(grep -c "WARNING\|ERROR" "$dir/log.txt")
-	printf '%-16s %-8s warnings %-3s %s\n' "$n" "$status" "$warnings" "$dir"
+	printf '%-16s %-8s warnings %-3s %s\n' "$n" "$status" "$warnings" "$dir" | tee -a "$BATCH"
 done
+echo "-> $BATCH"
