@@ -1,0 +1,14 @@
+# Windows x86_64 with the MinGW-w64 cross compiler. SDL2: the SDL2 MinGW development package,
+# GHG_SDL2_MINGW=<package>/x86_64-w64-mingw32, passed on as GHG_SDL2_ROOT by the windows-mingw preset.
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_PROCESSOR x86_64)
+set(CMAKE_C_COMPILER x86_64-w64-mingw32-gcc)
+set(CMAKE_CXX_COMPILER x86_64-w64-mingw32-g++)
+set(CMAKE_RC_COMPILER x86_64-w64-mingw32-windres)
+if(DEFINED ENV{GHG_SDL2_MINGW})
+	list(APPEND CMAKE_FIND_ROOT_PATH "$ENV{GHG_SDL2_MINGW}")
+endif()
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)

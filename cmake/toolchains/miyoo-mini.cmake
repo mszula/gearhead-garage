@@ -1,0 +1,13 @@
+# Miyoo Mini / Mini Plus (OnionOS): Cortex-A7, hard float, in the aemiii91/miyoomini-toolchain image
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR armv7l)
+set(MIYOO_TOOLCHAIN /opt/miyoomini-toolchain)
+set(CMAKE_C_COMPILER ${MIYOO_TOOLCHAIN}/bin/arm-linux-gnueabihf-gcc)
+set(CMAKE_CXX_COMPILER ${MIYOO_TOOLCHAIN}/bin/arm-linux-gnueabihf-g++)
+set(CMAKE_SYSROOT ${MIYOO_TOOLCHAIN}/arm-linux-gnueabihf/libc)
+set(CMAKE_C_FLAGS_INIT "-marm -mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard")
+set(CMAKE_CXX_FLAGS_INIT "-marm -mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard")
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)

@@ -1,0 +1,43 @@
+# Gearhead Garage: a portable reimplementation of the Snap-on Gearhead Garage (1999) game engine
+cmake_minimum_required(VERSION 3.13)
+project(gearhead-garage VERSION 0.0.1 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(GHG_WITH_SDL "Build the game (needs SDL2); off builds only the toolchain checks" ON)
+
+if(MSVC)
+	add_compile_options(/W4)
+else()
+	add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
+if(MINGW)
+	# No libgcc, libstdc++ or winpthread DLLs to ship next to the executable
+	add_link_options(-static)
+endif()
+
+# Toolchain check: the C++17 features the code may rely on, no dependencies
+add_executable(cxx-check tools/cxx_check_main.cpp src/core/cxx_check.cpp)
+target_include_directories(cxx-check PRIVATE src)
+
+if(GHG_WITH_SDL)
+	include(cmake/sdl2.cmake)
+	add_executable(gearhead-garage src/main.cpp src/core/cxx_check.cpp)
+	target_include_directories(gearhead-garage PRIVATE src)
+	target_compile_definitions(gearhead-garage PRIVATE GHG_VERSION="${PROJECT_VERSION}")
+	if(TARGET SDL2::SDL2main)
+		target_link_libraries(gearhead-garage PRIVATE SDL2::SDL2main)
+	endif()
+	if(GHG_STATIC_SDL2 AND TARGET SDL2::SDL2-static)
+		target_link_libraries(gearhead-garage PRIVATE SDL2::SDL2-static)
+	else()
+		target_link_libraries(gearhead-garage PRIVATE SDL2::SDL2)
+		# Windows: SDL2.dll next to the executable
+		if(WIN32)
+			add_custom_command(TARGET gearhead-garage POST_BUILD
+				COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:gearhead-garage>)
+		endif()
+	endif()
+endif()
