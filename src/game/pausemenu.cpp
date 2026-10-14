@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "core/config.h"
+#include "game/autoscript.h"
+#include "game/font.h"
+#include "game/gearhead.h"
+#include "game/gfx.h"
+#include "game/input.h"
+#include "game/mechanic.h"
+#include "game/pausemenu.h"
+#include "game/resources.h"
+#include "platform/mixer.h"
+#include "platform/platform.h"
+
+namespace Gearhead {
+
+namespace {
+
+const char *const kScaleNames[] = { "sharp", "integer", "smooth" };
+const char *const kScaleLabels[] = { "Sharp", "Sharp, whole multiples", "Smooth" };
+const int kVolumes[] = { 256, 192, 128, 64, 0 };
+
+// Overlays\Dialog\Frame.tga (247x171): the black title bar is in the top 33 rows
+const int kFrameTop = 33, kFrameBottom = 10, kFrameSide = 10, kFrameIcon = 40;
+
+int volumeIndex(int volume) {
+	for (int i = 0; i < countOf(kVolumes); i++)
+		if (volume >= kVolumes[i])
+			return i;
+	return countOf(kVolumes) - 1;
+}
+
+/** Tiles @p src's rect over @p dst on the front page */
+void tile(Gfx &gfx, const Surface &src, const Rect &from, const Rect &dst) {
+	for (int y = dst.top; y < dst.bottom; y += from.height())
+		for (int x = dst.left; x < dst.right; x += from.width()) {
+			const int w = std::min<int>(from.width(), dst.right - x), h = std::min<int>(from.height(), dst.bottom - y);
+			gfx.blitRect(kPageFront, src, Rect(from.left, from.top, from.left + w, from.top + h), x, y);
+		}
+}
+
+} // namespace
+
+PauseMenu::PauseMenu() : _frame(nullptr), _page(kPageMain), _selected(0), _open(false), _close(false) {
+}
+
+PauseMenu::~PauseMenu() {
+	if (_frame && g_engine && g_engine->_res)
+		g_engine->_res->release(_frame);
+}
+
+void PauseMenu::init() {
+	_frame = g_engine->_res->getImage("Overlays\\Dialog\\Frame.tga");
+}
+
+void PauseMenu::build() {
+	GearheadEngine *e = g_engine;
+	Core::Config &cfg = Core::config();
+	_items.clear();
+	auto add = [this](const std::string &label, bool enabled, const std::string &why, std::function<void()> fn) {
+		_items.push_back(Item{ label, enabled, why, std::move(fn) });
+	};
+	if (_page == kPageMain) {
+		_title = "Paused";
+		add("Resume", true, "", [this]() { _close = true; });
+		std::string why;
+		const bool canSave = e->canSaveGameStateCurrently(&why);
+		add("Save mechanic...", canSave, why, [this]() {
+			_page = kPageSave;
+			_selected = 0;
+		});
+		const bool canLoad = e->canLoadGameStateCurrently(&why);
+		add("Load mechanic...", canLoad, why, [this]() {
+			_page = kPageLoad;
+			_selected = 0;
+		});
+		add(std::string("Fullscreen: ") + (Platform::isFullscreen() ? "On" : "Off"), true, "", [&cfg]() {
+			const bool on = !Platform::isFullscreen();
+			Platform::setFullscreen(on);
+			cfg.setBool("fullscreen", on);
+		});
+		const int scale = (int)Platform::scaleMode();
+		add(std::string("Scaling: ") + kScaleLabels[scale], true, "", [&cfg, scale]() {
+			const int next = (scale + 1) % 3;
+			Platform::setScaleMode((Platform::ScaleMode)next);
+			cfg.set("scaling", kScaleNames[next]);
+		});
+		const int vol = volumeIndex(cfg.getInt("volume"));
+		add(kVolumes[vol] ? format("Sound: %d%%", kVolumes[vol] * 100 / 256) : std::string("Sound: Off"), true, "", [&cfg, vol]() {
+			const int next = kVolumes[(vol + 1) % countOf(kVolumes)];
+			cfg.setInt("volume", next);
+			Platform::Mixer::setVolume(Platform::Mixer::kSfx, next);
+			Platform::Mixer::setVolume(Platform::Mixer::kMusic, next);
+		});
+		add(std::string("Fix original bugs: ") + (e->fixOriginalBugs() ? "On" : "Off"), true, "", [e, &cfg]() {
+			e->setFixOriginalBugs(!e->fixOriginalBugs());
+			cfg.setBool("fix_original_bugs", e->fixOriginalBugs());
+		});
+		add("Quit game", true, "", [this, e]() {
+			e->quitGame(true);
+			_close = true;
+		});
+		return;
+	}
+	const bool save = _page == kPageSave;
+	_title = save ? "Save mechanic in slot" : "Load mechanic";
+	for (int slot = 0; slot < kNumMechanicSlots; slot++) {
+		std::string desc;
+		const bool used = e->describeMechanic(slot, desc);
+		const std::string label = format("%d  %s", slot, used ? desc.c_str() : "(empty)");
+		if (save) {
+			add(label, true, "", [this, e, slot]() {
+				_status = e->saveGameState(slot) ? format("Saved in slot %d", slot) : format("Cannot save in slot %d", slot);
+				_page = kPageMain;
+				_selected = 1;
+			});
+		} else {
+			add(label, used, "The slot is empty", [this, e, slot]() {
+				if (e->loadGameState(slot))
+					_close = true;
+				else
+					_status = format("Cannot load slot %d", slot);
+			});
+		}
+	}
+	add("Back", true, "", [this, save]() {
+		_page = kPageMain;
+		_selected = save ? 1 : 2;
+	});
+}
+
+Rect PauseMenu::itemRect(int index) const {
+	const int lineH = g_engine->_fonts[kFontDialog].lineHeight() + 4;
+	const int top = _panel.top + kFrameTop + 10 + index * lineH;
+	return Rect(_panel.left + 20, top, _panel.right - 20, top + lineH);
+}
+
+void PauseMenu::drawPanel(const Rect &r) {
+	Gfx &gfx = *g_engine->_gfx;
+	const Surface &f = *_frame;
+	const int fw = f.w, fh = f.h;
+	// Nine slices: the corners as they are, the borders and the middle tiled
+	const int bands[3][2] = { { 0, kFrameTop }, { kFrameTop, fh - kFrameBottom }, { fh - kFrameBottom, fh } };
+	const int dstY[4] = { r.top, r.top + kFrameTop, r.bottom - kFrameBottom, r.bottom };
+	for (int b = 0; b < 3; b++) {
+		const int left = b == 0 ? kFrameIcon : kFrameSide;
+		const Rect from(0, bands[b][0], fw, bands[b][1]);
+		const Rect dst(r.left, dstY[b], r.right, dstY[b + 1]);
+		gfx.blitRect(kPageFront, f, Rect(0, from.top, left, from.bottom), dst.left, dst.top);
+		tile(gfx, f, Rect(left, from.top, fw - kFrameSide, from.bottom), Rect(dst.left + left, dst.top, dst.right - kFrameSide, dst.bottom));
+		gfx.blitRect(kPageFront, f, Rect(fw - kFrameSide, from.top, fw, from.bottom), dst.right - kFrameSide, dst.top);
+		if (b == 1) {
+			// The middle band is taller than the frame's: tile it down
+			for (int y = dst.top + from.height(); y < dst.bottom; y += from.height()) {
+				const int h = std::min<int>(from.height(), dst.bottom - y);
+				gfx.blitRect(kPageFront, f, Rect(0, from.top, left, from.top + h), dst.left, y);
+				tile(gfx, f, Rect(left, from.top, fw - kFrameSide, from.top + h), Rect(dst.left + left, y, dst.right - kFrameSide, y + h));
+				gfx.blitRect(kPageFront, f, Rect(fw - kFrameSide, from.top, fw, from.top + h), dst.right - kFrameSide, y);
+			}
+		}
+	}
+}
+
+void PauseMenu::draw() {
+	GearheadEngine *e = g_engine;
+	Gfx &gfx = *e->_gfx;
+	Surface &front = gfx.front();
+	front.copyFrom(_saved);
+	// The game behind, darkened
+	uint16 *p = (uint16 *)front.getPixels();
+	for (int i = 0; i < front.w * front.h; i++)
+		p[i] = (uint16)((p[i] >> 1) & 0x7BEF);
+
+	const BlitFont &font = e->_fonts[kFontDialog];
+	const int lineH = font.lineHeight() + 4;
+	const int h = kFrameTop + 10 + (int)_items.size() * lineH + 10 + lineH + kFrameBottom;
+	const int w = 420;
+	_panel = Rect((kScreenWidth - w) / 2, (kScreenHeight - h) / 2, (kScreenWidth + w) / 2, (kScreenHeight + h) / 2);
+	drawPanel(_panel);
+	e->_fonts[kFontDialogTitle].drawText(gfx, _title, Rect(_panel.left + kFrameIcon, _panel.top + 5, _panel.right - 10, _panel.top + kFrameTop - 4),
+	                                     kAlignStart, kAlignCenter, kKeyColor, kPageFront);
+	const uint32 dark = gfx.rgb(0.1f, 0.07f, 0.0f);
+	for (int i = 0; i < (int)_items.size(); i++) {
+		const Rect r = itemRect(i);
+		font.drawText(gfx, _items[i].label, Rect(r.left + 6, r.top + 2, r.right - 6, r.bottom), kAlignStart, kAlignCenter,
+		              kKeyColor, kPageFront);
+		if (!_items[i].enabled) {
+			// Greyed out: halfway to the panel's yellow
+			const uint32 bg = gfx.rgb(0.75f, 0.56f, 0.1f);
+			for (int y = r.top; y < r.bottom; y++)
+				for (int x = r.left; x < r.right; x++) {
+					const uint16 c = (uint16)front.getPixel(x, y);
+					front.setPixel(x, y, (uint16)(((c >> 1) & 0x7BEF) + ((bg >> 1) & 0x7BEF)));
+				}
+		}
+		if (i == _selected) {
+			front.frameRect(r, dark);
+			front.frameRect(Rect(r.left + 1, r.top + 1, r.right - 1, r.bottom - 1), dark);
+		}
+	}
+	const Rect status(_panel.left + 20, _panel.bottom - kFrameBottom - lineH - 4, _panel.right - 20, _panel.bottom - kFrameBottom - 4);
+	font.drawText(gfx, _status.empty() ? "F10 or Esc: back to the game" : _status, status, kAlignCenter, kAlignCenter,
+	              kKeyColor, kPageFront);
+}
+
+void PauseMenu::activate(int index) {
+	if (index < 0 || index >= (int)_items.size())
+		return;
+	const Item &it = _items[index];
+	if (!it.enabled) {
+		_status = it.why;
+		return;
+	}
+	_status.clear();
+	it.action();
+}
+
+void PauseMenu::run() {
+	if (_open || !_frame)
+		return;
+	GearheadEngine *e = g_engine;
+	Gfx &gfx = *e->_gfx;
+	Input &in = *e->_input;
+	_open = true;
+	_close = false;
+	_page = kPageMain;
+	_selected = 0;
+	_status.clear();
+	e->setPaused(true);
+	debugC(1, kDebugGame, "Pause menu open");
+	_saved.copyFrom(gfx.front());
+	KeyHook *hook = in.keyHook();
+	in.setKeyHook(nullptr);
+	in.resetState();
+
+	const int keys[] = { kScanUp, kScanDown, kScanEnter, kScanEsc, kScanF10 };
+	bool held[countOf(keys)] = {};
+	bool button = false;
+	Point lastMouse = in.mouse();
+	while (!_close) {
+		if (!in.poll()) {
+			// The window was closed
+			e->quitGame(true);
+			break;
+		}
+		if (e->_script)
+			e->_script->update();
+		build();
+		_selected = clip(_selected, 0, (int)_items.size() - 1);
+		bool pressed[countOf(keys)];
+		for (int k = 0; k < countOf(keys); k++) {
+			const bool down = in.isKeyDown(keys[k]);
+			pressed[k] = down && !held[k];
+			held[k] = down;
+		}
+		const Point m = in.mouse();
+		if (m != lastMouse) {
+			for (int i = 0; i < (int)_items.size(); i++)
+				if (itemRect(i).contains(m))
+					_selected = i;
+			lastMouse = m;
+		}
+		const bool click = (in.buttons() & 1) && !button;
+		button = in.buttons() & 1;
+		if (pressed[0])
+			_selected = (_selected + (int)_items.size() - 1) % (int)_items.size();
+		if (pressed[1])
+			_selected = (_selected + 1) % (int)_items.size();
+		if (pressed[2])
+			activate(_selected);
+		if (click && itemRect(_selected).contains(m))
+			activate(_selected);
+		if (pressed[3]) {
+			if (_page == kPageMain) {
+				_close = true;
+			} else {
+				_page = kPageMain;
+				_selected = 0;
+			}
+		}
+		if (pressed[4])
+			_close = true;
+		if (_close)
+			break;
+		build();
+		_selected = clip(_selected, 0, (int)_items.size() - 1);
+		draw();
+		gfx.present();
+		Platform::delay(10);
+	}
+
+	gfx.front().copyFrom(_saved);
+	gfx.present();
+	_saved.free();
+	in.resetState();
+	in.setKeyHook(hook);
+	Core::config().save();
+	e->setPaused(false);
+	_open = false;
+	debugC(1, kDebugGame, "Pause menu closed");
+}
+
+} // End of namespace Gearhead

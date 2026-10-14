@@ -15,6 +15,7 @@
 #include "platform/fs.h"
 #include "platform/hello.h"
 #include "platform/main.h"
+#include "platform/mixer.h"
 #include "platform/platform.h"
 
 namespace {
@@ -36,7 +37,8 @@ const char kUsage[] =
 	"                     resources, graphics, ui, sound, game, script)\n"
 	"  -CarID N, -JobID N, -Skill N, -PrintableSnaps   the original's options\n"
 	"  --hello [--smoke N]  test the display and input without the game data\n"
-	"  --version, --help\n";
+	"  --version, --help\n"
+	"In the game: F10 the pause menu (saves, settings), Alt+Enter fullscreen.\n";
 
 void showFatal(const char *message) {
 	Platform::showError(message);
@@ -57,7 +59,7 @@ int main(int argc, char **argv) {
 	Core::Config &cfg = Core::config();
 	Platform::Options popt;
 	std::string dataDir, saveDir, configFile, value;
-	bool hello = false, terminal = false;
+	bool hello = false, terminal = false, windowModeSet = false;
 	int smoke = 0;
 	Core::setDebugChannels(Gearhead::kDebugChannels);
 
@@ -99,8 +101,10 @@ int main(int argc, char **argv) {
 			terminal = true;
 		} else if (!std::strcmp(a, "--fullscreen")) {
 			popt.fullscreen = true;
+			windowModeSet = true;
 		} else if (!std::strcmp(a, "--window")) {
 			popt.fullscreen = false;
+			windowModeSet = true;
 		} else if (!std::strcmp(a, "--novsync")) {
 			popt.vsync = false;
 		} else if (!std::strcmp(a, "--mute")) {
@@ -150,6 +154,15 @@ int main(int argc, char **argv) {
 		}
 	}
 
+	// Settings: the file first, the command line wins
+	const std::string pref = Platform::prefDir();
+	cfg.load(configFile.empty() ? Platform::joinPath(pref, "gearhead.cfg") : configFile);
+	cfg.registerDefault("fullscreen", false);
+	cfg.registerDefault("scaling", "sharp");
+	cfg.registerDefault("volume", 256);
+	if (!windowModeSet)
+		popt.fullscreen = cfg.getBool("fullscreen");
+
 	if (ghg::cxxCheck() != 0) {
 		std::fprintf(stderr, "This build is broken: the C++17 check failed (%d)\n", ghg::cxxCheck());
 		return 1;
@@ -162,9 +175,10 @@ int main(int argc, char **argv) {
 		return rc;
 	}
 	Core::setErrorHandler(showFatal);
-
-	const std::string pref = Platform::prefDir();
-	cfg.load(configFile.empty() ? Platform::joinPath(pref, "gearhead.cfg") : configFile);
+	const std::string scaling = cfg.get("scaling");
+	Platform::setScaleMode(scaling == "smooth" ? Platform::kScaleSmooth : scaling == "integer" ? Platform::kScaleInteger : Platform::kScaleSharp);
+	Platform::Mixer::setVolume(Platform::Mixer::kSfx, cfg.getInt("volume"));
+	Platform::Mixer::setVolume(Platform::Mixer::kMusic, cfg.getInt("volume"));
 	if (dataDir.empty() && cfg.hasKey("data_dir"))
 		dataDir = cfg.get("data_dir");
 	const std::string found = Gearhead::findGameData(dataDir);

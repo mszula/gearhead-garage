@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#ifndef GEARHEAD_PAUSEMENU_H
+#define GEARHEAD_PAUSEMENU_H
+
+#include "game/base.h"
+
+namespace Gearhead {
+
+/**
+ * The pause menu (F10; not in the original): the mechanic save slots, display
+ * and sound settings, "Fix original bugs" and quitting. It runs as a modal loop
+ * over the current screen while the game clock stands still, drawn in the
+ * style of the game's dialogs. Input comes through Input, so the automation
+ * script can drive it too.
+ */
+class PauseMenu {
+public:
+	PauseMenu();
+	~PauseMenu();
+
+	void init();
+	/** Opens the menu and returns when it is closed */
+	void run();
+	bool isOpen() const { return _open; }
+
+private:
+	enum Page { kPageMain, kPageSave, kPageLoad };
+	struct Item {
+		std::string label;
+		bool enabled;
+		std::string why; ///< shown when a disabled item is chosen
+		std::function<void()> action;
+	};
+
+	void build();
+	void draw();
+	void drawPanel(const Rect &r);
+	void activate(int index);
+	Rect itemRect(int index) const;
+
+	Surface *_frame;
+	Surface _saved;
+	Page _page;
+	std::vector<Item> _items;
+	int _selected;
+	std::string _title, _status;
+	Rect _panel;
+	bool _open, _close;
+};
+
+} // End of namespace Gearhead
+
+#endif // GEARHEAD_PAUSEMENU_H

@@ -16,6 +16,7 @@
 #include "game/jobengine.h"
 #include "game/junkyard.h"
 #include "game/mechanic.h"
+#include "game/pausemenu.h"
 #include "game/renderer3d.h"
 #include "game/resources.h"
 #include "game/screens.h"
@@ -32,10 +33,11 @@ GearheadEngine *g_engine;
 
 GearheadEngine::GearheadEngine() : _res(nullptr), _gfx(nullptr), _input(nullptr), _snd(nullptr), _jukebox(nullptr),
 	_script(nullptr), _renderer3d(nullptr), _walkBobPhase(0.0f), _walkBobPrev(0.0f), _pointer(nullptr), _mechanic(nullptr),
-	_msgBox(nullptr), _jobEngine(nullptr), _cmdCarId(-1), _cmdSkill(0), _cmdJobId(-1), _signIn(nullptr), _workShop(nullptr),
+	_msgBox(nullptr), _pauseMenu(nullptr), _jobEngine(nullptr), _cmdCarId(-1), _cmdSkill(0), _cmdJobId(-1), _signIn(nullptr), _workShop(nullptr),
 	_auction(nullptr), _carLot(nullptr), _catalog(nullptr), _junkYard(nullptr), _credits(nullptr),
 	_console(nullptr), _fixOriginalBugs(false), _quitRequested(false), _saveOnQuit(false), _startTime(0), _realTime(0), _gameTime(0),
-	_prevGameTime(0), _frameDelta(0.1f), _pauseStart(0), _paused(false), _pendingLoad(-1), _pendingJob(-1) {
+	_prevGameTime(0), _frameDelta(0.1f), _pauseStart(0), _paused(false), _pendingLoad(-1), _pendingJob(-1),
+	_pauseKeyHeld(false) {
 	g_engine = this;
 	_console = new Console();
 }
@@ -51,6 +53,7 @@ GearheadEngine::~GearheadEngine() {
 	delete _credits;
 	delete _mechanic;
 	delete _msgBox;
+	delete _pauseMenu;
 	delete _script;
 	delete _renderer3d;
 	// The textures of the car models are destroyed after the renderer
@@ -222,6 +225,16 @@ bool GearheadEngine::runFrame() {
 	if (_script)
 		_script->update();
 	_console->pollTerminal();
+	// F10: the pause menu (the clock stands still while it is open)
+	const bool menuKey = _input->isKeyDown(kScanF10);
+	if (menuKey && !_pauseKeyHeld && _pauseMenu) {
+		_pauseMenu->run();
+		_pauseKeyHeld = false;
+		if (_quitRequested)
+			return false;
+	} else {
+		_pauseKeyHeld = menuKey;
+	}
 	if (_input->isKeyDown(kScanAlt) && _input->isKeyDown(kScanF4)) {
 		_saveOnQuit = true;
 		_quitRequested = true;
@@ -319,6 +332,8 @@ void GearheadEngine::runStartup() {
 	if (!loadGameFonts(*_res, _fonts))
 		error("Failed to load fonts");
 	_msgBox = createMessageBox();
+	_pauseMenu = new PauseMenu();
+	_pauseMenu->init();
 	_pointer = _res->getImage("Pointers\\Glove.tga");
 	_gfx->setCursor(_pointer, 0, 0);
 	_gfx->showCursor(true);

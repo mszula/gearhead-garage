@@ -12,6 +12,13 @@ namespace Platform {
 constexpr int kScreenWidth = 640;
 constexpr int kScreenHeight = 480;
 
+/** How the 640x480 frame fills the window (always 4:3, with black bars) */
+enum ScaleMode {
+	kScaleSharp,   ///< nearest neighbour, as large as fits
+	kScaleInteger, ///< nearest neighbour, whole multiples only (1x, 2x, ...)
+	kScaleSmooth   ///< bilinear
+};
+
 struct Options {
 	bool fullscreen = false;
 	bool vsync = true;
@@ -52,6 +59,8 @@ void showCursor(bool show);
 void warpMouse(int x, int y);
 void setFullscreen(bool on);
 bool isFullscreen();
+void setScaleMode(ScaleMode mode);
+ScaleMode scaleMode();
 
 /** The next pending event; false when there is none */
 bool pollEvent(InputEvent &e);

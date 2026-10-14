@@ -26,6 +26,23 @@ std::uint32_t g_lastMix = 0; ///< without an audio device the mixer follows the 
 std::deque<InputEvent> g_queue;
 std::vector<std::uint16_t> g_frame(kScreenWidth * kScreenHeight);
 int g_mouseX = 0, g_mouseY = 0;
+ScaleMode g_scale = kScaleSharp;
+
+/** Applies g_scale to the renderer and the frame texture */
+void applyScaleMode() {
+	if (!g_renderer || !g_texture)
+		return;
+	SDL_RenderSetIntegerScale(g_renderer, g_scale == kScaleInteger ? SDL_TRUE : SDL_FALSE);
+#if SDL_VERSION_ATLEAST(2, 0, 12)
+	SDL_SetTextureScaleMode(g_texture, g_scale == kScaleSmooth ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+#else
+	// Older SDL: the filter is chosen when the texture is created
+	SDL_DestroyTexture(g_texture);
+	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, g_scale == kScaleSmooth ? "linear" : "nearest");
+	g_texture = SDL_CreateTexture(g_renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, kScreenWidth,
+	                              kScreenHeight);
+#endif
+}
 
 struct Cursor {
 	std::vector<std::uint16_t> pixels;
@@ -204,6 +221,7 @@ bool init(const Options &opt) {
 		return false;
 	}
 	SDL_ShowCursor(SDL_DISABLE);
+	applyScaleMode();
 
 	Mixer::setMuted(opt.mute);
 	if (!g_virtualTime && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
@@ -319,7 +337,16 @@ void setFullscreen(bool on) {
 }
 
 bool isFullscreen() {
-	return g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN_DESKTOP);
+	return g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN_DESKTOP;
+}
+
+void setScaleMode(ScaleMode mode) {
+	g_scale = mode;
+	applyScaleMode();
+}
+
+ScaleMode scaleMode() {
+	return g_scale;
 }
 
 void pushEvent(const InputEvent &e) {

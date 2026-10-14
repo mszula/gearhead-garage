@@ -35,6 +35,7 @@ class JobEngine;
 class JukeBox;
 class JunkYardScreen;
 class Mechanic;
+class PauseMenu;
 class PreFabDialog;
 class Renderer3D;
 class Resources;
@@ -69,6 +70,7 @@ public:
 
 	/** Option "fix_original_bugs": off = behave exactly like the original */
 	bool fixOriginalBugs() const { return _fixOriginalBugs; }
+	void setFixOriginalBugs(bool fix) { _fixOriginalBugs = fix; }
 
 	/**
 	 * One pass of the main loop: pump input (and the automation script),
@@ -99,6 +101,11 @@ public:
 
 	/** Ask the main loop to end without saving (the sign-in screen's Exit / quit flag) */
 	void requestQuit() { _quitRequested = true; }
+	/** End the game; with @p save like Alt+F4 (the mechanic is saved when no job is running) */
+	void quitGame(bool save) {
+		_saveOnQuit = save;
+		_quitRequested = true;
+	}
 
 	// Mechanic profiles, one per sign-in slot (originals: Data\Mechanics\<id>.mek)
 	std::string mechanicSaveName(int id) const;
@@ -127,6 +134,7 @@ public:
 	Surface *_pointer;
 	Mechanic *_mechanic;
 	PreFabDialog *_msgBox;   ///< the standard OK/Cancel message box (Mechanic+0x80)
+	PauseMenu *_pauseMenu;   ///< F10 (not in the original)
 	JobEngine *_jobEngine;
 	/** Command line options of the original, as config keys gearhead_carid / gearhead_skill / gearhead_jobid */
 	int _cmdCarId, _cmdSkill, _cmdJobId;
@@ -160,6 +168,7 @@ private:
 	bool _paused;
 	int _pendingLoad;   ///< slot to sign in at the next frame, -1 = none
 	int _pendingJob;    ///< job the console offers at the next frame, -1 = none
+	bool _pauseKeyHeld;
 };
 
 /** The save file of a mechanic: mechanic<id>.mek */

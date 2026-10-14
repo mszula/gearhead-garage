@@ -23,6 +23,7 @@ enum ScanCode {
 	kScanAlt = 0x38,
 	kScanSpace = 0x39,
 	kScanF4 = 0x3E,
+	kScanF10 = 0x44,
 	kScanHome = 0x47,
 	kScanUp = 0x48,
 	kScanPageUp = 0x49,
@@ -85,6 +86,8 @@ public:
 	void injectMouse(const Point &p);
 	void injectButton(int button, bool down);
 	void injectKey(int scanCode, int ascii, bool down);
+	/** Forgets the keys and buttons held (after a modal loop that read them itself, e.g. the pause menu) */
+	void resetState();
 
 	/** The scan code of the key that types @p c on a US keyboard (automation), 0 if none */
 	static int scanCodeForChar(int c);

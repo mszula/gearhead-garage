@@ -45,7 +45,7 @@ static int namedKey(const std::string &name, int &ascii) {
 		{ "esc", kScanEsc }, { "enter", kScanEnter }, { "backspace", kScanBackspace }, { "tab", kScanTab },
 		{ "up", kScanUp }, { "down", kScanDown }, { "left", kScanLeft }, { "right", kScanRight },
 		{ "pageup", kScanPageUp }, { "pagedown", kScanPageDown }, { "insert", kScanInsert }, { "delete", kScanDelete },
-		{ "home", kScanHome }, { "end", kScanEnd }, { "space", kScanSpace }, { "f4", kScanF4 }, { "alt", kScanAlt }
+		{ "home", kScanHome }, { "end", kScanEnd }, { "space", kScanSpace }, { "f4", kScanF4 }, { "f10", kScanF10 }, { "alt", kScanAlt }
 	};
 	ascii = 0;
 	for (int i = 0; i < countOf(keys); i++) {

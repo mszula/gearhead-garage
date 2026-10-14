@@ -1,0 +1,50 @@
+# Pause menu (F10) over the workshop: save the mechanic in slot 3, sound 75%, fix original bugs on, load slot 3
+# (tests/scripts/data/campaign_end.mek in slot 0)
+wait 4500
+putmech 0 @ROOT@/tests/scripts/data/campaign_end.mek
+slotload 0
+wait 2500
+key f10
+wait 300
+shot @RUN@/m0_menu.png
+key down
+key enter
+wait 200
+shot @RUN@/m1_save_slots.png
+key down
+key down
+key down
+key enter
+wait 200
+shot @RUN@/m2_saved.png
+mechanics
+key down
+key down
+key down
+key down
+key enter
+wait 200
+shot @RUN@/m3_volume.png
+key down
+key enter
+wait 200
+shot @RUN@/m4_fixbugs.png
+key up
+key up
+key up
+key up
+key enter
+wait 200
+shot @RUN@/m5_load_slots.png
+key down
+key down
+key down
+key enter
+wait 2500
+shot @RUN@/m6_loaded.png
+key f10
+wait 300
+key esc
+wait 300
+shot @RUN@/m7_closed.png
+quit

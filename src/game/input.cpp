@@ -70,6 +70,16 @@ void Input::injectKey(int scanCode, int ascii, bool down) {
 	handleKey(scanCode, ascii, down);
 }
 
+void Input::resetState() {
+	for (int i = 0; i < 256; i++)
+		_keys[i] = false;
+	for (int i = 0; i < 8; i++)
+		_prevKeys[i] = 0;
+	_buttons = _prevButtons = 0;
+	_pending.clear();
+	_prevMouse = _mouse;
+}
+
 bool Input::poll() {
 	Platform::InputEvent e;
 	bool keepRunning = true;
