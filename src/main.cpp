@@ -57,6 +57,7 @@ bool takeArg(int argc, char **argv, int &i, std::string &out) {
 } // namespace
 
 int main(int argc, char **argv) {
+	Platform::attachConsole();
 	Core::Config &cfg = Core::config();
 	Platform::Options popt;
 	std::string dataDir, saveDir, configFile, value;

@@ -102,6 +102,8 @@ std::string baseDir();
 void showError(const char *message);
 /** Whether showError() and the like may open a dialog (not in automated runs); before init() too */
 void allowDialogs(bool on);
+/** Windows: the game is a window program; started from a console without redirection, it prints there */
+void attachConsole();
 
 } // namespace Platform
 

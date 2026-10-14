@@ -12,6 +12,16 @@
 #include "platform/mixer.h"
 #include "platform/platform.h"
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace Platform {
 
 namespace {
@@ -693,6 +703,16 @@ std::string baseDir() {
 
 void allowDialogs(bool on) {
 	g_dialogs = on;
+}
+
+void attachConsole() {
+#ifdef _WIN32
+	// Redirected output (a file, a pipe) is there already; else the console of the parent, if any
+	if (!GetStdHandle(STD_ERROR_HANDLE) && AttachConsole(ATTACH_PARENT_PROCESS)) {
+		std::freopen("CONOUT$", "w", stdout);
+		std::freopen("CONOUT$", "w", stderr);
+	}
+#endif
 }
 
 void showError(const char *message) {

@@ -153,6 +153,9 @@ std::string baseDir() {
 void allowDialogs(bool) {
 }
 
+void attachConsole() {
+}
+
 void showError(const char *) {
 	// The message is on stderr already (error())
 }
