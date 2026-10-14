@@ -4,11 +4,17 @@ The project uses CMake (3.13 or newer; presets need 3.19) and C++17. The game ne
 `-DGHG_WITH_SDL=OFF` builds only `cxx-check`, a dependency-free program that exercises the C++17
 features the code relies on.
 
-Two programs are built:
+Three programs are built:
 
 * `gearhead-garage` — the game (`--help` lists the options). `--hello [--smoke N]` tests the
   display, the cursor and the input without the game data (a scrolling gradient; Esc quits).
+* `gearhead-tests [FILTER]` — the unit tests (no game data, no SDL): strings, streams, surfaces,
+  settings, inflate, TGA/BMP/JPEG, the InstallShield cabinet, WAV and the mixer, the rasteriser
+  (fill rule, depth, clipping, textures), TLV and the MSVC random generator.
 * `cxx-check` — prints the compiler and `OK`, or the number of the first failed check.
+
+`GHG_SANITIZE=ON` (presets `macos-asan`, `linux-asan`) builds everything with AddressSanitizer and
+UndefinedBehaviorSanitizer.
 
 ## Source layout
 
@@ -17,11 +23,12 @@ Two programs are built:
 | `src/game` | the engine: screens, jobs, auction, paint, ... (moved from the ScummVM engine with its history) |
 | `src/platform` | the only code that uses SDL: window and presentation, input events, mixer, files and saves |
 | `src/render` | the software rasteriser of the 3D views |
-| `src/formats` | inflate (cLib archives), TGA / BMP / JPEG decoders, PNG / JPEG / BMP writers |
-| `src/core` | settings, the C++17 check |
-| `src/compat` | transitional: the subset of ScummVM's `Common::` / `Graphics::` API the engine uses |
+| `src/formats` | inflate (cLib archives), InstallShield cabinets (the CD), TGA / BMP / JPEG decoders, PNG / JPEG / BMP writers |
+| `src/core` | strings, geometry, streams, surfaces, log, settings, the C++17 check |
 | `src/third_party` | `stb_image_write.h` |
+| `tests/unit` | unit tests |
 | `tests/scripts` | automation scripts (see below) |
+| `docs/re` | the reverse-engineering notes |
 
 ## macOS
 
@@ -78,11 +85,16 @@ screenshots, console commands and a bot that plays the whole campaign. `tests/sc
 regression scripts; they run without a window or sound:
 
 ```bash
-ln -s /path/to/the/installed/game data      # or GHG_DATA=...
+ln -s /path/to/the/installed/game data      # or GHG_DATA=... (the CD works too)
 tools/run_script.sh tests/scripts/signin_new.txt
-tests/run_all.sh                            # every script but the campaign
-tests/run_all.sh --campaign campaign        # the campaign bot, ~6 minutes
+tests/run_all.sh                            # every script but the campaign, ~1 minute
+tests/run_all.sh --campaign campaign        # the campaign bot, ~25 seconds
+tests/compare_batches.py runs/batch-A.txt runs/batch-B.txt
 ```
 
-Each run writes `runs/<timestamp>/` (log, screenshots, saves). `tools/compare.py` puts a screenshot
-next to one of the original game taken under Wine.
+The scripts run on virtual time (`--virtual-time`: the clock moves only when the game waits), so a
+build gives the same screenshots every time; `tests/compare_batches.py` compares two runs of
+`run_all.sh` pixel by pixel and line by line, which is how changes to the engine are checked.
+`GHG_BIN=build/macos-asan/gearhead-garage` runs them on the sanitizer build. Each run writes
+`runs/<timestamp>/` (log, screenshots, saves). `tools/compare.py` puts a screenshot next to one of
+the original game taken under Wine.

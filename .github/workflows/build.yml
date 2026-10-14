@@ -14,7 +14,16 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y cmake g++ libsdl2-dev
       - run: cmake --preset linux && cmake --build build/linux -j4
       - run: ./build/linux/cxx-check
+      - run: cd build/linux && ./gearhead-tests
       - run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/linux/gearhead-garage --hello --smoke 30 --novsync
+
+  linux-asan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y cmake g++ libsdl2-dev
+      - run: cmake --preset linux-asan && cmake --build build/linux-asan -j4
+      - run: cd build/linux-asan && ./gearhead-tests
 
   macos:
     runs-on: macos-14
@@ -23,6 +32,7 @@ jobs:
       - run: brew install sdl2
       - run: cmake --preset macos && cmake --build build/macos -j4
       - run: ./build/macos/cxx-check
+      - run: cd build/macos && ./gearhead-tests
       - run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/macos/gearhead-garage --hello --smoke 30 --novsync
 
   windows-mingw:
@@ -51,5 +61,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh tools/docker/miyoo-mini.sh "$GITHUB_WORKSPACE"
-      # No SDL2 in the image yet: the rest of the sources are only compiled
+      # No SDL2 in the image yet: the game sources are only compiled
       - run: sh tools/docker/syntax-check.sh "$GITHUB_WORKSPACE" /opt/miyoomini-toolchain/bin/arm-linux-gnueabihf-g++
