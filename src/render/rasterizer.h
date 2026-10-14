@@ -8,6 +8,7 @@
 #define RENDER_RASTERIZER_H
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace Render {
@@ -41,6 +42,17 @@ struct Vertex {
 class Rasterizer {
 public:
 	Rasterizer(int width, int height);
+	~Rasterizer();
+
+	/**
+	 * Draw with @p threads threads (1: at once, in the calling thread). With more,
+	 * the triangles are queued and drawn by finish(), each thread taking every
+	 * n-th row in submission order: the result is the same for any number.
+	 */
+	void setThreads(int threads);
+	int threads() const { return _threads; }
+	/** Draws what is queued; needed before reading pixels() */
+	void finish();
 
 	int width() const { return _w; }
 	int height() const { return _h; }
@@ -70,6 +82,8 @@ private:
 		float r, g, b, a;
 	};
 
+	class Batch;
+
 	ClipVert toClip(const Vertex &v) const;
 	void rasterize(const ScreenVert &a, const ScreenVert &b, const ScreenVert &c, const DrawState &state);
 
@@ -78,6 +92,8 @@ private:
 	std::vector<float> _depth;
 	int _vpLeft = 0, _vpTop = 0, _vpRight = 0, _vpBottom = 0;
 	float _d = 1.0f, _aspect = 1.0f, _q = 1.0f;
+	int _threads = 1;
+	std::unique_ptr<Batch> _batch;
 };
 
 } // namespace Render

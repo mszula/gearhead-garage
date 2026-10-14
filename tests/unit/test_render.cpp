@@ -97,3 +97,43 @@ TEST(raster_texture_modulate_nearest) {
 	CHECK_EQ(r.pixels()[20 * 64 + 4], (std::uint16_t)0x001F);   // blue
 	CHECK_EQ(r.pixels()[20 * 64 + 20], (std::uint16_t)0xFFFF);  // white
 }
+
+TEST(raster_threads_same_image) {
+	// Many overlapping blended, textured and depth-tested triangles: 1 and 4 threads give the same frame
+	std::uint8_t texels[8 * 8 * 4];
+	for (int i = 0; i < 8 * 8 * 4; i++)
+		texels[i] = (std::uint8_t)(i * 37 + 11);
+	Texture t;
+	t.size = 8;
+	t.rgba = texels;
+	t.bilinear = true;
+	Rasterizer one(64, 64), four(64, 64);
+	four.setThreads(4);
+	for (Rasterizer *r : { &one, &four }) {
+		r->setProjection(1.0f, 1.0f, 1000.0f);
+		r->clear(0.1f, 0.2f, 0.3f);
+		unsigned seed = 7;
+		auto rnd = [&seed]() {
+			seed = seed * 1103515245u + 12345u;
+			return (float)((seed >> 8) & 0xFFFF) / 65535.0f;
+		};
+		for (int i = 0; i < 200; i++) {
+			DrawState st;
+			st.texture = (i & 1) ? &t : nullptr;
+			st.blendSrc = (i % 3 == 0) ? kOne : kSrcAlpha;
+			st.blendDst = (i % 3 == 0) ? (i % 2 ? kOne : kZero) : kInvSrcAlpha;
+			Vertex v[3];
+			for (Vertex &p : v) {
+				p = at(rnd() * 64, rnd() * 64, 2 + rnd() * 20, rnd(), rnd(), rnd(), rnd());
+				p.u = rnd() * 3 - 1;
+				p.v = rnd() * 3 - 1;
+			}
+			r->drawTriangle(v[0], v[1], v[2], st);
+		}
+		r->finish();
+	}
+	int differ = 0;
+	for (int i = 0; i < 64 * 64; i++)
+		differ += one.pixels()[i] != four.pixels()[i];
+	CHECK_EQ(differ, 0);
+}

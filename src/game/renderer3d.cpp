@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <thread>
+
 #include "game/base.h"
+#include "game/detection.h"
 #include "game/gfx.h"
 #include "game/renderer3d.h"
 
@@ -15,6 +18,13 @@ Renderer3D::~Renderer3D() {
 bool Renderer3D::init(const PixelFormat &format) {
 	// The rasteriser draws RGB565, the format of the screen
 	return format == PixelFormat::createFormatRGB565();
+}
+
+void Renderer3D::setThreads(int threads) {
+	if (threads <= 0)
+		threads = std::min(4, std::max(1, (int)std::thread::hardware_concurrency()));
+	_raster.setThreads(threads);
+	debugC(1, kDebugGraphics, "Rasteriser: %d thread(s)", _raster.threads());
 }
 
 void Renderer3D::beginFrame(const Rect &viewport, const Vec3 &clearColour) {
@@ -262,6 +272,7 @@ void Renderer3D::flushTranslucent() {
 
 void Renderer3D::endFrame(Gfx &gfx) {
 	flushTranslucent();
+	_raster.finish();
 	Surface &front = gfx.front();
 	Rect r = _viewport;
 	r.clip(Rect(kScreenWidth, kScreenHeight));

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <algorithm>
 #include <cmath>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 
 #include "core/perf.h"
 #include "render/rasterizer.h"
@@ -170,6 +173,7 @@ void Rasterizer::setProjection(float d, float aspect, float far) {
 }
 
 void Rasterizer::clear(float r, float g, float b) {
+	finish();
 	const int x0 = std::max(_vpLeft, 0), x1 = std::min(_vpRight, _w), y0 = std::max(_vpTop, 0), y1 = std::min(_vpBottom, _h);
 	if (x0 >= x1)
 		return;
@@ -310,8 +314,9 @@ struct Setup {
 	int pitch;
 };
 
+/** Rows rowFirst, rowFirst + rowStep, ... of the triangle */
 template<int Tex, int Blend, bool DepthTest>
-void drawSpans(const Setup &st, std::uint64_t &coveredOut, std::uint64_t &drawnOut) {
+void drawSpans(const Setup &st, int rowFirst, int rowStep, std::uint64_t &coveredOut, std::uint64_t &drawnOut) {
 	// Locals: the stores to the frame and the depth buffer could alias the setup otherwise
 	const int dcr = toFixed(st.r.dx), dcg = toFixed(st.g.dx), dcb = toFixed(st.b.dx), dca = toFixed(st.a.dx);
 	const float dz = st.z.dx, dw = st.w.dx, duw = st.u.dx, dvw = st.v.dx;
@@ -319,7 +324,7 @@ void drawSpans(const Setup &st, std::uint64_t &coveredOut, std::uint64_t &drawnO
 	const bool depthWrite = st.depthWrite;
 	const int blendSrc = st.blendSrc, blendDst = st.blendDst;
 	std::uint64_t covered = 0, drawn = 0;
-	for (int y = st.minY; y <= st.maxY; y++) {
+	for (int y = rowFirst; y <= st.maxY; y += rowStep) {
 		// The span of the row: where all three edge functions are >= 0. They are exact
 		// integers and linear in x, so the bounds follow from one division per edge.
 		const std::int64_t py = (std::int64_t)y * kSub + kSub / 2;
@@ -402,7 +407,12 @@ void drawSpans(const Setup &st, std::uint64_t &coveredOut, std::uint64_t &drawnO
 	drawnOut += drawn;
 }
 
-typedef void (*SpanFunc)(const Setup &, std::uint64_t &, std::uint64_t &);
+typedef void (*SpanFunc)(const Setup &, int, int, std::uint64_t &, std::uint64_t &);
+
+struct Command {
+	Setup setup;
+	SpanFunc fn;
+};
 
 template<int Tex, int Blend>
 SpanFunc spanFunc(bool depthTest) {
@@ -420,6 +430,96 @@ SpanFunc spanFunc(int blend, bool depthTest) {
 }
 
 } // namespace
+
+/** The queued triangles of the threaded mode and the worker threads that draw them */
+class Rasterizer::Batch {
+public:
+	explicit Batch(int threads) : _n(threads) {
+		for (int k = 1; k < _n; k++)
+			_workers.emplace_back([this, k]() { loop(k); });
+	}
+
+	~Batch() {
+		{
+			std::lock_guard<std::mutex> l(_m);
+			_quit = true;
+		}
+		_wake.notify_all();
+		for (std::thread &t : _workers)
+			t.join();
+	}
+
+	std::vector<Command> commands;
+
+	/** Every thread (this one too) draws its rows of all the commands */
+	void run() {
+		if (commands.empty())
+			return;
+		{
+			std::lock_guard<std::mutex> l(_m);
+			_busy = _n - 1;
+			_generation++;
+		}
+		_wake.notify_all();
+		work(0);
+		std::unique_lock<std::mutex> l(_m);
+		_done.wait(l, [this]() { return _busy == 0; });
+		commands.clear();
+	}
+
+private:
+	void loop(int k) {
+		std::uint64_t seen = 0;
+		for (;;) {
+			{
+				std::unique_lock<std::mutex> l(_m);
+				_wake.wait(l, [&]() { return _quit || _generation != seen; });
+				if (_quit)
+					return;
+				seen = _generation;
+			}
+			work(k);
+			{
+				std::lock_guard<std::mutex> l(_m);
+				_busy--;
+			}
+			_done.notify_one();
+		}
+	}
+
+	void work(int k) {
+		std::uint64_t covered = 0, drawn = 0;
+		for (const Command &c : commands) {
+			const int first = c.setup.minY + ((k - c.setup.minY % _n) % _n + _n) % _n;
+			c.fn(c.setup, first, _n, covered, drawn);
+		}
+		std::lock_guard<std::mutex> l(_m);
+		Core::perf().pixelsCovered += covered;
+		Core::perf().pixelsDrawn += drawn;
+	}
+
+	int _n;
+	std::vector<std::thread> _workers;
+	std::mutex _m;
+	std::condition_variable _wake, _done;
+	std::uint64_t _generation = 0;
+	int _busy = 0;
+	bool _quit = false;
+};
+
+Rasterizer::~Rasterizer() {
+}
+
+void Rasterizer::setThreads(int threads) {
+	finish();
+	_threads = std::max(1, std::min(16, threads));
+	_batch.reset(_threads > 1 ? new Batch(_threads) : nullptr);
+}
+
+void Rasterizer::finish() {
+	if (_batch)
+		_batch->run();
+}
 
 void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const ScreenVert &c0, const DrawState &state) {
 	// Fixed-point vertex positions
@@ -515,8 +615,12 @@ void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const Scre
 	                 : tex == kTexNearest ? spanFunc<kTexNearest>(blend, state.depthTest)
 	                                      : spanFunc<kTexNone>(blend, state.depthTest);
 	Core::Perf &perf = Core::perf();
-	f(st, perf.pixelsCovered, perf.pixelsDrawn);
 	perf.triangles++;
+	if (_batch) {
+		_batch->commands.push_back(Command{ st, f });
+		return;
+	}
+	f(st, st.minY, 1, perf.pixelsCovered, perf.pixelsDrawn);
 }
 
 } // namespace Render

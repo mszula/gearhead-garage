@@ -428,6 +428,8 @@ bool GearheadEngine::run() {
 	_renderer3d = new Renderer3D();
 	if (!_renderer3d->init(format))
 		error("The 3D renderer needs an RGB565 screen");
+	cfg.registerDefault("render_threads", 0);
+	_renderer3d->setThreads(cfg.getInt("render_threads"));
 	// From the CD: everything is in the InstallShield cabinet
 	Formats::InstallShieldCabinet *cabinet = nullptr;
 	if (detectGameData(Platform::dataDir()) == kDataCD) {

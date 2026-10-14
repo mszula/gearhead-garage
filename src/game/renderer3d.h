@@ -77,6 +77,8 @@ public:
 	void endFrame(Gfx &gfx);
 
 	int trianglesDrawn() const { return _triangles; }
+	/** Threads of the rasteriser (0: as many as the CPU has, at most 4) */
+	void setThreads(int threads);
 
 private:
 	struct Vert {

@@ -23,7 +23,7 @@ sound, for automated runs and measurements on toolchains without SDL2 (the Miyoo
 | --- | --- |
 | `src/game` | the engine: screens, jobs, auction, paint, ... (moved from the ScummVM engine with its history) |
 | `src/platform` | the only code that uses SDL: window and presentation, input events, mixer, files and saves |
-| `src/render` | the software rasteriser of the 3D views |
+| `src/render` | the software rasteriser of the 3D views (integer shading, optionally on several threads) |
 | `src/formats` | inflate (cLib archives), InstallShield cabinets (the CD), TGA / BMP / JPEG decoders, PNG / JPEG / BMP writers |
 | `src/core` | strings, geometry, streams, surfaces, log, settings, the C++17 check |
 | `src/third_party` | `stb_image_write.h` |
@@ -111,3 +111,6 @@ cmake -S . -B build/macos-null -DGHG_PLATFORM=null && cmake --build build/macos-
 tools/bench.sh 3        # the fastest of 3 runs per scene
 tools/bench-arm.sh      # 32-bit ARM: the Miyoo Mini build under emulation (only comparable with itself)
 ```
+
+The setting `render_threads` (0 = as many as the CPU has, at most 4) sets the rasteriser's threads;
+the picture is the same for any number.
