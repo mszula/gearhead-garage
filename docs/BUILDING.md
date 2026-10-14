@@ -10,7 +10,8 @@ Three programs are built:
   display, the cursor and the input without the game data (a scrolling gradient; Esc quits).
 * `gearhead-tests [FILTER]` — the unit tests (no game data, no SDL): strings, streams, surfaces,
   settings, inflate, TGA/BMP/JPEG, the InstallShield cabinet, WAV and the mixer, the rasteriser
-  (fill rule, depth, clipping, textures), TLV and the MSVC random generator.
+  (fill rule, depth, clipping, textures, supersampling, mipmaps), the ray tracer of the photos, TLV
+  and the MSVC random generator.
 * `cxx-check` — prints the compiler and `OK`, or the number of the first failed check.
 
 `GHG_SANITIZE=ON` (presets `macos-asan`, `linux-asan`) builds everything with AddressSanitizer and
@@ -162,3 +163,20 @@ tools/bench-arm.sh      # 32-bit ARM: the Miyoo Mini build under emulation (only
 
 The setting `render_threads` (0 = as many as the CPU has, at most 4) sets the rasteriser's threads;
 the picture is the same for any number.
+
+## Graphics options
+
+`antialiasing` (off, ssaa, msaa), `texture_filter` (original, trilinear, anisotropic), `lighting`
+(original, enhanced: GPU) and `photo` (original, raytraced) add what the original could not draw;
+the defaults keep its look exactly. docs/GRAPHICS.md describes them, their cost and the pictures;
+`tools/graphics_compare.py` puts the same screenshot of several configurations side by side.
+
+## GPU renderer (optional)
+
+`GHG_GLES2=ON` (preset `macos-gles2`) also builds a GPU renderer of the 3D views at the OpenGL ES 2.0
+level; the setting `renderer=gles2` turns it on (the software rasteriser stays the default and the
+reference; without a GL context the game warns and uses it). Each view is drawn into a framebuffer
+object and read back into the page, so the rest of the game is unchanged. The test tools pass
+settings from `GHG_SET`, e.g. `GHG_SET=renderer=gles2 GHG_BIN=build/macos-gles2/gearhead-garage
+tests/run_all.sh`. docs/GLES2.md compares the possible designs and lists the measurements and the
+picture differences.

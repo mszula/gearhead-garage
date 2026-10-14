@@ -65,6 +65,14 @@ The settings behind them (`gearhead.cfg`, or `--set KEY=VALUE`): `controls` (aut
 touch), `keyboard` (auto: the on-screen keyboard, system: the system's keyboard for touch, off),
 `pad_pointer` and `pad_speed` (pointer pixels per second at full stick, default 700).
 
+### Graphics options
+
+Off by default (the defaults draw the original's look exactly), in `gearhead.cfg` or with `--set`:
+`antialiasing` (ssaa, msaa), `texture_filter` (trilinear, anisotropic), `lighting=enhanced` and
+`photo=raytraced` (the camera's pictures by a ray tracer, `photo_samples`). Builds with `GHG_GLES2`
+can draw the 3D views on the GPU (`renderer=gles2`), which `lighting=enhanced` needs. See
+[docs/GRAPHICS.md](docs/GRAPHICS.md) and [docs/GLES2.md](docs/GLES2.md).
+
 The reverse-engineering notes the engine is built on are in [docs/re](docs/re/README.md).
 
 See [docs/BUILDING.md](docs/BUILDING.md) for building and the test scripts.
