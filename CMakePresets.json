@@ -5,23 +5,53 @@
       "name": "base",
       "hidden": true,
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
     },
-    { "name": "macos", "inherits": "base", "displayName": "macOS (Homebrew SDL2)" },
-    { "name": "linux", "inherits": "base", "displayName": "Linux (system SDL2)" },
+    {
+      "name": "macos",
+      "inherits": "base",
+      "displayName": "macOS (Homebrew SDL2)"
+    },
+    {
+      "name": "linux",
+      "inherits": "base",
+      "displayName": "Linux (system SDL2)"
+    },
+    {
+      "name": "macos-asan",
+      "inherits": "base",
+      "displayName": "macOS with AddressSanitizer + UBSan",
+      "cacheVariables": {
+        "GHG_SANITIZE": "ON"
+      }
+    },
+    {
+      "name": "linux-asan",
+      "inherits": "base",
+      "displayName": "Linux with AddressSanitizer + UBSan",
+      "cacheVariables": {
+        "GHG_SANITIZE": "ON"
+      }
+    },
     {
       "name": "windows-mingw",
       "inherits": "base",
       "displayName": "Windows x86_64, MinGW-w64 cross (GHG_SDL2_MINGW = SDL2-devel-mingw/x86_64-w64-mingw32)",
       "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-w64-x86_64.cmake",
-      "cacheVariables": { "GHG_SDL2_ROOT": "$env{GHG_SDL2_MINGW}" }
+      "cacheVariables": {
+        "GHG_SDL2_ROOT": "$env{GHG_SDL2_MINGW}"
+      }
     },
     {
       "name": "miyoo-mini",
       "inherits": "base",
       "displayName": "Miyoo Mini (toolchain checks only until SDL2 is set up)",
       "toolchainFile": "${sourceDir}/cmake/toolchains/miyoo-mini.cmake",
-      "cacheVariables": { "GHG_WITH_SDL": "OFF" }
+      "cacheVariables": {
+        "GHG_WITH_SDL": "OFF"
+      }
     },
     {
       "name": "vita",

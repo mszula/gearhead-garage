@@ -49,7 +49,7 @@ std::shared_ptr<const PcmClip> decodeWav(const std::uint8_t *data, std::size_t s
 	if (bits == 8) {
 		clip->samples.resize(pcmSize);
 		for (std::size_t i = 0; i < pcmSize; i++)
-			clip->samples[i] = (std::int16_t)((pcm[i] - 128) << 8);
+			clip->samples[i] = (std::int16_t)((pcm[i] - 128) * 256);
 	} else {
 		clip->samples.resize(pcmSize / 2);
 		for (std::size_t i = 0; i < pcmSize / 2; i++)

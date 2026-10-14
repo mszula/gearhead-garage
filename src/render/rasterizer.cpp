@@ -11,14 +11,24 @@ namespace {
 constexpr int kSubBits = 4; ///< vertex positions snapped to 1/16 pixel
 constexpr int kSub = 1 << kSubBits;
 
+/** [0, 1]; NaN gives 0 */
 inline float clamp01(float v) {
-	return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+	return v > 0.0f ? (v < 1.0f ? v : 1.0f) : 0.0f;
 }
 
-inline int wrapCoord(int i, int size, bool clamp) {
+/**
+ * The texel index of texel coordinate @p f (floor, then repeat or clamp). Near
+ * the edges of a triangle seen almost edge-on the perspective division can give
+ * huge values: they are reduced before the conversion to int.
+ */
+inline int texIndex(float f, int size, bool clamp) {
+	if (!(f == f))
+		return 0; // NaN
 	if (clamp)
-		return i < 0 ? 0 : (i >= size ? size - 1 : i);
-	i %= size;
+		return f <= 0.0f ? 0 : (f >= (float)(size - 1) ? size - 1 : (int)f);
+	if (f < -1.0e7f || f > 1.0e7f)
+		f = std::fmod(f, (float)size);
+	const int i = (int)std::floor(f) % size;
 	return i < 0 ? i + size : i;
 }
 
@@ -34,15 +44,14 @@ inline void texel(const Texture &t, int x, int y, float *out) {
 inline void sample(const Texture &t, float u, float v, float *out) {
 	const float fu = u * t.size, fv = v * t.size;
 	if (!t.bilinear) {
-		texel(t, wrapCoord((int)std::floor(fu), t.size, t.clampU), wrapCoord((int)std::floor(fv), t.size, t.clampV), out);
+		texel(t, texIndex(fu, t.size, t.clampU), texIndex(fv, t.size, t.clampV), out);
 		return;
 	}
 	const float x = fu - 0.5f, y = fv - 0.5f;
 	const float x0f = std::floor(x), y0f = std::floor(y);
 	const float ax = x - x0f, ay = y - y0f;
-	const int x0 = (int)x0f, y0 = (int)y0f;
-	const int xa = wrapCoord(x0, t.size, t.clampU), xb = wrapCoord(x0 + 1, t.size, t.clampU);
-	const int ya = wrapCoord(y0, t.size, t.clampV), yb = wrapCoord(y0 + 1, t.size, t.clampV);
+	const int xa = texIndex(x0f, t.size, t.clampU), xb = texIndex(x0f + 1.0f, t.size, t.clampU);
+	const int ya = texIndex(y0f, t.size, t.clampV), yb = texIndex(y0f + 1.0f, t.size, t.clampV);
 	float c00[4], c10[4], c01[4], c11[4];
 	texel(t, xa, ya, c00);
 	texel(t, xb, ya, c10);

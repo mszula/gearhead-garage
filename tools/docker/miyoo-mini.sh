@@ -1,6 +1,7 @@
 #!/bin/sh
-# Runs inside aemiii91/miyoomini-toolchain: builds the toolchain checks for the Miyoo Mini.
-# The image has CMake 3.13 (no presets) and only SDL 1.2, so the game target stays off for now.
+# Runs inside aemiii91/miyoomini-toolchain: builds the toolchain check, the libraries and the unit
+# tests for the Miyoo Mini. The image has CMake 3.13 (no presets) and only SDL 1.2, so the game
+# target stays off for now.
 #   miyoo-mini.sh [SOURCE_DIR]   (default /src)
 set -e
 SRC="${1:-/src}"
