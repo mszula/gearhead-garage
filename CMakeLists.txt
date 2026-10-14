@@ -8,6 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(GHG_WITH_SDL "Build the game (needs SDL2); off builds the libraries, the unit tests and the toolchain check" ON)
 option(GHG_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(GHG_STATIC_RUNTIME "Link libstdc++ and libgcc statically (Linux packages: only glibc and SDL2 on the device)" OFF)
 
 if(MSVC)
 	add_compile_options(/W4)
@@ -24,6 +25,9 @@ endif()
 if(MINGW)
 	# No libgcc, libstdc++ or winpthread DLLs to ship next to the executable
 	add_link_options(-static)
+endif()
+if(GHG_STATIC_RUNTIME AND NOT MINGW)
+	add_link_options(-static-libstdc++ -static-libgcc)
 endif()
 if(GHG_SANITIZE)
 	add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined)
