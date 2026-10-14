@@ -31,7 +31,7 @@ public:
 	Rect itemRect(int index) const;
 
 private:
-	enum Page { kPageMain, kPageSave, kPageLoad };
+	enum Page { kPageMain, kPageSave, kPageLoad, kPageGraphics };
 	struct Item {
 		std::string label;
 		bool enabled;
@@ -40,6 +40,7 @@ private:
 	};
 
 	void build();
+	void buildGraphics();
 	void draw();
 	void drawPanel(const Rect &r);
 	void activate(int index);
@@ -52,6 +53,8 @@ private:
 	std::string _title, _status;
 	Rect _panel;
 	bool _open, _close;
+	bool _graphicsChanged; ///< the 3D views are drawn again when the menu closes
+	int _graphicsItem;     ///< "Graphics..." on the main page
 };
 
 } // End of namespace Gearhead

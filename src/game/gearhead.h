@@ -100,6 +100,9 @@ public:
 	/** Console: offer job @p id in the workshop at the next frame */
 	void requestJob(int id) { _pendingJob = id; }
 
+	/** The 3D views are drawn again at their next frame (new graphics settings) */
+	void redrawViews();
+
 	/** Ask the main loop to end without saving (the sign-in screen's Exit / quit flag) */
 	void requestQuit() { _quitRequested = true; }
 	/** End the game; with @p save like Alt+F4 (the mechanic is saved when no job is running) */

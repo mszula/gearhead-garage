@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <initializer_list>
+#include <utility>
+
 #include "core/config.h"
 #include "game/autoscript.h"
 #include "game/controls.h"
@@ -9,6 +12,7 @@
 #include "game/input.h"
 #include "game/mechanic.h"
 #include "game/pausemenu.h"
+#include "game/renderer3d.h"
 #include "game/resources.h"
 #include "platform/mixer.h"
 #include "platform/platform.h"
@@ -55,7 +59,8 @@ void tile(Gfx &gfx, const Surface &src, const Rect &from, const Rect &dst) {
 
 } // namespace
 
-PauseMenu::PauseMenu() : _frame(nullptr), _page(kPageMain), _selected(0), _open(false), _close(false) {
+PauseMenu::PauseMenu() : _frame(nullptr), _page(kPageMain), _selected(0), _open(false), _close(false), _graphicsChanged(false),
+	_graphicsItem(0) {
 }
 
 PauseMenu::~PauseMenu() {
@@ -123,10 +128,21 @@ void PauseMenu::build() {
 			add(std::string("Text entry: ") + kKeyboardLabels[ki], true, "",
 			    [c, ki]() { c->setKeyboardSetting(kKeyboardNames[(ki + 1) % countOf(kKeyboardNames)]); });
 		}
+		if (e->_renderer3d) {
+			_graphicsItem = (int)_items.size();
+			add("Graphics...", true, "", [this]() {
+				_page = kPageGraphics;
+				_selected = 0;
+			});
+		}
 		add("Quit game", true, "", [this, e]() {
 			e->quitGame(true);
 			_close = true;
 		});
+		return;
+	}
+	if (_page == kPageGraphics) {
+		buildGraphics();
 		return;
 	}
 	const bool save = _page == kPageSave;
@@ -153,6 +169,66 @@ void PauseMenu::build() {
 	add("Back", true, "", [this, save]() {
 		_page = kPageMain;
 		_selected = save ? 1 : 2;
+	});
+}
+
+void PauseMenu::buildGraphics() {
+	// Each setting cycles through its values; "Automatic" is the default, what it does is in brackets
+	Renderer3D *r = g_engine->_renderer3d;
+	const GraphicsOptions &o = r->options();
+	_title = "Graphics";
+	auto add = [this](const std::string &label, bool enabled, const std::string &why, std::function<void()> fn) {
+		_items.push_back(Item{ label, enabled, why, std::move(fn) });
+	};
+	auto setting = [this, r, &add](const char *name, const char *key, std::initializer_list<std::pair<const char *, const char *>> values,
+	                         const std::string &automatic) {
+		const std::string now = Core::config().get(key);
+		int i = 0, current = 0;
+		for (const auto &v : values) {
+			if (now == v.first)
+				current = i;
+			i++;
+		}
+		const auto *list = values.begin();
+		const std::string label = std::string(list[current].second) + (std::string(list[current].first) == "auto" ? " (" + automatic + ")" : "");
+		const std::string next = list[(current + 1) % (int)values.size()].first;
+		const std::string k = key;
+		add(std::string(name) + ": " + label, true, "", [this, r, k, next]() {
+			Core::config().set(k, next);
+			_status = r->applySettings();
+			_graphicsChanged = true;
+		});
+	};
+	if (Renderer3D::hasGpuRenderer())
+		setting("Renderer", "renderer", { { "auto", "Automatic" }, { "gles2", "GPU" }, { "software", "Software" } },
+		        r->usesGPU() ? "GPU" : "software");
+	else
+		add("Renderer: Software", false, "This build has no GPU renderer", []() {});
+	setting("Antialiasing", "antialiasing",
+	        { { "auto", "Automatic" }, { "off", "Off" }, { "ssaa", "Supersampling 2x2" }, { "msaa", "Multisampling 4x" } },
+	        o.antialiasing == GraphicsOptions::kAAMultisample ? "multisampling"
+	        : o.antialiasing == GraphicsOptions::kAASupersample ? "supersampling" : "off");
+	setting("Textures", "texture_filter",
+	        { { "auto", "Automatic" }, { "original", "Original" }, { "trilinear", "Trilinear" }, { "anisotropic", "Anisotropic" } },
+	        o.textureFilter == Render::kFilterAnisotropic ? "anisotropic" : o.textureFilter == Render::kFilterTrilinear ? "trilinear" : "original");
+	setting("Lighting", "lighting", { { "auto", "Automatic" }, { "original", "Original" }, { "enhanced", "Enhanced (GPU)" } },
+	        o.enhancedLighting ? "enhanced" : "original");
+	setting("Photos", "photo", { { "auto", "Automatic" }, { "original", "Original" }, { "raytraced", "Ray-traced" } },
+	        o.raytracedPhotos ? "ray-traced" : "original");
+	// The ray tracer's samples a pixel: the time of a photo against its noise
+	const int samples = Core::config().getInt("photo_samples");
+	static const int kSamples[] = { 4, 16, 64 };
+	static const char *const kQuality[] = { "Fast", "Normal", "Best" };
+	int q = 1;
+	for (int i = 0; i < countOf(kSamples); i++)
+		if (samples == kSamples[i])
+			q = i;
+	const bool known = samples == kSamples[q];
+	add(std::string("Photo quality: ") + (known ? kQuality[q] : format("%d samples", samples).c_str()), o.raytracedPhotos,
+	    "The quality of ray-traced photos", [q]() { Core::config().setInt("photo_samples", kSamples[(q + 1) % countOf(kSamples)]); });
+	add("Back", true, "", [this]() {
+		_page = kPageMain;
+		_selected = _graphicsItem;
 	});
 }
 
@@ -313,8 +389,8 @@ void PauseMenu::run() {
 			if (_page == kPageMain) {
 				_close = true;
 			} else {
+				_selected = _page == kPageGraphics ? _graphicsItem : 0;
 				_page = kPageMain;
-				_selected = 0;
 			}
 		}
 		if (pressed[4])
@@ -331,6 +407,9 @@ void PauseMenu::run() {
 	gfx.front().copyFrom(_saved);
 	gfx.present();
 	_saved.free();
+	if (_graphicsChanged)
+		e->redrawViews();
+	_graphicsChanged = false;
 	if (in.controls())
 		in.controls()->setMenuMode(false);
 	in.resetState();

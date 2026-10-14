@@ -79,6 +79,8 @@ public:
 	// For the automation script (touch walks with the on-screen arrows)
 	const Widget &walkButton(bool right) const { return right ? _right : _left; }
 	const Walkabout &walk() const { return _lot._walk; }
+	/** Draws the lot again (new graphics settings) */
+	void redraw() { _lot.setDirty(true); }
 
 private:
 	void onBack(Button *b);

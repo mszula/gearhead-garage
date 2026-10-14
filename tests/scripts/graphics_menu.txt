@@ -1,0 +1,53 @@
+# The pause menu's Graphics page changes the settings while the game runs (gearhead_carid=4).
+# Automated runs start with the original's look; the page sets supersampling and trilinear
+# textures, then the GPU with enhanced lighting, then the software rasteriser again. "Graphics..."
+# is the item above "Quit game" (up twice from Resume), whatever the controls.
+wait 4500
+shot @RUN@/g0_original.png
+key f10
+wait 300
+key up
+key up
+key enter
+wait 200
+shot @RUN@/g1_page.png
+key down
+key enter
+key enter
+key down
+key enter
+key enter
+wait 200
+shot @RUN@/g2_set.png
+key esc
+key f10
+wait 1000
+shot @RUN@/g3_ssaa_trilinear.png
+key f10
+wait 300
+key up
+key up
+key enter
+key enter
+key down
+key down
+key down
+key enter
+key enter
+wait 200
+shot @RUN@/g4_gpu_page.png
+key esc
+key f10
+wait 1000
+shot @RUN@/g5_gpu.png
+key f10
+wait 300
+key up
+key up
+key enter
+key enter
+key esc
+key f10
+wait 1000
+shot @RUN@/g6_software.png
+quit

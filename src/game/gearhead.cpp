@@ -256,6 +256,15 @@ bool GearheadEngine::runFrame() {
 	return !_quitRequested;
 }
 
+void GearheadEngine::redrawViews() {
+	if (_workShop)
+		_workShop->_carView.setDirty(true);
+	if (_junkYard)
+		_junkYard->_yard.setDirty(true);
+	if (_carLot)
+		_carLot->redraw();
+}
+
 void GearheadEngine::tickTimer() {
 	// Timer_tick: game time and the smoothed frame time
 	const uint32 prevReal = _realTime;
