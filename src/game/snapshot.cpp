@@ -94,12 +94,7 @@ CameraTool::~CameraTool() {
 
 void CameraTool::init() {
 	Resources *res = g_engine->_res;
-	// photo: original (the 3D view's picture) or raytraced (docs/GRAPHICS.md), photo_samples a pixel
-	Core::config().registerDefault("photo", std::string("original"));
-	Core::config().registerDefault("photo_samples", 16);
-	const std::string photo = Core::config().get("photo");
-	if (photo != "original" && photo != "raytraced")
-		warning("Unknown photo \"%s\" (original or raytraced)", photo.c_str());
+	// The setting photo (original, raytraced or auto) is read by Renderer3D::applySettings()
 	setCursor("Pointers\\camera.tga");
 	// Overlays\MekadaLogo.tga (128x213) becomes a 256x256 texture drawn at half size, (5,5)-(69,111)
 	const Surface *img = res->getImage("Overlays\\MekadaLogo.tga");
@@ -180,7 +175,7 @@ Surface *CameraTool::rayTracePicture(const Vec3 &clearColour) {
 }
 
 Surface *CameraTool::takePicture(const Vec3 &clearColour) {
-	if (Core::config().get("photo") == "raytraced")
+	if (g_engine->_renderer3d && g_engine->_renderer3d->options().raytracedPhotos)
 		return rayTracePicture(clearColour);
 	Gfx *gfx = g_engine->_gfx;
 	Renderer3D *r3d = g_engine->_renderer3d;

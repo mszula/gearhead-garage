@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <initializer_list>
 #include <thread>
 
 #include "core/config.h"
+#include "core/str.h"
 #include "game/base.h"
 #include "game/detection.h"
 #include "game/gfx.h"
@@ -36,97 +38,177 @@ Renderer3D::Renderer3D() : _raster(kScreenWidth, kScreenHeight), _zoom(1.0f), _a
 Renderer3D::~Renderer3D() {
 }
 
-void Renderer3D::readOptions() {
+namespace {
+
+/**
+ * The index of setting @p key's value in @p names, -1 for "auto" (the default); an unknown
+ * value is a warning and "auto"
+ */
+int choice(const char *key, std::initializer_list<const char *> names) {
 	Core::Config &cfg = Core::config();
-	cfg.registerDefault("antialiasing", std::string("off"));
-	cfg.registerDefault("texture_filter", std::string("original"));
-	cfg.registerDefault("lighting", std::string("original"));
+	cfg.registerDefault(key, std::string("auto"));
+	const std::string v = cfg.get(key);
+	if (v == "auto")
+		return -1;
+	int i = 0;
+	std::string all;
+	for (const char *n : names) {
+		if (v == n)
+			return i;
+		all += std::string(n) + ", ";
+		i++;
+	}
+	warning("Unknown %s \"%s\" (%sauto)", key, v.c_str(), all.c_str());
+	return -1;
+}
+
+#ifdef GHG_GLES2
+/** A GL implemented in software (Mesa's llvmpipe and the like): slower than the rasteriser, no use for "auto" */
+bool softwareGL(const std::string &description) {
+	std::string d = description;
+	toLower(d);
+	for (const char *s : { "llvmpipe", "softpipe", "swrast", "software", "swiftshader", "gdi generic", "basic render" })
+		if (d.find(s) != std::string::npos)
+			return true;
+	return false;
+}
+#endif
+
+} // namespace
+
+bool Renderer3D::hasGpuRenderer() {
+#ifdef GHG_GLES2
+	return true;
+#else
+	return false;
+#endif
+}
+
+std::unique_ptr<Renderer3D::Gpu> Renderer3D::makeGpu(const GraphicsOptions &want, std::string &why) {
+#ifdef GHG_GLES2
+	std::unique_ptr<Gpu> g(new Gpu());
+	g->context.reset(Platform::GLContext::create(why));
+	if (!g->context)
+		return nullptr;
+	if (!g->context->makeCurrent()) {
+		why = "cannot make the GL context current";
+		return nullptr;
+	}
+	const Platform::GLContext::Api api = g->context->api();
+	const Render::GLES2Device::Api dapi = api == Platform::GLContext::kApiES2 ? Render::GLES2Device::kApiES2
+	                                    : api == Platform::GLContext::kApiGL21 ? Render::GLES2Device::kApiGL21
+	                                                                          : Render::GLES2Device::kApiGLCore;
+	const Render::GLES2Device::Antialiasing aa =
+		want.antialiasing == GraphicsOptions::kAAMultisample ? Render::GLES2Device::kAAMultisample
+		: want.antialiasing == GraphicsOptions::kAASupersample ? Render::GLES2Device::kAASupersample
+		                                                        : Render::GLES2Device::kAAOff;
+	g->device.setOptions(aa, want.textureFilter, want.enhancedLighting);
+	const bool ok = g->device.init(Platform::GLContext::getProc, dapi);
+	if (!ok)
+		why = g->device.error();
+	g->context->restore();
+	if (!ok)
+		return nullptr;
+	return g;
+#else
+	(void)want;
+	why = "this build has no GPU renderer (GHG_GLES2)";
+	return nullptr;
+#endif
+}
+
+std::string Renderer3D::applySettings() {
+	Core::Config &cfg = Core::config();
+	cfg.registerDefault("photo_samples", 16);
+	// "auto", the default of each: the most the machine does well. Everything on when the views are
+	// drawn on a GPU worth it, the original's look otherwise (each option costs on a weak machine),
+	// and always the original's look in automated runs, the reference of the tests.
+	const bool automated = cfg.hasKey("gearhead_script");
+	const int renderer = choice("renderer", { "software", "gles2" });
+	const int aa = choice("antialiasing", { "off", "ssaa", "msaa" });
+	const int filter = choice("texture_filter", { "original", "trilinear", "anisotropic" });
+	const int lighting = choice("lighting", { "original", "enhanced" });
+	const int photo = choice("photo", { "original", "raytraced" });
+	std::string notes;
+	auto note = [&notes](const std::string &n) { notes += (notes.empty() ? "" : "; ") + n; };
+
+	bool gpu = false;
+	if (!hasGpuRenderer()) {
+		if (renderer == 1)
+			note("this build has no GPU renderer (GHG_GLES2): the software rasteriser draws");
+	} else if (renderer == 1 || (renderer < 0 && !automated)) {
+		GraphicsOptions want;
+		want.antialiasing = aa < 0 ? GraphicsOptions::kAAMultisample : (GraphicsOptions::Antialiasing)aa;
+		want.textureFilter = filter < 0 ? Render::kFilterAnisotropic : (Render::TextureFilter)filter;
+		want.enhancedLighting = lighting != 0;
+		// A change of the GPU's options makes a new one (they are fixed when it is made)
+		const bool same = _gpu && want.antialiasing == _gpuWanted.antialiasing && want.textureFilter == _gpuWanted.textureFilter &&
+		                  want.enhancedLighting == _gpuWanted.enhancedLighting;
+		if (!same) {
+			_gpu.reset();
+			std::string why;
+			_gpu = makeGpu(want, why);
+			_gpuWanted = want;
+			if (!_gpu && renderer == 1)
+				note("no GPU renderer (" + why + "): the software rasteriser draws");
+			else if (!_gpu)
+				debugC(1, kDebugGraphics, "renderer=auto: no GPU (%s), the software rasteriser draws", why.c_str());
+		}
+#ifdef GHG_GLES2
+		if (_gpu && renderer < 0 && softwareGL(_gpu->device.describe())) {
+			debugC(1, kDebugGraphics, "renderer=auto: %s is a GL in software, the rasteriser draws", _gpu->device.describe().c_str());
+			_gpu.reset();
+		}
+#endif
+		gpu = _gpu != nullptr;
+	} else {
+		_gpu.reset();
+	}
+
 	_options = GraphicsOptions();
-	const std::string aa = cfg.get("antialiasing"), filter = cfg.get("texture_filter"), lighting = cfg.get("lighting");
-	if (aa == "ssaa")
-		_options.antialiasing = GraphicsOptions::kAASupersample;
-	else if (aa == "msaa")
-		_options.antialiasing = GraphicsOptions::kAAMultisample;
-	else if (aa != "off")
-		warning("Unknown antialiasing \"%s\" (off, ssaa or msaa)", aa.c_str());
-	if (filter == "trilinear")
-		_options.textureFilter = Render::kFilterTrilinear;
-	else if (filter == "anisotropic")
-		_options.textureFilter = Render::kFilterAnisotropic;
-	else if (filter != "original")
-		warning("Unknown texture_filter \"%s\" (original, trilinear or anisotropic)", filter.c_str());
-	if (lighting == "enhanced")
-		_options.enhancedLighting = true;
-	else if (lighting != "original")
-		warning("Unknown lighting \"%s\" (original or enhanced)", lighting.c_str());
+#ifdef GHG_GLES2
+	if (gpu) {
+		// What the GPU does of the options, which can be less than asked
+		Render::GLES2Device &d = _gpu->device;
+		if (!d.note().empty() && (aa >= 0 || filter >= 0 || lighting >= 0))
+			note(d.note());
+		const Render::GLES2Device::Antialiasing got = d.antialiasing();
+		_options.antialiasing = got == Render::GLES2Device::kAAMultisample ? GraphicsOptions::kAAMultisample
+		                      : got == Render::GLES2Device::kAASupersample ? GraphicsOptions::kAASupersample
+		                                                                    : GraphicsOptions::kAAOff;
+		_options.textureFilter = d.textureFilter();
+		_options.enhancedLighting = _gpuWanted.enhancedLighting && d.canLight();
+		debugC(1, kDebugGraphics, "3D views on the GPU: %s", d.describe().c_str());
+	}
+#endif
+	if (!gpu) {
+		// The software rasteriser: supersampling for both kinds of antialiasing, trilinear for both filters
+		if (aa == 2)
+			note("antialiasing=msaa needs the GPU renderer: supersampling instead");
+		if (lighting == 1)
+			note("lighting=enhanced needs the GPU renderer");
+		_options.antialiasing = aa <= 0 ? GraphicsOptions::kAAOff : GraphicsOptions::kAASupersample;
+		_options.textureFilter = filter <= 0 ? Render::kFilterOriginal : Render::kFilterTrilinear;
+	}
+	_options.raytracedPhotos = photo == 1 || (photo < 0 && gpu);
+	_raster.setSupersample(!gpu && _options.antialiasing != GraphicsOptions::kAAOff ? 2 : 1);
+	_raster.setTextureFilter(gpu ? Render::kFilterOriginal : _options.textureFilter);
+	debugC(1, kDebugGraphics, "Graphics: %s, %s, %s textures, %s lighting, %s photos", gpu ? "GPU" : "software rasteriser",
+	       _options.antialiasing == GraphicsOptions::kAAMultisample ? "4x MSAA"
+	       : _options.antialiasing == GraphicsOptions::kAASupersample ? "2x2 supersampling" : "no antialiasing",
+	       _options.textureFilter == Render::kFilterAnisotropic ? "anisotropic"
+	       : _options.textureFilter == Render::kFilterTrilinear ? "trilinear" : "original",
+	       _options.enhancedLighting ? "enhanced" : "original", _options.raytracedPhotos ? "ray-traced" : "original");
+	return notes;
 }
 
 bool Renderer3D::init(const PixelFormat &format) {
 	// The rasteriser draws RGB565, the format of the screen
 	if (format != PixelFormat::createFormatRGB565())
 		return false;
-	// renderer: software (the default and the reference) or gles2 (the GPU, where the build has it)
-	Core::Config &cfg = Core::config();
-	cfg.registerDefault("renderer", std::string("software"));
-	readOptions();
-	const std::string which = cfg.get("renderer");
-	if (which == "gles2") {
-#ifdef GHG_GLES2
-		std::string why;
-		std::unique_ptr<Gpu> g(new Gpu());
-		g->context.reset(Platform::GLContext::create(why));
-		if (g->context && !g->context->makeCurrent())
-			why = "cannot make the GL context current";
-		else if (g->context) {
-			const Platform::GLContext::Api api = g->context->api();
-			const Render::GLES2Device::Api dapi = api == Platform::GLContext::kApiES2 ? Render::GLES2Device::kApiES2
-			                                    : api == Platform::GLContext::kApiGL21 ? Render::GLES2Device::kApiGL21
-			                                                                          : Render::GLES2Device::kApiGLCore;
-			const Render::GLES2Device::Antialiasing aa =
-				_options.antialiasing == GraphicsOptions::kAAMultisample ? Render::GLES2Device::kAAMultisample
-				: _options.antialiasing == GraphicsOptions::kAASupersample ? Render::GLES2Device::kAASupersample
-				                                                            : Render::GLES2Device::kAAOff;
-			g->device.setOptions(aa, _options.textureFilter, _options.enhancedLighting);
-			const bool ok = g->device.init(Platform::GLContext::getProc, dapi);
-			if (!ok)
-				why = g->device.error();
-			g->context->restore();
-			if (ok) {
-				// What the GPU can do of the graphics options (a warning when it is less)
-				if (!g->device.note().empty())
-					warning("Graphics on the GPU: %s", g->device.note().c_str());
-				const Render::GLES2Device::Antialiasing got = g->device.antialiasing();
-				_options.antialiasing = got == Render::GLES2Device::kAAMultisample ? GraphicsOptions::kAAMultisample
-				                      : got == Render::GLES2Device::kAASupersample ? GraphicsOptions::kAASupersample
-				                                                                    : GraphicsOptions::kAAOff;
-				_options.textureFilter = g->device.textureFilter();
-				_options.enhancedLighting = _options.enhancedLighting && g->device.canLight();
-				debugC(1, kDebugGraphics, "3D views on the GPU: %s", g->device.describe().c_str());
-				_gpu = std::move(g);
-				return true;
-			}
-		}
-		warning("renderer=gles2: %s; the views are drawn by the software rasteriser", why.c_str());
-#else
-		warning("renderer=gles2: this build has no GPU renderer (GHG_GLES2=ON); the views are drawn by the software rasteriser");
-#endif
-	} else if (which != "software") {
-		warning("Unknown renderer \"%s\" (software or gles2)", which.c_str());
-	}
-	// The software rasteriser: supersampling for both kinds of antialiasing, trilinear for both filters
-	if (_options.antialiasing == GraphicsOptions::kAAMultisample) {
-		warning("antialiasing=msaa needs the GPU renderer (renderer=gles2); the software rasteriser uses ssaa");
-		_options.antialiasing = GraphicsOptions::kAASupersample;
-	}
-	if (_options.enhancedLighting) {
-		warning("lighting=enhanced needs the GPU renderer (renderer=gles2); the software rasteriser keeps the original lighting");
-		_options.enhancedLighting = false;
-	}
-	_raster.setSupersample(_options.antialiasing == GraphicsOptions::kAAOff ? 1 : 2);
-	_raster.setTextureFilter(_options.textureFilter);
-	if (_options.antialiasing != GraphicsOptions::kAAOff || _options.textureFilter != Render::kFilterOriginal)
-		debugC(1, kDebugGraphics, "Rasteriser: %s, %s textures", _raster.supersample() > 1 ? "2x2 supersampling" : "no antialiasing",
-		       _options.textureFilter == Render::kFilterOriginal ? "original" : "trilinear");
+	const std::string notes = applySettings();
+	if (!notes.empty())
+		warning("Graphics: %s", notes.c_str());
 	return true;
 }
 

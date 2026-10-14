@@ -38,8 +38,9 @@ struct Light3D {
 };
 
 /**
- * The optional graphics settings (docs/GRAPHICS.md), read by Renderer3D::init(); the defaults
- * draw the original's look exactly
+ * The optional graphics settings (docs/GRAPHICS.md) as they are in effect: Renderer3D::applySettings()
+ * reads them (renderer, antialiasing, texture_filter, lighting, photo), each "auto" by default,
+ * which is everything on a GPU worth it and the original's look otherwise
  */
 struct GraphicsOptions {
 	enum Antialiasing {
@@ -50,6 +51,7 @@ struct GraphicsOptions {
 	Antialiasing antialiasing = kAAOff;
 	Render::TextureFilter textureFilter = Render::kFilterOriginal; ///< texture_filter
 	bool enhancedLighting = false;                                 ///< lighting=enhanced (GPU)
+	bool raytracedPhotos = false;                                  ///< photo=raytraced
 };
 
 /**
@@ -123,8 +125,16 @@ public:
 	void setThreads(int threads);
 	/** The views are drawn on the GPU (else by the software rasteriser) */
 	bool usesGPU() const { return _gpu != nullptr; }
+	/** The build has the GPU renderer (GHG_GLES2) */
+	static bool hasGpuRenderer();
 	/** The graphics options in effect (after the fallbacks of what the renderer cannot do) */
 	const GraphicsOptions &options() const { return _options; }
+	/**
+	 * Reads the graphics settings and puts them into effect, also while the game runs (the pause
+	 * menu): makes or drops the GPU renderer as needed. Returns what could not be done of what was
+	 * asked for, for the player (empty when all is as set; "auto" never complains).
+	 */
+	std::string applySettings();
 
 private:
 	struct Vert {
@@ -156,11 +166,12 @@ private:
 	/** Binds the GPU's context (until endFrame()) */
 	Gpu *gpu();
 
-	/** Reads the graphics settings into _options (unknown values: a warning and the default) */
-	void readOptions();
+	/** A GPU renderer with the options @p want; nullptr and @p why when there is none */
+	std::unique_ptr<Gpu> makeGpu(const GraphicsOptions &want, std::string &why);
 
 	Render::Rasterizer _raster;
 	std::unique_ptr<Gpu> _gpu;  ///< the GPU renderer, or none
+	GraphicsOptions _gpuWanted; ///< what _gpu was made with
 	GraphicsOptions _options;
 	Rect _viewport;
 	Mat4 _view;
