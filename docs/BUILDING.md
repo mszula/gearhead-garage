@@ -100,6 +100,22 @@ build gives the same screenshots every time; `tests/compare_batches.py` compares
 `runs/<timestamp>/` (log, screenshots, saves). `tools/compare.py` puts a screenshot next to one of
 the original game taken under Wine.
 
+The same scripts play the game with a game controller or a touch screen alone:
+
+```bash
+GHG_DEVICE=pad tests/run_all.sh             # the stick steers the pointer, the name is typed on the on-screen keyboard
+GHG_DEVICE=touch tests/run_all.sh           # taps, drags, two fingers, the pause menu's items, the black bars
+GHG_VIRTUAL_PAD=1 GHG_DEVICE=pad tests/run_all.sh        # through a virtual SDL game controller
+GHG_VIRTUAL_TOUCH=wide GHG_DEVICE=touch tests/run_all.sh # through SDL finger events on a 16:9 window
+```
+
+The mouse and key commands are then played on that device the way a player would (the setting
+`script_device`, see `src/game/autoscript.h`). A key the device has no way to give is sent as a key
+and counted in the "fallbacks" column: with the pad only the PgUp+Insert cheat of `job_chain`, with
+touch also the arrows of `workshop_car`, which turn the car behind an open dialog (a keyboard-only
+quirk of the original). The game's state in the logs is the same as with the mouse, except where it
+depends on time (the auctions' bidding, how long a key is held).
+
 ## Measuring
 
 The console command `perf` (also in scripts) prints the time of a frame and of a 3D view and the

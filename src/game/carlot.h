@@ -76,6 +76,10 @@ public:
 	/** CarLot_update */
 	void onRefresh() override;
 
+	// For the automation script (touch walks with the on-screen arrows)
+	const Widget &walkButton(bool right) const { return right ? _right : _left; }
+	const Walkabout &walk() const { return _lot._walk; }
+
 private:
 	void onBack(Button *b);
 	void onLeftHeld(Button *b);

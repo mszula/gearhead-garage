@@ -120,6 +120,9 @@ public:
 	/** JunkYard_onFrame */
 	void onRefresh() override;
 
+	/** For the automation script (touch walks with the on-screen arrows) */
+	const Widget &walkButton(bool right) const { return right ? _right : _left; }
+
 	YardPane _yard;
 	YardAreaPane _areaPane;
 

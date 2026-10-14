@@ -17,6 +17,8 @@ public:
 	void init();
 	void show();
 	void onKeyDown(int key) override;
+	/** For the automation script (touch: Esc is this button) */
+	const Widget &backButton() const { return _back; }
 
 private:
 	void onBack(Button *b);

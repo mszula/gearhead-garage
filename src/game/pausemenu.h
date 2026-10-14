@@ -24,6 +24,12 @@ public:
 	void run();
 	bool isOpen() const { return _open; }
 
+	// For the automation script (touch: it taps the items)
+	int selected() const { return _selected; }
+	int itemCount() const { return (int)_items.size(); }
+	bool onMainPage() const { return _page == kPageMain; }
+	Rect itemRect(int index) const;
+
 private:
 	enum Page { kPageMain, kPageSave, kPageLoad };
 	struct Item {
@@ -37,7 +43,6 @@ private:
 	void draw();
 	void drawPanel(const Rect &r);
 	void activate(int index);
-	Rect itemRect(int index) const;
 
 	Surface *_frame;
 	Surface _saved;

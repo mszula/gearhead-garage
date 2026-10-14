@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <cctype>
+#include <cmath>
 #include <memory>
 
+#include "core/config.h"
 #include "game/autoscript.h"
 #include "game/base.h"
 #include "game/car.h"
+#include "game/carlot.h"
 #include "game/catalog.h"
 #include "game/console.h"
+#include "game/controls.h"
 #include "game/gearhead.h"
 #include "game/gfx.h"
 #include "game/input.h"
@@ -15,6 +20,8 @@
 #include "game/junkyard.h"
 #include "game/mechanic.h"
 #include "game/paint.h"
+#include "game/pausemenu.h"
+#include "game/screens.h"
 #include "game/ui.h"
 #include "game/workshop.h"
 #include "platform/fs.h"
@@ -34,7 +41,22 @@ bool AutoScript::load(const std::string &hostPath) {
 	}
 	delete s;
 	debugC(1, kDebugScript, "AutoScript: %d commands from %s", (int)_lines.size(), hostPath.c_str());
+	Core::config().registerDefault("script_device", "mouse");
+	const std::string device = Core::config().get("script_device");
+	_device = device == "pad" ? kDevicePad : device == "touch" ? kDeviceTouch : kDeviceMouse;
+	if (_device != kDeviceMouse)
+		debug("AutoScript: the commands are played on the %s", device.c_str());
 	return true;
+}
+
+static int padButtonByName(const std::string &name) {
+	static const char *const kNames[Platform::kPadButtonCount] = {
+		"a", "b", "x", "y", "back", "guide", "start", "l3", "r3", "l1", "r1", "up", "down", "left", "right"
+	};
+	for (int i = 0; i < Platform::kPadButtonCount; i++)
+		if (equalsIgnoreCase(name, kNames[i]))
+			return i;
+	return -1;
 }
 
 static int namedKey(const std::string &name, int &ascii) {
@@ -92,7 +114,60 @@ void AutoScript::execute(const std::string &line) {
 	Action a;
 	debugC(2, kDebugScript, "AutoScript: %s", line.c_str());
 
-	if (cmd == "wait") {
+	if (cmd == "device") {
+		const std::string d = tok.nextToken();
+		_device = d == "pad" ? kDevicePad : d == "touch" ? kDeviceTouch : kDeviceMouse;
+	} else if (cmd == "pad" || cmd == "paddown" || cmd == "padup") {
+		const std::string name = tok.nextToken();
+		const int b = padButtonByName(name);
+		if (b < 0)
+			warning("AutoScript: no pad button '%s'", name.c_str());
+		else
+			pushPad(b, cmd == "pad" ? 0 : cmd == "paddown" ? 1 : 2);
+	} else if (cmd == "stick" || cmd == "rstick") {
+		const float x = (float)atof(tok.nextToken().c_str()), y = (float)atof(tok.nextToken().c_str());
+		const int base = cmd == "stick" ? Platform::kAxisLeftX : Platform::kAxisRightX;
+		push(Action::kPadAxis, base, 0, x);
+		push(Action::kPadAxis, base + 1, 0, y);
+		if (cmd == "stick") {
+			_stickX = x;
+			_stickY = y;
+		}
+	} else if (cmd == "padmove") {
+		const int x = atoi(tok.nextToken().c_str());
+		push(Action::kSteer, x, atoi(tok.nextToken().c_str()));
+	} else if (cmd == "touch") {
+		const float x = (float)atof(tok.nextToken().c_str());
+		pushTap(x, (float)atof(tok.nextToken().c_str()));
+	} else if (cmd == "touchdown" || cmd == "touchmove") {
+		const int f = atoi(tok.nextToken().c_str());
+		const float x = (float)atof(tok.nextToken().c_str());
+		pushTouch(cmd == "touchdown" ? 0 : 1, f, x, (float)atof(tok.nextToken().c_str()));
+	} else if (cmd == "touchup") {
+		pushTouch(2, atoi(tok.nextToken().c_str()), 0, 0);
+	} else if (cmd == "text") {
+		const std::string text = substrOf(line, 5);
+		for (uint i = 0; i < text.size(); i++) {
+			push(Action::kText, (byte)text[i]);
+			pushFrames(2);
+		}
+	} else if (_device != kDeviceMouse && (cmd == "move" || cmd == "click")) {
+		const int x = atoi(tok.nextToken().c_str());
+		const int y = atoi(tok.nextToken().c_str());
+		if (cmd == "move")
+			deviceMove(x, y);
+		else
+			deviceClick(x, y);
+	} else if (_device != kDeviceMouse && (cmd == "down" || cmd == "up" || cmd == "rdown" || cmd == "rup")) {
+		deviceButton(cmd[0] == 'r' ? 1 : 0, cmd == "down" || cmd == "rdown");
+	} else if (_device != kDeviceMouse && (cmd == "key" || cmd == "keydown" || cmd == "keyup")) {
+		const std::string name = tok.nextToken();
+		int ascii;
+		const int scan = namedKey(name, ascii);
+		deviceKey(name, scan, ascii, cmd == "key" ? 0 : cmd == "keydown" ? 1 : 2);
+	} else if (_device != kDeviceMouse && cmd == "type") {
+		deviceType(substrOf(line, 5));
+	} else if (cmd == "wait") {
 		_waitUntil = Platform::millis() + atoi(tok.nextToken().c_str());
 	} else if (cmd == "frames") {
 		a.type = Action::kFrames;
@@ -245,15 +320,57 @@ void AutoScript::execute(const std::string &line) {
 
 void AutoScript::update() {
 	Input *input = g_engine->_input;
+	if (_orbiting)
+		orbitStep();
 	// Queued low-level actions take priority; kFrames waits whole frames
 	while (!_queue.empty()) {
 		Action &a = _queue[0];
 		const Action::Type type = a.type;
+		Platform::InputEvent e;
 		switch (type) {
 		case Action::kFrames:
 			if (a.a-- > 0)
 				return;
 			break;
+		case Action::kPadButton:
+			e.type = a.b ? Platform::InputEvent::kPadDown : Platform::InputEvent::kPadUp;
+			e.pad = a.a;
+			Platform::pushEvent(e);
+			break;
+		case Action::kPadAxis:
+			e.type = Platform::InputEvent::kPadAxis;
+			e.pad = a.a;
+			e.value = a.x;
+			Platform::pushEvent(e);
+			break;
+		case Action::kTouch:
+			e.type = a.a == 0 ? Platform::InputEvent::kTouchDown : a.a == 1 ? Platform::InputEvent::kTouchMove
+			                                                                : Platform::InputEvent::kTouchUp;
+			e.finger = a.b;
+			e.fx = a.x;
+			e.fy = a.y;
+			Platform::pushEvent(e);
+			break;
+		case Action::kText:
+			e.type = Platform::InputEvent::kText;
+			e.ascii = a.a;
+			Platform::pushEvent(e);
+			break;
+		case Action::kSteer:
+			if (!steer(a))
+				return; // the next frame goes on steering
+			break;
+		case Action::kTouchArrow:
+			touchArrow(a.a, a.b != 0);
+			break;
+		case Action::kPadChar:
+		case Action::kTouchChar:
+		case Action::kMenuTap: {
+			const Action copy = a;
+			removeAt(_queue, 0);
+			expand(copy);
+			continue;
+		}
 		case Action::kMove:
 			input->injectMouse(Point(a.a, a.b));
 			break;
@@ -298,6 +415,10 @@ void AutoScript::update() {
 
 void AutoScript::pushClick(const Widget *w) {
 	const Rect &r = w->rect();
+	if (_device != kDeviceMouse) {
+		deviceClick((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+		return;
+	}
 	Action a;
 	a.type = Action::kMove;
 	a.a = (r.left + r.right) / 2;
@@ -313,6 +434,466 @@ void AutoScript::pushClick(const Widget *w) {
 	_queue.push_back(a);
 	a.type = Action::kUp;
 	_queue.push_back(a);
+}
+
+// ---------------------------------------------------------------- pad and touch
+
+void AutoScript::push(Action::Type type, int a, int b, float x, float y) {
+	Action act;
+	act.type = type;
+	act.a = a;
+	act.b = b;
+	act.x = x;
+	act.y = y;
+	_queue.push_back(act);
+}
+
+void AutoScript::pushFrames(int n) {
+	push(Action::kFrames, n);
+}
+
+void AutoScript::pushPad(int button, int how) {
+	if (how != 2)
+		push(Action::kPadButton, button, 1);
+	if (how == 0)
+		pushFrames(2);
+	if (how != 1)
+		push(Action::kPadButton, button, 0);
+	pushFrames(2);
+}
+
+void AutoScript::pushTouch(int what, int finger, float x, float y) {
+	push(Action::kTouch, what, finger, x, y);
+}
+
+void AutoScript::pushTap(float x, float y) {
+	pushTouch(0, 0, x, y);
+	pushFrames(3);
+	pushTouch(2, 0, x, y);
+	pushFrames(2);
+}
+
+void AutoScript::deviceMove(int x, int y) {
+	if (_device == kDevicePad) {
+		push(Action::kSteer, x, y);
+		return;
+	}
+	// Touch: a finger down drags, two fingers move together (their centre moves the pointer);
+	// without a finger there is nothing to do (a finger cannot hover)
+	if (_touchFingers >= 1)
+		pushTouch(1, 0, (float)x, (float)y);
+	if (_touchFingers == 2)
+		pushTouch(1, 1, x + 40.0f, (float)y);
+	if (_touchFingers == 0)
+		debugC(2, kDebugScript, "AutoScript: touch: move %d %d without a finger (no hover)", x, y);
+	_touchX = (float)x;
+	_touchY = (float)y;
+}
+
+void AutoScript::deviceClick(int x, int y) {
+	if (_device == kDeviceTouch) {
+		_touchX = (float)x;
+		_touchY = (float)y;
+		pushTap((float)x, (float)y);
+		return;
+	}
+	Controls *c = g_engine->_input->controls();
+	if (c && c->keyboardShown()) {
+		// The pointer does not move while the on-screen keyboard is up: a dialog's first button
+		// (OK) is Start, its second (Cancel) Back
+		const Pane *root = dynamic_cast<const Pane *>(g_engine->_input->root());
+		const std::vector<Widget *> none;
+		const std::vector<Widget *> &kids = root ? root->children() : none;
+		for (uint i = 0; i < kids.size() && i < 2; i++) {
+			if (kids[i]->rect().contains(Point(x, y))) {
+				debugC(1, kDebugScript, "AutoScript: pad: the dialog's button %u is %s", i, i ? "Back" : "Start");
+				pushPad(i ? Platform::kPadBack : Platform::kPadStart, 0);
+				return;
+			}
+		}
+		warning("AutoScript: pad: click %d %d with the on-screen keyboard up", x, y);
+		return;
+	}
+	push(Action::kSteer, x, y);
+	pushFrames(2);
+	push(Action::kPadButton, Platform::kPadA, 1);
+	pushFrames(3);
+	push(Action::kPadButton, Platform::kPadA, 0);
+	pushFrames(2);
+}
+
+void AutoScript::deviceButton(int button, bool down) {
+	if (_device == kDevicePad) {
+		push(Action::kPadButton, button ? Platform::kPadB : Platform::kPadA, down);
+		return;
+	}
+	if (button == 0) {
+		if (down && _touchFingers == 0) {
+			pushTouch(0, 0, _touchX, _touchY);
+			_touchFingers = 1;
+		} else if (!down && _touchFingers == 1) {
+			pushTouch(2, 0, _touchX, _touchY);
+			_touchFingers = 0;
+		}
+		return;
+	}
+	// The right button: two fingers
+	if (down && _touchFingers < 2) {
+		if (_touchFingers == 0) {
+			pushTouch(0, 0, _touchX, _touchY);
+			pushFrames(1);
+		}
+		pushTouch(0, 1, _touchX + 40.0f, _touchY);
+		_touchFingers = 2;
+	} else if (!down && _touchFingers == 2) {
+		pushTouch(2, 1, _touchX + 40.0f, _touchY);
+		pushTouch(2, 0, _touchX, _touchY);
+		_touchFingers = 0;
+	}
+}
+
+void AutoScript::fallbackKey(const std::string &name, int scan, int ascii, int how) {
+	debug("AutoScript: fallback: %s has no way to give the key %s, sent as a key", _device == kDevicePad ? "the pad" : "touch",
+	      name.c_str());
+	if (how == 0) {
+		pushKey(scan, ascii);
+		return;
+	}
+	Action a;
+	a.type = how == 1 ? Action::kKeyDown : Action::kKeyUp;
+	a.a = scan;
+	a.b = ascii;
+	_queue.push_back(a);
+}
+
+void AutoScript::deviceKey(const std::string &name, int scan, int ascii, int how) {
+	using namespace Platform;
+	Controls *c = g_engine->_input->controls();
+	const bool kb = c && c->keyboardShown();
+	if (_device == kDevicePad) {
+		int b = -1;
+		switch (scan) {
+		case kScanUp: b = kPadUp; break;
+		case kScanDown: b = kPadDown; break;
+		case kScanLeft: b = kPadLeft; break;
+		case kScanRight: b = kPadRight; break;
+		case kScanEsc: b = kPadBack; break;
+		case kScanF10: b = kPadStart; break;
+		case kScanEnter: b = kb ? kPadStart : kPadA; break;
+		case kScanBackspace: b = kb ? kPadB : -1; break;
+		case kScanSpace: b = kb ? kPadX : -1; break;
+		default: break;
+		}
+		if (b >= 0)
+			pushPad(b, how);
+		else
+			fallbackKey(name, scan, ascii, how);
+		return;
+	}
+	// Touch
+	PauseMenu *menu = g_engine->_pauseMenu;
+	const bool inMenu = menu && menu->isOpen();
+	if (!inMenu && (scan == kScanLeft || scan == kScanRight || scan == kScanUp || scan == kScanDown)) {
+		if (how != 2)
+			push(Action::kTouchArrow, scan, 1);
+		if (how == 0)
+			pushFrames(2);
+		if (how != 1) {
+			push(Action::kTouchArrow, scan, 0);
+			pushFrames(2);
+		}
+		return;
+	}
+	if (scan == kScanEsc && g_engine->_credits && g_engine->_input->root() == g_engine->_credits) {
+		// The credits' Esc is their Back button
+		if (how != 2) {
+			const Rect &r = g_engine->_credits->backButton().rect();
+			pushTap((r.left + r.right) / 2.0f, (r.top + r.bottom) / 2.0f);
+		}
+		return;
+	}
+	if (scan == kScanEsc && !kb && !inMenu) {
+		// Only the credits, the name entry and the pause menu read Esc (above and below)
+		debugC(1, kDebugScript, "AutoScript: touch: esc does nothing here");
+		return;
+	}
+	const bool keyboardKey = kb && (scan == kScanEnter || scan == kScanEsc || scan == kScanBackspace || scan == kScanSpace);
+	const bool menuKey = inMenu && (scan == kScanUp || scan == kScanDown || scan == kScanEnter || scan == kScanEsc);
+	if (scan == kScanF10 || keyboardKey || menuKey) {
+		if (how == 2)
+			return; // these act when pressed
+		if (scan == kScanF10) {
+			// A tap on the black bar left of the picture
+			pushTouch(0, 9, -20.0f, 240.0f);
+			pushFrames(3);
+			pushTouch(2, 9, -20.0f, 240.0f);
+			pushFrames(2);
+			_menuSel = -1;
+		} else if (keyboardKey) {
+			const int key = scan == kScanEnter ? (int)kSpecialDone : scan == kScanEsc ? (int)kSpecialCancel
+			              : scan == kScanBackspace ? (int)kSpecialDelete : ' ';
+			push(Action::kTouchChar, key);
+		} else if (scan == kScanUp || scan == kScanDown) {
+			// Choosing is the finger's aim: the tap of "enter" hits the item
+			const int n = std::max(1, menu->itemCount());
+			if (_menuSel < 0)
+				_menuSel = menu->selected();
+			_menuSel = (_menuSel + (scan == kScanUp ? n - 1 : 1)) % n;
+		} else {
+			push(Action::kMenuTap, scan == kScanEnter ? 0 : 1);
+		}
+		return;
+	}
+	fallbackKey(name, scan, ascii, how);
+}
+
+void AutoScript::deviceType(const std::string &text) {
+	Controls *c = g_engine->_input->controls();
+	if (!c || !c->keyboardShown()) {
+		debug("AutoScript: fallback: no on-screen keyboard for '%s', typed as keys", text.c_str());
+		for (uint i = 0; i < text.size(); i++)
+			pushKey(Input::scanCodeForChar(text[i]), (byte)text[i]);
+		return;
+	}
+	for (uint i = 0; i < text.size(); i++)
+		push(_device == kDevicePad ? Action::kPadChar : Action::kTouchChar, (byte)text[i]);
+}
+
+void AutoScript::orbitGrip(bool down) {
+	Platform::InputEvent e;
+	for (int f = 0; f < 2; f++) {
+		e.type = down ? Platform::InputEvent::kTouchDown : Platform::InputEvent::kTouchUp;
+		e.finger = down ? 6 + f : 7 - f; // down: the first finger first; up: the second first
+		e.fx = _orbitCentre.x + _orbitOffX + (e.finger == 7 ? 40.0f : 0.0f);
+		e.fy = _orbitCentre.y + _orbitOffY;
+		Platform::pushEvent(e);
+	}
+}
+
+void AutoScript::orbitStep() {
+	// The keys turn the car by frameDelta * 5 a frame, the drag by 0.03 a pixel
+	const float px = g_engine->frameDelta() * 5.0f / 0.03f;
+	_orbitOffX += _orbitDX * px;
+	_orbitOffY += _orbitDY * px;
+	if (std::fabs(_orbitOffX) > 120.0f || std::fabs(_orbitOffY) > 80.0f) {
+		// The fingers would leave the car: lift them and put them back in the middle
+		_orbitOffX -= _orbitDX * px;
+		_orbitOffY -= _orbitDY * px;
+		orbitGrip(false);
+		_orbitOffX = _orbitOffY = 0;
+		orbitGrip(true);
+		return;
+	}
+	Platform::InputEvent e;
+	e.type = Platform::InputEvent::kTouchMove;
+	for (int f = 6; f < 8; f++) {
+		e.finger = f;
+		e.fx = _orbitCentre.x + _orbitOffX + (f == 7 ? 40.0f : 0.0f);
+		e.fy = _orbitCentre.y + _orbitOffY;
+		Platform::pushEvent(e);
+	}
+}
+
+void AutoScript::touchArrow(int scan, bool down) {
+	const int i = scan == kScanLeft ? 0 : scan == kScanRight ? 1 : scan == kScanUp ? 2 : 3;
+	static const char *const kNames[4] = { "left", "right", "up", "down" };
+	const Widget *root = g_engine->_input->root();
+	if (!down) {
+		if (_arrowMode[i] == 1) {
+			// Both fingers up when no arrow turns any more
+			_orbitDX -= i == 0 ? 1.0f : i == 1 ? -1.0f : 0.0f;
+			_orbitDY -= i == 2 ? 1.0f : i == 3 ? -1.0f : 0.0f;
+			bool other = false;
+			for (int k = 0; k < 4; k++)
+				other |= k != i && _arrowMode[k] == 1;
+			if (_orbiting && !other) {
+				orbitGrip(false);
+				_orbiting = false;
+				_orbitDX = _orbitDY = 0;
+			}
+		} else if (_arrowMode[i] == 2) {
+			Platform::InputEvent e;
+			e.type = Platform::InputEvent::kTouchUp;
+			e.finger = 3;
+			Platform::pushEvent(e);
+		} else if (_arrowMode[i] == 3) {
+			Action a;
+			a.type = Action::kKeyUp;
+			a.a = scan;
+			_queue.insert(_queue.begin() + 1, a);
+		}
+		_arrowMode[i] = 0;
+		return;
+	}
+	if (_arrowMode[i])
+		return;
+	if (root == g_engine->_workShop) {
+		// Two fingers drag the car round (the right button's drag) as fast as the arrows turn it
+		// (orbitStep): left turns like dragging right, up like dragging down
+		_arrowMode[i] = 1;
+		_orbitDX += i == 0 ? 1.0f : i == 1 ? -1.0f : 0.0f;
+		_orbitDY += i == 2 ? 1.0f : i == 3 ? -1.0f : 0.0f;
+		if (!_orbiting) {
+			const Rect &r = g_engine->_workShop->_carView.rect();
+			_orbitCentre = Point((r.left + r.right) / 2 - 20, (r.top + r.bottom) / 2);
+			_orbitOffX = _orbitOffY = 0;
+			_orbiting = true;
+			orbitGrip(true);
+		}
+		return;
+	}
+	const bool lot = root == g_engine->_carLot, yard = root == g_engine->_junkYard;
+	if (lot || yard) {
+		// Walking: left and right are the on-screen arrows; forward and back go along the rail
+		// too, the way of one of them
+		bool right = i == 1;
+		if (i >= 2) {
+			const Walkabout &w = lot ? g_engine->_carLot->walk() : g_engine->_junkYard->_yard.current()->_walk;
+			const Vec3 d = w._railA - w._railB;
+			const bool fwdLikeLeft = (w.forward().dot(d) > 0) == ((w.right() * -1.0f).dot(d) > 0);
+			right = (i == 2) != fwdLikeLeft;
+		}
+		const Rect &r = (lot ? g_engine->_carLot->walkButton(right) : g_engine->_junkYard->walkButton(right)).rect();
+		_arrowMode[i] = 2;
+		Platform::InputEvent e;
+		e.type = Platform::InputEvent::kTouchDown;
+		e.finger = 3;
+		e.fx = (r.left + r.right) / 2.0f;
+		e.fy = (r.top + r.bottom) / 2.0f;
+		Platform::pushEvent(e);
+		return;
+	}
+	debug("AutoScript: fallback: touch has no way to give the key %s here, sent as a key", kNames[i]);
+	_arrowMode[i] = 3;
+	Action a;
+	a.type = Action::kKeyDown;
+	a.a = scan;
+	_queue.insert(_queue.begin() + 1, a);
+}
+
+bool AutoScript::steer(Action &a) {
+	Controls *c = g_engine->_input->controls();
+	if (!c)
+		return true;
+	if (c->profile() != Controls::kProfilePad && a.c < 4) {
+		// A button that does nothing makes the pad the active device (down and up in two frames:
+		// a real or virtual pad shows only the state at each update)
+		Platform::InputEvent e;
+		e.type = a.c % 2 == 0 ? Platform::InputEvent::kPadDown : Platform::InputEvent::kPadUp;
+		e.pad = Platform::kPadGuide;
+		Platform::pushEvent(e);
+		a.c++;
+		return false;
+	}
+	const bool frozen = c->keyboardShown() || (g_engine->_pauseMenu && g_engine->_pauseMenu->isOpen());
+	float px, py;
+	c->pointerPos(px, py);
+	const float tx = clip((float)a.a, 0.0f, 624.0f), ty = clip((float)a.b, 0.0f, 464.0f);
+	const float dx = tx - px, dy = ty - py, dist = std::sqrt(dx * dx + dy * dy);
+	bool done = dist < 0.01f;
+	if (!done && (frozen || ++a.c > 2000)) {
+		warning("AutoScript: pad: the pointer cannot get to %d %d%s", a.a, a.b, frozen ? " (the keyboard or menu is up)" : "");
+		done = true;
+	}
+	float sx = 0, sy = 0;
+	if (!done) {
+		// Full speed, then the deflection that lands on the point in the coming frame
+		const float ms = c->stepMs() > 0 ? c->stepMs() : 10.0f;
+		const float mag = dist <= c->padSpeed() * ms / 1000.0f ? c->deflectionFor(dist, ms) : 1.0f;
+		sx = dx / dist * mag;
+		sy = dy / dist * mag;
+	}
+	Platform::InputEvent e;
+	e.type = Platform::InputEvent::kPadAxis;
+	if (sx != _stickX) {
+		e.pad = Platform::kAxisLeftX;
+		e.value = sx;
+		Platform::pushEvent(e);
+		_stickX = sx;
+	}
+	if (sy != _stickY) {
+		e.pad = Platform::kAxisLeftY;
+		e.value = sy;
+		Platform::pushEvent(e);
+		_stickY = sy;
+	}
+	return done;
+}
+
+void AutoScript::expand(const Action &a) {
+	using namespace Platform;
+	std::vector<Action> saved;
+	saved.swap(_queue);
+	Controls *c = g_engine->_input->controls();
+	if (a.type == Action::kMenuTap) {
+		PauseMenu *menu = g_engine->_pauseMenu;
+		if (!menu || !menu->isOpen()) {
+			warning("AutoScript: touch: the pause menu is not open");
+		} else {
+			// "esc" is the way back: Resume on the main page, Back (the last item) on the others
+			const int i = a.a == 0 ? (_menuSel >= 0 ? _menuSel : menu->selected())
+			                       : (menu->onMainPage() ? 0 : menu->itemCount() - 1);
+			const Rect r = menu->itemRect(i);
+			debugC(1, kDebugScript, "AutoScript: touch: tap pause menu item %d of %d at %d %d", i, menu->itemCount(),
+			       (r.left + r.right) / 2, (r.top + r.bottom) / 2);
+			pushTap((r.left + r.right) / 2.0f, (r.top + r.bottom) / 2.0f);
+		}
+		_menuSel = -1;
+	} else if (!c || !c->keyboardShown()) {
+		debug("AutoScript: fallback: no on-screen keyboard for '%c', typed as a key", a.a > 0 ? a.a : '?');
+		if (a.a > 0)
+			pushKey(Input::scanCodeForChar(a.a), a.a);
+	} else {
+		int col = 0, row = 0;
+		const int ch = a.a;
+		const bool special = ch < 0;
+		bool found = true;
+		if (special) {
+			row = 4;
+			col = 2 * (ch == kSpecialDone ? Controls::kKeyDone : ch == kSpecialCancel ? Controls::kKeyCancel : Controls::kKeyDelete);
+		} else {
+			found = Controls::keyboardCell(ch, col, row);
+		}
+		const bool shiftWrong = !special && std::isalpha(ch) && (std::isupper(ch) != 0) != c->keyboardShift();
+		if (!found) {
+			warning("AutoScript: the on-screen keyboard has no '%c'", ch);
+		} else if (a.type == Action::kTouchChar) {
+			if (shiftWrong) {
+				const Rect s = Controls::keyboardKeyRect(Controls::kKeyShift * 2, 4);
+				pushTouch(0, 5, (s.left + s.right) / 2.0f, (s.top + s.bottom) / 2.0f);
+				pushFrames(2);
+				pushTouch(2, 5, (s.left + s.right) / 2.0f, (s.top + s.bottom) / 2.0f);
+				pushFrames(2);
+			}
+			const Rect r = Controls::keyboardKeyRect(col, row);
+			pushTouch(0, 5, (r.left + r.right) / 2.0f, (r.top + r.bottom) / 2.0f);
+			pushFrames(2);
+			pushTouch(2, 5, (r.left + r.right) / 2.0f, (r.top + r.bottom) / 2.0f);
+			pushFrames(2);
+		} else if (special || ch == ' ') {
+			pushPad(ch == kSpecialDone ? kPadStart : ch == kSpecialCancel ? kPadBack : ch == kSpecialDelete ? kPadB : kPadX, 0);
+		} else {
+			if (shiftWrong)
+				pushPad(kPadY, 0);
+			// The d-pad to the key: rows the shorter way round, then columns in that row
+			int cc = c->keyboardCol(), cr = c->keyboardRow();
+			const int down = (row - cr + Controls::kKeyboardRows) % Controls::kKeyboardRows;
+			for (int i = 0; i < std::min(down, Controls::kKeyboardRows - down); i++) {
+				const int dy = down <= Controls::kKeyboardRows / 2 ? 1 : -1;
+				Controls::keyboardMove(cc, cr, 0, dy);
+				pushPad(dy > 0 ? kPadDown : kPadUp, 0);
+			}
+			const int right = (col - cc + Controls::kKeyboardCols) % Controls::kKeyboardCols;
+			for (int i = 0; i < std::min(right, Controls::kKeyboardCols - right); i++) {
+				const int dx = right <= Controls::kKeyboardCols / 2 ? 1 : -1;
+				Controls::keyboardMove(cc, cr, dx, 0);
+				pushPad(dx > 0 ? kPadRight : kPadLeft, 0);
+			}
+			pushPad(kPadA, 0);
+		}
+	}
+	// The presses go first, then what was queued
+	_queue.insert(_queue.end(), saved.begin(), saved.end());
 }
 
 // ---------------------------------------------------------------- campaign
