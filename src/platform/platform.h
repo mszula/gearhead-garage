@@ -33,14 +33,30 @@ struct Options {
 	std::string title = "Gearhead Garage";
 };
 
+/** Game controller buttons and axes (SDL's standard layout: A is the bottom face button) */
+enum PadButton {
+	kPadA, kPadB, kPadX, kPadY, kPadBack, kPadGuide, kPadStart, kPadLeftStick, kPadRightStick,
+	kPadL1, kPadR1, kPadUp, kPadDown, kPadLeft, kPadRight, kPadButtonCount
+};
+enum PadAxis { kAxisLeftX, kAxisLeftY, kAxisRightX, kAxisRightY, kAxisL2, kAxisR2, kPadAxisCount };
+
 struct InputEvent {
-	enum Type { kNone, kQuit, kMouseMove, kMouseDown, kMouseUp, kKeyDown, kKeyUp };
+	enum Type {
+		kNone, kQuit, kMouseMove, kMouseDown, kMouseUp, kKeyDown, kKeyUp,
+		kPadDown, kPadUp, kPadAxis, ///< a game controller (pad = PadButton / PadAxis)
+		kTouchDown, kTouchMove, kTouchUp, ///< a finger of the touch screen
+		kText ///< a character typed on a system keyboard (also an on-screen one)
+	};
 	Type type = kNone;
 	int x = 0, y = 0;   ///< pointer position in game pixels
 	int button = 0;     ///< 0 left, 1 right
 	int scan = 0;       ///< PC scan code (set 1), 0 if the key has none
-	int ascii = 0;      ///< the character of a key press, 0 if none
+	int ascii = 0;      ///< the character of a key press or of kText, 0 if none
 	bool repeat = false;
+	int pad = 0;        ///< kPadDown / kPadUp: a PadButton; kPadAxis: a PadAxis
+	float value = 0;    ///< kPadAxis: -1..1 (the triggers 0..1)
+	int finger = 0;     ///< kTouch*: the same number from down to up
+	float fx = 0, fy = 0; ///< kTouch*: game pixels, outside 640x480 in the black bars
 };
 
 bool init(const Options &opt);
@@ -57,10 +73,20 @@ void setCursor(const std::uint16_t *pixels, int w, int h, int pitchBytes, int ho
 void showCursor(bool show);
 /** Moves the pointer (game pixels) */
 void warpMouse(int x, int y);
+/** Moves only the drawn pointer, not the system's (a pointer driven by a pad or touch) */
+void moveCursor(int x, int y);
 void setFullscreen(bool on);
 bool isFullscreen();
 void setScaleMode(ScaleMode mode);
 ScaleMode scaleMode();
+
+/** Text entry: shows the system's on-screen keyboard where there is one (Android, Vita, Switch) */
+void startTextInput();
+void stopTextInput();
+/** Game controllers connected */
+int padCount();
+/** Shows a pause sign in the black bar beside the picture (touch: a tap there opens the pause menu) */
+void setPauseHint(bool on);
 
 /** The next pending event; false when there is none */
 bool pollEvent(InputEvent &e);

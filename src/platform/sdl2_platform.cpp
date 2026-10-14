@@ -3,6 +3,7 @@
 #include <SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -26,6 +27,17 @@ std::uint32_t g_lastMix = 0; ///< without an audio device the mixer follows the 
 std::deque<InputEvent> g_queue;
 std::vector<std::uint16_t> g_frame(kScreenWidth * kScreenHeight);
 int g_mouseX = 0, g_mouseY = 0;
+std::vector<SDL_GameController *> g_pads;
+bool g_textInput = false;
+bool g_keyRepeat = false; ///< the last key down was a repeat: so is the text it typed
+bool g_pauseHint = false;
+// Tests: GHG_VIRTUAL_PAD=1 makes a virtual game controller that the pad events of pushEvent()
+// drive, so they come back through SDL's controller events like a real pad's; GHG_VIRTUAL_TOUCH=1
+// turns the touch events of pushEvent() into SDL finger events on the window (=wide: a 1280x720
+// window, with black bars beside the picture)
+SDL_Joystick *g_virtualPad = nullptr;
+bool g_virtualTouch = false;
+const SDL_TouchID kVirtualTouch = 0x7E57;
 ScaleMode g_scale = kScaleSharp;
 
 /** Applies g_scale to the renderer and the frame texture */
@@ -128,6 +140,7 @@ int pcScanCode(SDL_Scancode s) {
 	case SDL_SCANCODE_F8: return 0x42;
 	case SDL_SCANCODE_F9: return 0x43;
 	case SDL_SCANCODE_F10: return 0x44;
+	case SDL_SCANCODE_AC_BACK: return 0x44; // Android's back: the pause menu (F10)
 	case SDL_SCANCODE_HOME: return 0x47;
 	case SDL_SCANCODE_UP: return 0x48;
 	case SDL_SCANCODE_PAGEUP: return 0x49;
@@ -185,6 +198,100 @@ void followClock() {
 	Mixer::mix(nullptr, (int)((std::uint64_t)ms * Mixer::outputRate() / 1000));
 }
 
+void openPad(int index) {
+	if (!SDL_IsGameController(index))
+		return;
+	// Pads present at the start come again as SDL_CONTROLLERDEVICEADDED
+	const SDL_JoystickID id = SDL_JoystickGetDeviceInstanceID(index);
+	for (SDL_GameController *c : g_pads)
+		if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(c)) == id)
+			return;
+	SDL_GameController *c = SDL_GameControllerOpen(index);
+	if (c)
+		g_pads.push_back(c);
+}
+
+void closePad(SDL_JoystickID id) {
+	for (std::size_t i = 0; i < g_pads.size(); i++) {
+		if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(g_pads[i])) == id) {
+			SDL_GameControllerClose(g_pads[i]);
+			g_pads.erase(g_pads.begin() + (long)i);
+			return;
+		}
+	}
+}
+
+/** A touch position (0..1 of the window) in game pixels, through the letterbox (and its scaling) */
+void touchToGame(float nx, float ny, float &x, float &y) {
+	int ww, wh;
+	SDL_GetWindowSize(g_window, &ww, &wh);
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+	SDL_RenderWindowToLogical(g_renderer, (int)(nx * ww), (int)(ny * wh), &x, &y);
+#else
+	const float scale = std::min(ww / (float)kScreenWidth, wh / (float)kScreenHeight);
+	x = (nx * ww - (ww - kScreenWidth * scale) / 2) / scale;
+	y = (ny * wh - (wh - kScreenHeight * scale) / 2) / scale;
+#endif
+}
+
+/**
+ * SDL's renderer maps the finger positions of the events into the picture (with a logical size)
+ * and clamps them to it, which loses the taps on the black bars. This watch, added before the
+ * renderer's, sees them as they come and puts the position in game pixels into the pressure,
+ * which nothing else uses (two int16).
+ */
+int SDLCALL fingerWatch(void *, SDL_Event *e) {
+	if (e->type != SDL_FINGERDOWN && e->type != SDL_FINGERMOTION && e->type != SDL_FINGERUP)
+		return 1;
+	float x = 0, y = 0;
+	if (g_renderer)
+		touchToGame(e->tfinger.x, e->tfinger.y, x, y);
+	const std::int16_t p[2] = { (std::int16_t)std::max(-32768L, std::min(32767L, std::lround(x))),
+	                            (std::int16_t)std::max(-32768L, std::min(32767L, std::lround(y))) };
+	std::memcpy(&e->tfinger.pressure, p, sizeof(p));
+	return 1;
+}
+
+/** The other way: game pixels to 0..1 of the window (the virtual touch of the tests) */
+void gameToTouch(float x, float y, float &nx, float &ny) {
+	int ww, wh;
+	SDL_GetWindowSize(g_window, &ww, &wh);
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+	int wx, wy;
+	SDL_RenderLogicalToWindow(g_renderer, x, y, &wx, &wy);
+	nx = (wx + 0.5f) / ww;
+	ny = (wy + 0.5f) / wh;
+#else
+	const float scale = std::min(ww / (float)kScreenWidth, wh / (float)kScreenHeight);
+	nx = (x * scale + (ww - kScreenWidth * scale) / 2 + 0.5f) / ww;
+	ny = (y * scale + (wh - kScreenHeight * scale) / 2 + 0.5f) / wh;
+#endif
+}
+
+/** A pause sign in the left black bar, when there is room */
+void drawPauseHint() {
+	SDL_Rect vp;
+	float sx, sy;
+	SDL_RenderGetViewport(g_renderer, &vp);
+	SDL_RenderGetScale(g_renderer, &sx, &sy);
+	const int bar = (int)(vp.x * sx);
+	if (bar < 24)
+		return;
+	// Drawn in output pixels: the logical size (and its clip to the picture) is off meanwhile
+	int lw, lh;
+	SDL_RenderGetLogicalSize(g_renderer, &lw, &lh);
+	SDL_RenderSetLogicalSize(g_renderer, 0, 0);
+	SDL_RenderSetScale(g_renderer, 1.0f, 1.0f);
+	const int s = std::min(48, bar * 3 / 5);
+	const int x = (bar - s) / 2, y = s / 2;
+	SDL_SetRenderDrawColor(g_renderer, 90, 90, 90, 255);
+	const SDL_Rect left = { x + s / 8, y, s / 4, s }, right = { x + s * 5 / 8, y, s / 4, s };
+	SDL_RenderFillRect(g_renderer, &left);
+	SDL_RenderFillRect(g_renderer, &right);
+	SDL_RenderSetLogicalSize(g_renderer, lw, lh);
+	applyScaleMode();
+}
+
 } // namespace
 
 bool init(const Options &opt) {
@@ -200,12 +307,16 @@ bool init(const Options &opt) {
 		flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 	if (!opt.showWindow)
 		flags |= SDL_WINDOW_HIDDEN;
-	g_window = SDL_CreateWindow(opt.title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, kScreenWidth,
-	                            kScreenHeight, flags);
+	const char *virtualTouch = SDL_getenv("GHG_VIRTUAL_TOUCH");
+	g_virtualTouch = virtualTouch && (*virtualTouch == '1' || SDL_strcmp(virtualTouch, "wide") == 0);
+	const bool wide = g_virtualTouch && *virtualTouch == 'w';
+	g_window = SDL_CreateWindow(opt.title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, wide ? 1280 : kScreenWidth,
+	                            wide ? 720 : kScreenHeight, flags);
 	if (!g_window) {
 		std::fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
 		return false;
 	}
+	SDL_AddEventWatch(fingerWatch, nullptr); // before the renderer's (fingerWatch)
 	g_renderer = SDL_CreateRenderer(g_window, -1, opt.vsync ? SDL_RENDERER_PRESENTVSYNC : 0);
 	if (!g_renderer)
 		g_renderer = SDL_CreateRenderer(g_window, -1, SDL_RENDERER_SOFTWARE);
@@ -222,6 +333,41 @@ bool init(const Options &opt) {
 	}
 	SDL_ShowCursor(SDL_DISABLE);
 	applyScaleMode();
+	// Touch arrives as touch; SDL's mouse events made from it would come twice
+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+	SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+	SDL_StopTextInput();
+#ifdef SDL_HINT_ANDROID_TRAP_BACK_BUTTON
+	// Android's back button comes as a key (the pause menu) instead of leaving the game
+	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+#endif
+	const char *virtualPad = SDL_getenv("GHG_VIRTUAL_PAD");
+	if (virtualPad && *virtualPad == '1')
+		SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"); // (a hidden window has no focus)
+	if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) == 0) {
+		for (int i = 0; i < SDL_NumJoysticks(); i++)
+			openPad(i);
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+		if (virtualPad && *virtualPad == '1') {
+			SDL_VirtualJoystickDesc d;
+			SDL_zero(d);
+			d.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
+			d.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
+			d.naxes = kPadAxisCount;
+			d.nbuttons = kPadButtonCount;
+			// Our buttons and axes are SDL's controller ones in its order
+			d.button_mask = (1u << kPadButtonCount) - 1;
+			d.axis_mask = (1u << kPadAxisCount) - 1;
+			d.name = "Gearhead Garage virtual pad";
+			const int index = SDL_JoystickAttachVirtualEx(&d);
+			g_virtualPad = index >= 0 ? SDL_JoystickOpen(index) : nullptr;
+			if (!g_virtualPad)
+				std::fprintf(stderr, "No virtual pad: %s\n", SDL_GetError());
+			else
+				openPad(index);
+		}
+#endif
+	}
 
 	Mixer::setMuted(opt.mute);
 	if (!g_virtualTime && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
@@ -248,6 +394,13 @@ bool init(const Options &opt) {
 }
 
 void shutdown() {
+	for (SDL_GameController *c : g_pads)
+		SDL_GameControllerClose(c);
+	g_pads.clear();
+	if (g_virtualPad) {
+		SDL_JoystickClose(g_virtualPad);
+		g_virtualPad = nullptr;
+	}
 	if (g_audio) {
 		SDL_CloseAudioDevice(g_audio);
 		g_audio = 0;
@@ -262,6 +415,7 @@ void shutdown() {
 	g_texture = nullptr;
 	g_renderer = nullptr;
 	g_window = nullptr;
+	SDL_DelEventWatch(fingerWatch, nullptr);
 	SDL_Quit();
 }
 
@@ -299,6 +453,8 @@ void present(const std::uint16_t *pixels, int pitchBytes) {
 	SDL_SetRenderDrawColor(g_renderer, 0, 0, 0, 255);
 	SDL_RenderClear(g_renderer);
 	SDL_RenderCopy(g_renderer, g_texture, nullptr, nullptr);
+	if (g_pauseHint)
+		drawPauseHint();
 	SDL_RenderPresent(g_renderer);
 }
 
@@ -331,6 +487,12 @@ void warpMouse(int x, int y) {
 	SDL_WarpMouseInWindow(g_window, (int)((x + vp.x) * sx), (int)((y + vp.y) * sy));
 }
 
+void moveCursor(int x, int y) {
+	clampMouse(x, y);
+	g_mouseX = x;
+	g_mouseY = y;
+}
+
 void setFullscreen(bool on) {
 	if (g_window)
 		SDL_SetWindowFullscreen(g_window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
@@ -349,7 +511,48 @@ ScaleMode scaleMode() {
 	return g_scale;
 }
 
+void startTextInput() {
+	if (!g_textInput)
+		SDL_StartTextInput();
+	g_textInput = true;
+}
+
+void stopTextInput() {
+	if (g_textInput)
+		SDL_StopTextInput();
+	g_textInput = false;
+}
+
+int padCount() {
+	return (int)g_pads.size();
+}
+
+void setPauseHint(bool on) {
+	g_pauseHint = on;
+}
+
 void pushEvent(const InputEvent &e) {
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+	if (g_virtualPad && (e.type == InputEvent::kPadDown || e.type == InputEvent::kPadUp)) {
+		SDL_JoystickSetVirtualButton(g_virtualPad, e.pad, e.type == InputEvent::kPadDown ? SDL_PRESSED : SDL_RELEASED);
+		return;
+	}
+	if (g_virtualPad && e.type == InputEvent::kPadAxis) {
+		SDL_JoystickSetVirtualAxis(g_virtualPad, e.pad, (Sint16)std::lround(std::max(-1.0f, std::min(1.0f, e.value)) * 32767.0f));
+		return;
+	}
+#endif
+	if (g_virtualTouch && (e.type == InputEvent::kTouchDown || e.type == InputEvent::kTouchMove || e.type == InputEvent::kTouchUp)) {
+		SDL_Event s;
+		SDL_zero(s);
+		s.type = e.type == InputEvent::kTouchDown ? SDL_FINGERDOWN : e.type == InputEvent::kTouchUp ? SDL_FINGERUP : SDL_FINGERMOTION;
+		s.tfinger.touchId = kVirtualTouch;
+		s.tfinger.fingerId = e.finger;
+		s.tfinger.timestamp = SDL_GetTicks();
+		gameToTouch(e.fx, e.fy, s.tfinger.x, s.tfinger.y);
+		SDL_PushEvent(&s);
+		return;
+	}
 	g_queue.push_back(e);
 }
 
@@ -371,6 +574,8 @@ bool pollEvent(InputEvent &out) {
 			out.type = InputEvent::kQuit;
 			return true;
 		case SDL_MOUSEMOTION:
+			if (e.motion.which == SDL_TOUCH_MOUSEID)
+				break;
 			g_mouseX = e.motion.x;
 			g_mouseY = e.motion.y;
 			clampMouse(g_mouseX, g_mouseY);
@@ -380,7 +585,7 @@ bool pollEvent(InputEvent &out) {
 			return true;
 		case SDL_MOUSEBUTTONDOWN:
 		case SDL_MOUSEBUTTONUP:
-			if (e.button.button != SDL_BUTTON_LEFT && e.button.button != SDL_BUTTON_RIGHT)
+			if (e.button.which == SDL_TOUCH_MOUSEID || (e.button.button != SDL_BUTTON_LEFT && e.button.button != SDL_BUTTON_RIGHT))
 				break;
 			g_mouseX = e.button.x;
 			g_mouseY = e.button.y;
@@ -402,8 +607,67 @@ bool pollEvent(InputEvent &out) {
 			out.scan = pcScanCode(e.key.keysym.scancode);
 			out.ascii = asciiFor(e.key.keysym);
 			out.repeat = e.key.repeat != 0;
+			g_keyRepeat = e.type == SDL_KEYDOWN && out.repeat;
+			// With text entry on, the characters come as text events (an on-screen keyboard may
+			// type them without keys): the key events keep only keys that are not characters
+			if (g_textInput && out.ascii >= 32 && out.ascii < 127)
+				out.ascii = 0;
 			out.x = g_mouseX;
 			out.y = g_mouseY;
+			return true;
+		case SDL_TEXTINPUT:
+			// One event per ASCII character; others are not in the game's fonts
+			for (const char *c = e.text.text; *c; c++) {
+				if (*c < 32 || *c > 126)
+					continue;
+				InputEvent t;
+				t.type = InputEvent::kText;
+				t.ascii = *c;
+				t.repeat = g_keyRepeat;
+				g_queue.push_back(t);
+			}
+			if (!g_queue.empty()) {
+				out = g_queue.front();
+				g_queue.pop_front();
+				return true;
+			}
+			break;
+		case SDL_CONTROLLERDEVICEADDED:
+			openPad(e.cdevice.which);
+			break;
+		case SDL_CONTROLLERDEVICEREMOVED:
+			closePad(e.cdevice.which);
+			break;
+		case SDL_CONTROLLERBUTTONDOWN:
+		case SDL_CONTROLLERBUTTONUP:
+			if (e.cbutton.button >= kPadButtonCount)
+				break;
+			out.type = e.type == SDL_CONTROLLERBUTTONDOWN ? InputEvent::kPadDown : InputEvent::kPadUp;
+			out.pad = e.cbutton.button;
+			return true;
+		case SDL_CONTROLLERAXISMOTION:
+			if (e.caxis.axis >= kPadAxisCount)
+				break;
+			out.type = InputEvent::kPadAxis;
+			out.pad = e.caxis.axis;
+			out.value = std::max(-1.0f, e.caxis.value / 32767.0f);
+			return true;
+		case SDL_FINGERDOWN:
+		case SDL_FINGERMOTION:
+		case SDL_FINGERUP:
+			// Only direct touch (a screen), not the relative touch of a trackpad
+			if (!(g_virtualTouch && e.tfinger.touchId == kVirtualTouch) &&
+			    (e.tfinger.touchId == SDL_MOUSE_TOUCHID || SDL_GetTouchDeviceType(e.tfinger.touchId) != SDL_TOUCH_DEVICE_DIRECT))
+				break;
+			out.type = e.type == SDL_FINGERDOWN ? InputEvent::kTouchDown
+			         : e.type == SDL_FINGERUP ? InputEvent::kTouchUp : InputEvent::kTouchMove;
+			out.finger = (int)(e.tfinger.fingerId & 0x7FFFFFFF);
+			{
+				std::int16_t p[2];
+				std::memcpy(p, &e.tfinger.pressure, sizeof(p)); // fingerWatch
+				out.fx = p[0];
+				out.fy = p[1];
+			}
 			return true;
 		default:
 			break;

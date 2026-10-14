@@ -82,6 +82,11 @@ void warpMouse(int x, int y) {
 	g_mouseY = y;
 }
 
+void moveCursor(int x, int y) {
+	g_mouseX = x;
+	g_mouseY = y;
+}
+
 void setFullscreen(bool on) {
 	g_fullscreen = on;
 }
@@ -96,6 +101,19 @@ void setScaleMode(ScaleMode mode) {
 
 ScaleMode scaleMode() {
 	return g_scale;
+}
+
+void startTextInput() {
+}
+
+void stopTextInput() {
+}
+
+int padCount() {
+	return 0;
+}
+
+void setPauseHint(bool) {
 }
 
 void pushEvent(const InputEvent &e) {
