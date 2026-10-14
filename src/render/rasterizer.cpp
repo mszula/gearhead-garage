@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <condition_variable>
+#include <cstring>
 #include <mutex>
 #include <thread>
 
@@ -18,6 +19,7 @@ constexpr int kSub = 1 << kSubBits;
 #define GHG_RASTER_SEGMENT 16
 #endif
 constexpr int kSegment = GHG_RASTER_SEGMENT; ///< pixels between perspective-correct texture coordinates
+constexpr int kMaxMipLevels = 16;            ///< textures up to 32768 texels square
 
 /** [0, 1]; NaN gives 0 */
 inline float clamp01(float v) {
@@ -90,6 +92,42 @@ inline std::uint32_t sampleFixed(const TexelSource &t, int u, int v) {
 }
 
 /**
+ * Trilinear (texture_filter): the bilinear samples of the two mipmap levels around @p lod (16.16,
+ * >= 0), blended. @p u, @p v are 16.16 texel coordinates of level 0; a level's are those shifted
+ * right by the level (the levels halve, and they are powers of two).
+ */
+inline std::uint32_t sampleTrilinear(const TexelSource &t, const std::uint8_t *const *mip, int mipMax, int u, int v, int lod) {
+	int level = lod >> 16;
+	std::uint32_t frac = ((std::uint32_t)lod >> 8) & 255;
+	if (level >= mipMax) {
+		level = mipMax;
+		frac = 0;
+	}
+	TexelSource s = t;
+	s.rgba = mip[level];
+	s.size = t.size >> level;
+	s.mask = s.size - 1;
+	const std::uint32_t a = sampleFixed<true>(s, u >> level, v >> level);
+	if (!frac)
+		return a;
+	s.rgba = mip[level + 1];
+	s.size >>= 1;
+	s.mask = s.size - 1;
+	return lerp32(a, sampleFixed<true>(s, u >> (level + 1), v >> (level + 1)), frac);
+}
+
+/** log2(x) for x > 0, linear between powers of two (off by at most 0.09, as in hardware); tiny or NaN: -100 */
+inline float log2Approx(float x) {
+	if (!(x > 1.0e-30f))
+		return -100.0f;
+	if (x > 1.0e30f)
+		return 100.0f;
+	std::uint32_t b;
+	std::memcpy(&b, &x, sizeof b);
+	return (float)((int)(b >> 23) - 127) + (float)(b & 0x7FFFFF) * (1.0f / 8388608.0f);
+}
+
+/**
  * The texel coordinates at both ends of a segment, in 16.16 fixed point: shifted by the same
  * whole number of repeats so that they are small (an int holds them), and limited
  */
@@ -155,15 +193,34 @@ inline int clampFixed(int v) {
 } // namespace
 
 Rasterizer::Rasterizer(int width, int height)
-	: _w(width), _h(height), _color((std::size_t)width * height), _depth((std::size_t)width * height, 1.0f) {
+	: _w(width), _h(height), _fw(width), _fh(height), _color((std::size_t)width * height), _depth((std::size_t)width * height, 1.0f) {
 	setViewport(0, 0, width, height);
 }
 
+void Rasterizer::setSupersample(int factor) {
+	finish();
+	_ss = factor >= 2 ? 2 : 1;
+	_fw = _w * _ss;
+	_fh = _h * _ss;
+	_color.assign((std::size_t)_fw * _fh, 0);
+	_depth.assign((std::size_t)_fw * _fh, 1.0f);
+	setViewport(_view[0], _view[1], _view[2], _view[3]);
+}
+
+void Rasterizer::setTextureFilter(TextureFilter filter) {
+	finish();
+	_filter = filter;
+}
+
 void Rasterizer::setViewport(int left, int top, int right, int bottom) {
-	_vpLeft = left;
-	_vpTop = top;
-	_vpRight = right;
-	_vpBottom = bottom;
+	_view[0] = left;
+	_view[1] = top;
+	_view[2] = right;
+	_view[3] = bottom;
+	_vpLeft = left * _ss;
+	_vpTop = top * _ss;
+	_vpRight = right * _ss;
+	_vpBottom = bottom * _ss;
 }
 
 void Rasterizer::setProjection(float d, float aspect, float far) {
@@ -174,14 +231,76 @@ void Rasterizer::setProjection(float d, float aspect, float far) {
 
 void Rasterizer::clear(float r, float g, float b) {
 	finish();
-	const int x0 = std::max(_vpLeft, 0), x1 = std::min(_vpRight, _w), y0 = std::max(_vpTop, 0), y1 = std::min(_vpBottom, _h);
+	const int x0 = std::max(_vpLeft, 0), x1 = std::min(_vpRight, _fw), y0 = std::max(_vpTop, 0), y1 = std::min(_vpBottom, _fh);
 	if (x0 >= x1)
 		return;
 	const std::uint16_t c = pack565(r, g, b);
 	for (int y = y0; y < y1; y++) {
-		std::fill(_color.begin() + (std::size_t)y * _w + x0, _color.begin() + (std::size_t)y * _w + x1, c);
-		std::fill(_depth.begin() + (std::size_t)y * _w + x0, _depth.begin() + (std::size_t)y * _w + x1, 1.0f);
+		std::fill(_color.begin() + (std::size_t)y * _fw + x0, _color.begin() + (std::size_t)y * _fw + x1, c);
+		std::fill(_depth.begin() + (std::size_t)y * _fw + x0, _depth.begin() + (std::size_t)y * _fw + x1, 1.0f);
 	}
+}
+
+void downsample2x2(const std::uint16_t *src, int srcPitch, int w, int h, std::uint16_t *dst, int dstPitchBytes) {
+	// The three channels of a pixel at once: green in the upper half, red and blue in the lower,
+	// with room for the sum of four and the rounding (+2 each) between them
+	auto spread = [](std::uint32_t c) { return (c | c << 16) & 0x07E0F81Fu; };
+	for (int y = 0; y < h; y++) {
+		const std::uint16_t *a = src + (std::size_t)(2 * y) * srcPitch, *b = a + srcPitch;
+		std::uint16_t *o = (std::uint16_t *)((std::uint8_t *)dst + (std::size_t)y * dstPitchBytes);
+		for (int x = 0; x < w; x++, a += 2, b += 2) {
+			std::uint32_t s = spread(a[0]) + spread(a[1]) + spread(b[0]) + spread(b[1]) + 0x00401002u;
+			s = (s >> 2) & 0x07E0F81Fu;
+			o[x] = (std::uint16_t)(s | s >> 16);
+		}
+	}
+}
+
+void Rasterizer::resolve(int left, int top, int right, int bottom, std::uint16_t *dst, int pitchBytes) {
+	finish();
+	left = std::max(left, 0);
+	top = std::max(top, 0);
+	right = std::min(right, _w);
+	bottom = std::min(bottom, _h);
+	if (left < right && top < bottom) {
+		if (_ss == 1) {
+			for (int y = top; y < bottom; y++)
+				std::memcpy((std::uint8_t *)dst + (std::size_t)(y - top) * pitchBytes, _color.data() + (std::size_t)y * _fw + left,
+				            (std::size_t)(right - left) * 2);
+		} else {
+			downsample2x2(_color.data() + (std::size_t)(2 * top) * _fw + 2 * left, _fw, right - left, bottom - top, dst, pitchBytes);
+		}
+	}
+	// Mipmaps of textures not drawn for a long time (cars and scenes that are gone) are dropped
+	if (++_resolves % 1024 == 0) {
+		for (auto it = _mips.begin(); it != _mips.end();) {
+			if (_resolves - it->second.lastUse > 4096)
+				it = _mips.erase(it);
+			else
+				++it;
+		}
+	}
+}
+
+const Rasterizer::Mips *Rasterizer::mipsOf(const Texture &t) {
+	if (!t.id || t.size < 2 || (t.size & (t.size - 1)) != 0)
+		return nullptr;
+	Mips &m = _mips[t.id];
+	m.lastUse = _resolves;
+	if (m.size != t.size || m.version != t.version || m.levels.empty()) {
+		finish(); // queued triangles may still read the old levels
+		m.chain.build(t.rgba, t.size);
+		m.size = t.size;
+		m.version = t.version;
+		m.levels.clear();
+		for (int k = 0; k < std::min(m.chain.levels(), kMaxMipLevels); k++)
+			m.levels.push_back(k ? m.chain.level(k) : t.rgba);
+	}
+	// Level 0 is the texture itself (the same texels while the version is the same)
+	if (m.levels.empty())
+		return nullptr;
+	m.levels[0] = t.rgba;
+	return &m;
 }
 
 Rasterizer::ClipVert Rasterizer::toClip(const Vertex &v) const {
@@ -287,7 +406,7 @@ void Rasterizer::drawTriangle(const Vertex &a, const Vertex &b, const Vertex &c,
 
 namespace {
 
-enum TexKind { kTexNone, kTexNearest, kTexBilinear };
+enum TexKind { kTexNone, kTexNearest, kTexBilinear, kTexTrilinear };
 enum BlendKind { kBlendOpaque, kBlendAdd, kBlendAlpha, kBlendGeneric };
 
 /** Edge function E = a * x + b * y + c (x, y in sub-pixels), inside >= 0 with the bias */
@@ -312,7 +431,26 @@ struct Setup {
 	std::uint16_t *color;
 	float *depth;
 	int pitch;
+	// kTexTrilinear: the levels (0 is the texture), the last one, and size^2 (level 0 texels)
+	const std::uint8_t *const *mip;
+	int mipMax;
+	float lodScale;
 };
+
+/**
+ * The mipmap level (16.16, 0 .. mipMax) at a point of a span with u / w, v / w, 1 / w = @p uw,
+ * @p vw, 1 / @p w: log2 of the longer of the pixel's two sides in texels, from the exact screen
+ * derivatives of the perspective-correct coordinates
+ */
+inline int lodAt(const Setup &st, float uw, float vw, float w) {
+	const float u = uw * w, v = vw * w;
+	const float ux = (st.u.dx - u * st.w.dx) * w, uy = (st.u.dy - u * st.w.dy) * w;
+	const float vx = (st.v.dx - v * st.w.dx) * w, vy = (st.v.dy - v * st.w.dy) * w;
+	const float lod = 0.5f * log2Approx(std::max(ux * ux + vx * vx, uy * uy + vy * vy) * st.lodScale);
+	if (!(lod > 0.0f))
+		return 0; // magnified (or NaN)
+	return (int)(std::min(lod, (float)st.mipMax) * 65536.0f);
+}
 
 /** Rows rowFirst, rowFirst + rowStep, ... of the triangle */
 template<int Tex, int Blend, bool DepthTest>
@@ -356,23 +494,29 @@ void drawSpans(const Setup &st, int rowFirst, int rowStep, std::uint64_t &covere
 		for (int x = (int)xs; x <= (int)xe;) {
 			const int n = std::min(kSegment, (int)xe - x + 1);
 			int tu = 0, tv = 0, du = 0, dv = 0;
+			int lod = 0, dlod = 0; // kTexTrilinear: the level, linear along the segment
 			if (Tex != kTexNone) {
 				const float iw1 = iw + dw * (float)n, uw1 = uw + duw * (float)n, vw1 = vw + dvw * (float)n;
 				const float w0 = 1.0f / iw, w1 = 1.0f / iw1;
 				segmentCoords(uw * w0 * tex.fsize, uw1 * w1 * tex.fsize, tex.fsize, tex.clampU, tu, du, n);
 				segmentCoords(vw * w0 * tex.fsize, vw1 * w1 * tex.fsize, tex.fsize, tex.clampV, tv, dv, n);
+				if (Tex == kTexTrilinear) {
+					lod = lodAt(st, uw, vw, w0);
+					dlod = (lodAt(st, uw1, vw1, w1) - lod) / n;
+				}
 				iw = iw1;
 				uw = uw1;
 				vw = vw1;
 			}
-			for (int k = 0; k < n; k++, x++, z += dz, cr += dcr, cg += dcg, cb += dcb, ca += dca, tu += du, tv += dv) {
+			for (int k = 0; k < n; k++, x++, z += dz, cr += dcr, cg += dcg, cb += dcb, ca += dca, tu += du, tv += dv, lod += dlod) {
 				if (DepthTest && z > zrow[x])
 					continue;
 				// Colour x texel (MODULATE), 0..255
 				int src[4];
 				const int col[4] = { clampFixed(cr), clampFixed(cg), clampFixed(cb), clampFixed(ca) };
 				if (Tex != kTexNone) {
-					const std::uint32_t t = sampleFixed<Tex == kTexBilinear>(tex, tu, tv);
+					const std::uint32_t t = Tex == kTexTrilinear ? sampleTrilinear(tex, st.mip, st.mipMax, tu, tv, lod)
+					                                             : sampleFixed<Tex == kTexBilinear>(tex, tu, tv);
 					for (int i = 0; i < 4; i++)
 						src[i] = (col[i] * (int)((t >> (8 * i)) & 255)) >> 16;
 				} else {
@@ -539,9 +683,9 @@ void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const Scre
 
 	Setup st;
 	st.minX = std::max((int)(std::min(x0, std::min(x1, x2)) >> kSubBits), std::max(_vpLeft, 0));
-	st.maxX = std::min((int)((std::max(x0, std::max(x1, x2)) + kSub - 1) >> kSubBits), std::min(_vpRight, _w) - 1);
+	st.maxX = std::min((int)((std::max(x0, std::max(x1, x2)) + kSub - 1) >> kSubBits), std::min(_vpRight, _fw) - 1);
 	st.minY = std::max((int)(std::min(y0, std::min(y1, y2)) >> kSubBits), std::max(_vpTop, 0));
-	st.maxY = std::min((int)((std::max(y0, std::max(y1, y2)) + kSub - 1) >> kSubBits), std::min(_vpBottom, _h) - 1);
+	st.maxY = std::min((int)((std::max(y0, std::max(y1, y2)) + kSub - 1) >> kSubBits), std::min(_vpBottom, _fh) - 1);
 	if (st.minX > st.maxX || st.minY > st.maxY)
 		return;
 
@@ -581,6 +725,9 @@ void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const Scre
 
 	int tex = kTexNone;
 	st.tex = TexelSource();
+	st.mip = nullptr;
+	st.mipMax = 0;
+	st.lodScale = 0.0f;
 	if (state.texture && state.texture->size > 0 && state.texture->rgba) {
 		const Texture &t = *state.texture;
 		st.tex.rgba = t.rgba;
@@ -594,6 +741,14 @@ void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const Scre
 		st.w = plane(a.invW, b.invW, c.invW);
 		st.u = plane(a.uw, b.uw, c.uw);
 		st.v = plane(a.vw, b.vw, c.vw);
+		if (_filter != kFilterOriginal && t.bilinear && t.mipmaps) {
+			if (const Mips *m = mipsOf(t)) {
+				tex = kTexTrilinear;
+				st.mip = m->levels.data();
+				st.mipMax = (int)m->levels.size() - 1;
+				st.lodScale = (float)t.size * (float)t.size;
+			}
+		}
 	} else {
 		st.w = st.u = st.v = Plane{ 0, 0, 1 };
 	}
@@ -609,11 +764,12 @@ void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const Scre
 	st.depthWrite = state.depthWrite;
 	st.color = _color.data();
 	st.depth = _depth.data();
-	st.pitch = _w;
+	st.pitch = _fw;
 
 	const SpanFunc f = tex == kTexBilinear ? spanFunc<kTexBilinear>(blend, state.depthTest)
 	                 : tex == kTexNearest ? spanFunc<kTexNearest>(blend, state.depthTest)
-	                                      : spanFunc<kTexNone>(blend, state.depthTest);
+	                 : tex == kTexTrilinear ? spanFunc<kTexTrilinear>(blend, state.depthTest)
+	                                        : spanFunc<kTexNone>(blend, state.depthTest);
 	Core::Perf &perf = Core::perf();
 	perf.triangles++;
 	if (_batch) {
