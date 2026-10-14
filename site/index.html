@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gearhead Garage port</title>
+<meta name="description" content="Gearhead Garage, the 1999 car-repair game, rebuilt to run on today's computers and handhelds. Bring your own copy of the game.">
+<meta name="theme-color" content="#262626">
+<link rel="canonical" href="https://mszula.github.io/gearhead-garage/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gearhead Garage port">
+<meta property="og:title" content="Gearhead Garage, rebuilt for today's computers and handhelds">
+<meta property="og:description" content="The 1999 car-repair game on Windows, macOS, Linux and handhelds. Free; bring your own copy of the game.">
+<meta property="og:url" content="https://mszula.github.io/gearhead-garage/">
+<meta property="og:image" content="https://mszula.github.io/gearhead-garage/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Gearhead Garage logo next to an orange late-sixties coupe drawn by the port.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+
+<header class="topbar">
+	<a class="wordmark" href="#top">Gearhead Garage</a>
+	<div class="topbar__status">
+		<span class="topbar__status-label" id="status-label">Port status:</span>
+		<span class="topbar__status-value" id="status-value">Playable on macOS and Windows</span>
+	</div>
+	<div class="screen-title" id="screen-title" aria-hidden="true">Workshop</div>
+</header>
+
+<div class="frame">
+	<main id="content">
+
+		<!-- ======================================================= Workshop -->
+		<section class="bay hero" id="top" data-screen="Workshop" aria-labelledby="hero-title">
+			<div class="hero__head">
+				<h1 class="logo" id="hero-title">
+					<span class="logo__line" data-text="Gearhead"><span class="logo__fill">Gearhead</span></span>
+					<span class="logo__line logo__line--2" data-text="Garage"><span class="logo__fill">Garage</span></span>
+				</h1>
+				<div class="hero__intro">
+					<p class="hero__lede">The 1999 car-repair game, rebuilt to run on today's computers and handhelds. Fix up wrecks, buy parts from the catalog and the junkyard, paint the bodywork and sell the cars at auction. Download the port, give it your copy of the game and play.</p>
+					<p class="hero__note">You need the original CD or an installed copy. The port contains none of the game's files.</p>
+					<div class="hero__actions">
+						<a class="plate" href="#download">Download <span class="plate__chev" aria-hidden="true">›</span></a>
+						<a class="plate" href="https://github.com/mszula/gearhead-garage">Source Code <span class="plate__chev" aria-hidden="true">›</span></a>
+					</div>
+				</div>
+			</div>
+
+			<figure class="viewport">
+				<div class="viewport__hint" aria-hidden="true">
+					<svg width="34" height="22" viewBox="0 0 34 22"><g fill="#d8d8d8" stroke="#222" stroke-width="1"><rect x="12.5" y=".5" width="9" height="9"/><rect x=".5" y="11.5" width="9" height="9"/><rect x="12.5" y="11.5" width="9" height="9"/><rect x="24.5" y="11.5" width="9" height="9"/></g></svg>
+					Use arrow keys to rotate view
+				</div>
+				<canvas class="viewport__canvas" id="car" width="344" height="148" tabindex="0" role="img"
+					aria-label="An orange late-sixties coupe turning on the spot, drawn by the port. Use the left and right arrow keys to turn it."></canvas>
+				<div class="viewport__controls">
+					<button class="arrow" type="button" id="car-left" aria-label="Turn the car left">
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 1v14L3 8z"/></svg>
+					</button>
+					<figcaption class="viewport__caption">Frames rendered by the port. Drag the car to turn it.</figcaption>
+					<button class="arrow" type="button" id="car-right" aria-label="Turn the car right">
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1v14l9-7z"/></svg>
+					</button>
+				</div>
+			</figure>
+		</section>
+
+		<!-- ======================================================= Car Lot -->
+		<section class="bay" id="screens" data-screen="Car Lot" aria-labelledby="screens-title">
+			<div class="bay__head">
+				<h2 class="bay__title" id="screens-title">Every screen of the game runs</h2>
+				<p class="bay__lede">The workshop and its jobs, the Car Lot, the JunkYard, the Auction, the Catalog, Body Paint and the camera all work like they did in 1999.</p>
+			</div>
+
+			<div class="lot" id="lot" role="group" aria-roledescription="carousel" aria-label="Screens of the game">
+				<div class="lot__stage">
+					<img class="lot__img" id="lot-img" src="assets/screens/workshop.webp" width="640" height="480"
+						alt="The workshop: a black car with its back left fender removed, and a dialog asking whether to repair the fender for $9.75.">
+				</div>
+				<div class="lot__nav">
+					<button class="arrow" type="button" id="lot-prev" aria-label="Previous screen">
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 1v14L3 8z"/></svg>
+					</button>
+					<div class="rail">
+						<div class="rail__stops" id="lot-stops"></div>
+						<span class="rail__marker" id="lot-marker"></span>
+					</div>
+					<button class="arrow" type="button" id="lot-next" aria-label="Next screen">
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1v14l9-7z"/></svg>
+					</button>
+				</div>
+				<div class="lotinfo" aria-live="polite">
+					<span class="lotinfo__label">Number</span>
+					<span class="lotinfo__label">Screen</span>
+					<span class="lotinfo__value lotinfo__value--green" id="lot-number">1 / 6</span>
+					<span class="lotinfo__value" id="lot-name">Workshop</span>
+					<p class="lotinfo__text" id="lot-text">Take a car apart bolt by bolt with the air ratchet, then repair or scrap each part. This back fender costs $9.75 to fix.</p>
+				</div>
+				<p class="lot__credit">Every picture on this page was drawn by the port.</p>
+			</div>
+		</section>
+
+		<!-- ======================================================= Sign In -->
+		<section class="bay" id="download" data-screen="Sign In" aria-labelledby="download-title">
+			<div class="form">
+				<h2 class="form__title" id="download-title">Download</h2>
+				<p class="form__sub">
+					<span class="form__sub-label" id="machine-label">Choose your machine:</span>
+					<span class="form__sub-text">The port is free. The game itself comes from your own CD or installed copy.</span>
+				</p>
+				<div class="roster" role="radiogroup" aria-labelledby="machine-label">
+					<div class="roster__head" aria-hidden="true"><span></span><span>Machine</span><span>Devices</span><span>State</span></div>
+					<button class="roster__row" type="button" role="radio" aria-checked="false" data-platform="windows">
+						<span class="roster__mark" aria-hidden="true"></span>
+						<span class="roster__platform">Windows</span>
+						<span class="roster__devices">PCs and handheld PCs like the ROG Ally and Legion Go</span>
+						<span class="roster__state"><span class="stamp stamp--ok">Runs</span></span>
+					</button>
+					<button class="roster__row" type="button" role="radio" aria-checked="false" data-platform="macos">
+						<span class="roster__mark" aria-hidden="true"></span>
+						<span class="roster__platform">macOS</span>
+						<span class="roster__devices">Macs with Apple silicon</span>
+						<span class="roster__state"><span class="stamp stamp--ok">Runs</span></span>
+					</button>
+					<button class="roster__row" type="button" role="radio" aria-checked="false" data-platform="linux">
+						<span class="roster__mark" aria-hidden="true"></span>
+						<span class="roster__platform">Linux</span>
+						<span class="roster__devices">64-bit PCs and the Steam Deck</span>
+						<span class="roster__state"><span class="stamp stamp--part">Beta</span></span>
+					</button>
+					<button class="roster__row" type="button" role="radio" aria-checked="false" data-platform="portmaster">
+						<span class="roster__mark" aria-hidden="true"></span>
+						<span class="roster__platform">PortMaster</span>
+						<span class="roster__devices">Anbernic, Retroid, Trimui, Powkiddy, Miyoo Flip and more</span>
+						<span class="roster__state"><span class="stamp stamp--part">Beta</span></span>
+					</button>
+					<button class="roster__row" type="button" role="radio" aria-checked="false" data-platform="miyoo">
+						<span class="roster__mark" aria-hidden="true"></span>
+						<span class="roster__platform">Miyoo Mini</span>
+						<span class="roster__devices">Miyoo Mini and Mini Plus with OnionOS</span>
+						<span class="roster__state"><span class="stamp stamp--part">Beta</span></span>
+					</button>
+					<button class="roster__row" type="button" role="radio" aria-checked="false" data-platform="android">
+						<span class="roster__mark" aria-hidden="true"></span>
+						<span class="roster__platform">Android</span>
+						<span class="roster__devices">Phones, tablets and Android handhelds</span>
+						<span class="roster__state"><span class="stamp stamp--no">Not yet</span></span>
+					</button>
+					<button class="roster__row" type="button" role="radio" aria-checked="false" data-platform="switch">
+						<span class="roster__mark" aria-hidden="true"></span>
+						<span class="roster__platform">Nintendo Switch</span>
+						<span class="roster__devices">Homebrew</span>
+						<span class="roster__state"><span class="stamp stamp--no">Not yet</span></span>
+					</button>
+					<button class="roster__row" type="button" role="radio" aria-checked="false" data-platform="vita">
+						<span class="roster__mark" aria-hidden="true"></span>
+						<span class="roster__platform">PS Vita</span>
+						<span class="roster__devices">Homebrew</span>
+						<span class="roster__state"><span class="stamp stamp--no">Not yet</span></span>
+					</button>
+				</div>
+				<p class="form__note"><span class="stamp stamp--part">Beta</span> The package is built and tested in emulation, but not yet on a real device. Tell us how it goes.</p>
+			</div>
+
+			<div class="bin guide-bin">
+				<span class="bin__tab" id="guide-tab" aria-hidden="true">Job Sheet</span>
+				<button class="bin__link" type="button" id="guide-link">Copy link</button>
+				<div class="guide" id="guide-windows" data-platform="windows" data-name="Windows" role="region" aria-label="Windows">
+					<div class="guide__top">
+						<a class="plate plate--big" href="https://github.com/mszula/gearhead-garage/releases/latest/download/gearhead-garage-windows-x86_64.zip">Download for Windows <span class="plate__chev" aria-hidden="true">›</span></a>
+						<span class="guide__meta"><span class="guide__file">gearhead-garage-windows-x86_64.zip</span><span class="guide__req">64-bit Windows</span></span>
+					</div>
+					<ol class="steps">
+						<li class="step">
+							<div>
+								<h3 class="step__title">Unpack it</h3>
+								<p>Unpack the zip anywhere, for example into Documents. You get a folder named <code>gearhead-garage</code>.</p>
+							</div>
+						</li>
+						<li class="step">
+							<div>
+								<h3 class="step__title">Add the game</h3>
+								<p>Nothing to do if the CD is in a drive or the original game is installed: the port finds both by itself. Otherwise copy the CD’s files, or the folder of your installed game, into <code>gearhead-garage\data</code>.</p>
+							</div>
+						</li>
+						<li class="step">
+							<div>
+								<h3 class="step__title">Start it</h3>
+								<p>Double-click <code>gearhead-garage.exe</code>. If it still can’t find the game, it asks you to pick the folder.</p>
+								<p>The first time, Windows may warn about an unknown publisher: choose <em>More info</em>, then <em>Run anyway</em>.</p>
+							</div>
+						</li>
+					</ol>
+				</div>
+				<div class="guide" id="guide-macos" data-platform="macos" data-name="macOS" role="region" aria-label="macOS">
+					<div class="guide__top">
+						<a class="plate plate--big" href="https://github.com/mszula/gearhead-garage/releases/latest/download/gearhead-garage-macos.zip">Download for macOS <span class="plate__chev" aria-hidden="true">›</span></a>
+						<span class="guide__meta"><span class="guide__file">gearhead-garage-macos.zip</span><span class="guide__req">Apple silicon (M1 or newer), macOS 14 or newer</span></span>
+					</div>
+					<ol class="steps">
+						<li class="step">
+							<div>
+								<h3 class="step__title">Install it</h3>
+								<p>Open the zip and drag Gearhead Garage to your Applications folder. Start it from there, not from Downloads.</p>
+							</div>
+						</li>
+						<li class="step">
+							<div>
+								<h3 class="step__title">Add the game</h3>
+								<p>Insert the CD or open a disc image of it: the port finds it by itself. A folder works too, with the CD’s files or an installed copy: the port asks you to pick it on the first start.</p>
+							</div>
+						</li>
+						<li class="step">
+							<div>
+								<h3 class="step__title">Open it the first time</h3>
+								<p>The port isn’t notarized by Apple, so macOS blocks its very first start. Open System Settings, go to Privacy &amp; Security, scroll down and click <em>Open Anyway</em>. After that it opens like any other app.</p>
+								<p>Or run this once in Terminal:</p>
+								<div class="code"><pre><code>xattr -dr com.apple.quarantine "/Applications/Gearhead Garage.app"</code></pre><button class="code__copy" type="button">Copy</button></div>
+							</div>
+						</li>
+					</ol>
+				</div>
+				<div class="guide" id="guide-linux" data-platform="linux" data-name="Linux" role="region" aria-label="Linux">
+					<div class="guide__top">
+						<a class="plate plate--big" href="https://github.com/mszula/gearhead-garage/releases/latest/download/gearhead-garage-linux-x86_64.tar.gz">Download for Linux <span class="plate__chev" aria-hidden="true">›</span></a>
+						<span class="guide__meta"><span class="guide__file">gearhead-garage-linux-x86_64.tar.gz</span><span class="guide__req">64-bit PC with glibc 2.27 or newer (Ubuntu 18.04 and later)</span></span>
+					</div>
+					<ol class="steps">
+						<li class="step">
+							<div>
+								<h3 class="step__title">Unpack it</h3>
+								<p>Unpack the archive into your home folder. You get a folder named <code>gearhead-garage</code>. The port uses your system’s SDL2; on Debian and Ubuntu:</p>
+								<div class="code"><pre><code>sudo apt install libsdl2-2.0-0</code></pre><button class="code__copy" type="button">Copy</button></div>
+							</div>
+						</li>
+						<li class="step">
+							<div>
+								<h3 class="step__title">Add the game</h3>
+								<p>A mounted CD is found by itself. Otherwise copy the CD’s files, or the folder of your installed game, into <code>gearhead-garage/data</code>, or pick the folder when the port asks.</p>
+							</div>
+						</li>
+						<li class="step">
+							<div>
+								<h3 class="step__title">Start it</h3>
+								<p>Run <code>./gearhead-garage</code> in that folder. On the Steam Deck, add it to Steam as a non-Steam game in Desktop Mode, then play it in Gaming Mode.</p>
+							</div>
+						</li>
+					</ol>
+				</div>
+				<div class="guide" id="guide-portmaster" data-platform="portmaster" data-name="PortMaster" role="region" aria-label="PortMaster">
+					<div class="guide__top">
+						<a class="plate plate--big" href="https://github.com/mszula/gearhead-garage/releases/latest/download/gearhead-garage-portmaster.zip">Download for PortMaster <span class="plate__chev" aria-hidden="true">›</span></a>
+						<span class="guide__meta"><span class="guide__file">gearhead-garage-portmaster.zip</span><span class="guide__req">64-bit and 32-bit ARM handhelds with PortMaster</span></span>
+					</div>
+					<ol class="steps">
+						<li class="step">
+							<div>
+								<h3 class="step__title">Copy it to the SD card</h3>
+								<p>Unzip the package into the <code>ports</code> folder of your SD card. You get <code>Gearhead Garage.sh</code> and a <code>gearheadgarage</code> folder next to your other ports.</p>
+							</div>
+						</li>
+						<li class="step">
+							<div>
+								<h3 class="step__title">Add the game</h3>
+								<p>Copy every file from the game CD, about 60 MB, into <code>ports/gearheadgarage/data</code>.</p>
+							</div>
+						</li>
+						<li class="step">
+							<div>
+								<h3 class="step__title">Start it from Ports</h3>
+								<p>Pick Gearhead Garage in the Ports menu. The left stick moves the pointer, A and B are the mouse buttons, the d-pad turns the car and Start opens the pause menu. Without sticks, the d-pad moves the pointer and X with the d-pad turns the car. Select and Start together quit.</p>
+							</div>
+						</li>
+					</ol>
+				</div>
+				<div class="guide" id="guide-miyoo" data-platform="miyoo" data-name="Miyoo Mini" role="region" aria-label="Miyoo Mini">
+					<div class="guide__top">
+						<a class="plate plate--big" href="https://github.com/mszula/gearhead-garage/releases/latest/download/gearhead-garage-miyoo-mini.zip">Download for Miyoo Mini <span class="plate__chev" aria-hidden="true">›</span></a>
+						<span class="guide__meta"><span class="guide__file">gearhead-garage-miyoo-mini.zip</span><span class="guide__req">Miyoo Mini or Mini Plus with OnionOS</span></span>
+					</div>
+					<ol class="steps">
+						<li class="step">
+							<div>
+								<h3 class="step__title">Copy it to the SD card</h3>
+								<p>Unzip the package onto the root of your SD card. It lands in <code>App/GearheadGarage</code>.</p>
+							</div>
+						</li>
+						<li class="step">
+							<div>
+								<h3 class="step__title">Add the game</h3>
+								<p>Copy every file from the game CD, about 60 MB, into <code>App/GearheadGarage/data</code>.</p>
+							</div>
+						</li>
+						<li class="step">
+							<div>
+								<h3 class="step__title">Start it from Apps</h3>
+								<p>Pick Gearhead Garage in Apps. The d-pad moves the pointer, A and B are the mouse buttons, X with the d-pad turns the car, and Start or Menu opens the pause menu.</p>
+							</div>
+						</li>
+					</ol>
+				</div>
+				<div class="guide" id="guide-android" data-platform="android" data-name="Android" role="region" aria-label="Android">
+					<p class="guide__status">Not released yet. Planned for phones, tablets and Android handhelds; the touch and gamepad controls it needs are already in the game.</p>
+					<div class="guide__top guide__top--plain">
+						<a class="plate" href="https://github.com/mszula/gearhead-garage/releases">Watch The Releases <span class="plate__chev" aria-hidden="true">›</span></a>
+					</div>
+				</div>
+				<div class="guide" id="guide-switch" data-platform="switch" data-name="Nintendo Switch" role="region" aria-label="Nintendo Switch">
+					<p class="guide__status">Not released yet. Planned as a homebrew app; the code has been kept ready for it from the start.</p>
+					<div class="guide__top guide__top--plain">
+						<a class="plate" href="https://github.com/mszula/gearhead-garage/releases">Watch The Releases <span class="plate__chev" aria-hidden="true">›</span></a>
+					</div>
+				</div>
+				<div class="guide" id="guide-vita" data-platform="vita" data-name="PS Vita" role="region" aria-label="PS Vita">
+					<p class="guide__status">Not released yet. Planned as a homebrew app; its build preset waits for the toolchain.</p>
+					<div class="guide__top guide__top--plain">
+						<a class="plate" href="https://github.com/mszula/gearhead-garage/releases">Watch The Releases <span class="plate__chev" aria-hidden="true">›</span></a>
+					</div>
+				</div>
+				<details class="release" id="release" hidden>
+					<summary class="release__sum"><span>What’s new in <span id="release-tag"></span>, released <time id="release-date"></time></span></summary>
+					<ul class="release__notes" id="release-notes"></ul>
+					<a class="release__all" id="release-all" href="https://github.com/mszula/gearhead-garage/releases">All releases</a>
+				</details>
+			</div>
+		</section>
+
+		<!-- ======================================================= Job Help -->
+		<section class="bay" id="help" data-screen="Job Help" aria-labelledby="help-title">
+			<div class="bay__head">
+				<h2 class="bay__title" id="help-title">Something not working?</h2>
+				<p class="bay__lede">The questions that come up most. If yours isn’t here, report it and it will be.</p>
+			</div>
+
+			<div class="help">
+				<div class="help__title">
+					<svg class="help__icon" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="10.5" y="8" width="3" height="14" rx="1"/><path d="M7 2h3v4.5h4V2h3v4a5 5 0 0 1-10 0z"/></g></svg>
+					Job Help
+				</div>
+				<details class="faq" id="faq-not-found">
+					<summary class="faq__q">The port can’t find my game</summary>
+					<div class="faq__a">
+						<p>It looks on every CD drive and mounted disc, on Windows for the installed original too, and in a <code>data</code> folder next to the program. When it finds nothing, it asks you to pick the folder: choose the CD itself, the one with <code>data1.cab</code>, or the folder of the installed game, the one with <code>ghg.exe</code> and <code>Data</code>.</p>
+						<p>Handhelds have no folder picker: the game goes into the port’s own <code>data</code> folder, as the <a href="#download/portmaster">PortMaster</a> and <a href="#download/miyoo">Miyoo Mini</a> guides show.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-cd">
+					<summary class="faq__q">Do I need the CD in the drive every time?</summary>
+					<div class="faq__a">
+						<p>Only if that’s where the game is. Copy the CD’s files into the <code>data</code> folder next to the program, or pick a copy of them when the port asks, and the CD can stay in its box.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-wrong-folder">
+					<summary class="faq__q">I picked the wrong folder. How do I choose again?</summary>
+					<div class="faq__a">
+						<p>The port remembers the folder you picked in <code>gearhead.cfg</code>, in its user folder (see where your saves are, below). Delete the line that starts with <code>data_dir</code> and the next start looks for the game again.</p>
+						<p>To use another folder just once, start the port with <code>--data</code> and the folder.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-saves">
+					<summary class="faq__q">Where are my saves and settings?</summary>
+					<div class="faq__a">
+						<p>In the port’s user folder: the mechanics in <code>saves</code>, the settings in <code>gearhead.cfg</code>. To take your mechanics to another machine, copy the <code>saves</code> folder.</p>
+						<dl class="places">
+							<dt>Windows</dt><dd><code>%APPDATA%\gearhead-garage</code></dd>
+							<dt>macOS</dt><dd><code>~/Library/Application Support/gearhead-garage</code></dd>
+							<dt>Linux, Steam Deck</dt><dd><code>~/.local/share/gearhead-garage</code></dd>
+							<dt>PortMaster</dt><dd><code>ports/gearheadgarage</code> on the SD card</dd>
+							<dt>Miyoo Mini</dt><dd><code>App/GearheadGarage</code> on the SD card</dd>
+						</dl>
+					</div>
+				</details>
+				<details class="faq" id="faq-mechanics">
+					<summary class="faq__q">Will my old mechanics come along?</summary>
+					<div class="faq__a">
+						<p>Yes, if the port plays from your installed original: on its very first start it copies the mechanics from the game’s <code>Data\Mechanics</code> folder into its own saves, and leaves the original’s files as they are. The CD holds no mechanics, so a game played from the CD starts with an empty sign-in sheet.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-original-look">
+					<summary class="faq__q">I want the game to look exactly as it did in 1999</summary>
+					<div class="faq__a">
+						<p>Press Esc for the pause menu and choose Graphics…. Set Renderer to Software, Antialiasing to Off, and Textures, Lighting and Photos to Original. The game then draws every pixel the way the original did. On PortMaster handhelds and the Miyoo Mini it looks like that already.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-macos">
+					<summary class="faq__q">macOS says the app can’t be opened, or is damaged</summary>
+					<div class="faq__a">
+						<p>That’s Gatekeeper: the port isn’t notarized by Apple. Open System Settings, go to Privacy &amp; Security and click <em>Open Anyway</em>, or run this once in Terminal:</p>
+						<div class="code"><pre><code>xattr -dr com.apple.quarantine "/Applications/Gearhead Garage.app"</code></pre><button class="code__copy" type="button">Copy</button></div>
+						<p>Move the app to Applications before you start it: started from Downloads, macOS runs a hidden copy that can’t see the files next to it.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-log">
+					<summary class="faq__q">Where is the log for a bug report?</summary>
+					<div class="faq__a">
+						<dl class="places">
+							<dt>Windows</dt><dd>In Command Prompt, in the port’s folder, run <code>gearhead-garage.exe -d 1 --debugflags all</code>. The log appears in that window, mixed in with the prompt.</dd>
+							<dt>macOS</dt><dd>Run <code>"/Applications/Gearhead Garage.app/Contents/MacOS/gearhead-garage" -d 1 --debugflags all</code> in Terminal.</dd>
+							<dt>Linux</dt><dd>Run <code>./gearhead-garage -d 1 --debugflags all</code> in a terminal.</dd>
+							<dt>PortMaster, Miyoo Mini</dt><dd><code>log.txt</code> in the port’s folder on the SD card.</dd>
+						</dl>
+						<p>The <code>-d 1 --debugflags all</code> options make the log tell more, such as which game folder the port found. <a href="https://github.com/mszula/gearhead-garage/issues/new">Report the problem</a> with the log, your machine and the port’s version.</p>
+					</div>
+				</details>
+			</div>
+			<div class="help__actions">
+				<a class="plate" href="https://github.com/mszula/gearhead-garage/issues/new">Report A Problem <span class="plate__chev" aria-hidden="true">›</span></a>
+			</div>
+		</section>
+
+		<!-- ======================================================= Paused -->
+		<section class="bay" id="pause" data-screen="Paused" aria-labelledby="pause-title">
+			<div class="bay__head">
+				<h2 class="bay__title" id="pause-title">What the port adds</h2>
+				<p class="bay__lede">The game itself stays as it was. Around it, the port adds what a game needs today, starting with a pause menu: Esc opens it in the game. Try it here.</p>
+			</div>
+
+			<div class="paused">
+				<div class="dialog">
+					<div class="dialog__title"><span class="dialog__icon" aria-hidden="true">!</span>Paused</div>
+					<ul class="menu" id="menu" aria-label="Pause menu">
+						<li><button class="menu__item is-selected" type="button" data-key="resume">Resume</button></li>
+						<li><button class="menu__item" type="button" data-key="save">Save mechanic...</button></li>
+						<li><button class="menu__item" type="button" data-key="load">Load mechanic...</button></li>
+						<li><button class="menu__item" type="button" data-key="fullscreen">Fullscreen: Off</button></li>
+						<li><button class="menu__item" type="button" data-key="scaling">Scaling: Sharp</button></li>
+						<li><button class="menu__item" type="button" data-key="sound">Sound: 100%</button></li>
+						<li><button class="menu__item" type="button" data-key="bugs">Fix original bugs: Off</button></li>
+						<li><button class="menu__item" type="button" data-key="controls">Controls: Automatic (mouse)</button></li>
+						<li><button class="menu__item" type="button" data-key="graphics">Graphics...</button></li>
+						<li><button class="menu__item" type="button" data-key="quit">Quit game</button></li>
+					</ul>
+					<p class="dialog__foot" id="menu-foot" aria-live="polite">Back to the game. Esc or F10 does the same.</p>
+				</div>
+
+				<ul class="adds">
+					<li class="adds__item">
+						<span class="adds__title">Finds your game by itself</span>
+						<span class="adds__text">It reads the game straight off the CD, or from the installed original, and asks for the folder only when it can’t find either. There is nothing to install.</span>
+					</li>
+					<li class="adds__item">
+						<span class="adds__title">Faithful by default</span>
+						<span class="adds__text">With “Fix original bugs” off, the game behaves exactly like the 1999 original, quirks included. Turn it on for the fixes.</span>
+					</li>
+					<li class="adds__item">
+						<span class="adds__title">Ten save slots</span>
+						<span class="adds__text">The ten mechanics of the sign-in sheet are the save slots. Copy the one you play into another slot before a risky auction.</span>
+					</li>
+					<li class="adds__item">
+						<span class="adds__title">The original's options still work</span>
+						<span class="adds__text"><code>-CarID</code>, <code>-JobID</code>, <code>-Skill</code> and <code>-PrintableSnaps</code> on the command line do what they did in 1999.</span>
+					</li>
+					<li class="adds__item">
+						<span class="adds__title">Gamepads and touch screens</span>
+						<span class="adds__text">The left stick moves the pointer, A and B are the mouse buttons and Start or Back opens the pause menu. On a touch screen, tap and drag, two fingers turn the car, and a tap on the black bar beside the picture opens the pause menu. Names are typed on an on-screen keyboard.</span>
+					</li>
+				</ul>
+			</div>
+		</section>
+
+		<!-- ======================================================= Camera -->
+		<section class="bay" id="extras" data-screen="Camera" aria-labelledby="extras-title">
+			<div class="bay__head">
+				<h2 class="bay__title" id="extras-title">The 1999 look, or a sharper one</h2>
+				<p class="bay__lede">On a computer whose graphics card can take it, the port switches on four extras by itself: smoother edges, calm textures, better lighting and ray-traced photos. Everywhere else, and whenever you ask for it, it keeps the look of a 1999 16-bit graphics card, pixel for pixel.</p>
+			</div>
+
+			<figure class="compare">
+				<div class="compare__stage" id="compare" style="--split: 50%">
+					<img class="compare__img" src="assets/extras/photo-original.webp" width="640" height="360" loading="lazy"
+						alt="An orange late-sixties coupe on a grey backdrop, as the original's camera tool takes it: flat, without a shadow.">
+					<img class="compare__img compare__img--after" src="assets/extras/photo-raytraced.webp" width="640" height="360" loading="lazy"
+						alt="The same photo ray traced: a soft shadow under the car and a faint reflection of it in the floor.">
+					<span class="compare__handle" aria-hidden="true"></span>
+					<span class="compare__label" aria-hidden="true">Original</span>
+					<span class="compare__label compare__label--after" aria-hidden="true">Ray traced</span>
+					<input class="compare__range" id="compare-range" type="range" min="0" max="100" value="50"
+						aria-label="Compare the original photo with the ray-traced one">
+				</div>
+				<figcaption>A photo from the camera tool. Drag across it: on the right, the same photo ray traced on the processor, with soft shadows, darker corners where light can’t reach and the car mirrored faintly in the floor. It takes a few seconds on a laptop.</figcaption>
+			</figure>
+
+			<ul class="adds extras">
+				<li class="adds__item">
+					<span class="adds__title">Smoother edges</span>
+					<span class="adds__text">Multisampling on the graphics card, or supersampling: each view drawn at twice the size and averaged down.</span>
+				</li>
+				<li class="adds__item">
+					<span class="adds__title">Calm ground in the distance</span>
+					<span class="adds__text">Trilinear or anisotropic filtering stops the far tarmac of the Car Lot and the JunkYard from shimmering as you walk; trilinear takes out 60 percent of it.</span>
+				</li>
+				<li class="adds__item">
+					<span class="adds__title">Enhanced lighting</span>
+					<span class="adds__text">The original’s light worked out for every pixel: smooth panels, round highlights, faint reflections and a soft shadow under the car. It needs the graphics-card renderer, which the Windows, macOS and Linux downloads have.</span>
+				</li>
+				<li class="adds__item">
+					<span class="adds__title">Ray-traced photos</span>
+					<span class="adds__text">The camera tool’s pictures with soft shadows and reflections, as above, in Fast, Normal or Best quality.</span>
+				</li>
+			</ul>
+
+			<div class="pair extras__pair">
+				<figure class="extras__shot">
+					<img src="assets/extras/workshop-original.webp" width="380" height="228" loading="lazy" alt="The orange coupe in the workshop as the original draws it, with stepped edges.">
+					<figcaption>The workshop as the original draws it</figcaption>
+				</figure>
+				<figure class="extras__shot">
+					<img src="assets/extras/workshop-enhanced.webp" width="380" height="228" loading="lazy" alt="The same view with every extra on: smooth edges, softer shading and a shadow under the car.">
+					<figcaption>With the extras, as Automatic picks them on a Mac</figcaption>
+				</figure>
+			</div>
+			<p class="extras__note">Pause menu, Graphics… changes each of them while you play. Automatic is the default, and the menu shows in brackets what it picked, such as “Antialiasing: Automatic (multisampling)”. PortMaster handhelds and the Miyoo Mini draw without a graphics card, so they keep the original look. The <a href="https://github.com/mszula/gearhead-garage/blob/main/docs/GRAPHICS.md">graphics notes</a> have the details.</p>
+		</section>
+
+		<!-- ======================================================= Under the hood -->
+		<section class="bay" id="hood" data-screen="Under The Hood" aria-labelledby="hood-title">
+			<div class="bay__head">
+				<h2 class="bay__title" id="hood-title">Under the hood</h2>
+				<p class="bay__lede">The port is new code, written from a close study of the original program. The whole story is in <a href="how-it-was-made.html">how it was made</a>.</p>
+			</div>
+
+			<div class="tabs" data-tabs>
+				<div class="tabs__list" role="tablist" aria-label="Parts of the port">
+					<button class="tab" role="tab" type="button" id="hood-engine" aria-controls="hood-engine-panel" aria-selected="true">Engine</button>
+					<button class="tab" role="tab" type="button" id="hood-body" aria-controls="hood-body-panel" aria-selected="false" tabindex="-1">Body</button>
+					<button class="tab" role="tab" type="button" id="hood-gear" aria-controls="hood-gear-panel" aria-selected="false" tabindex="-1">Running Gear</button>
+				</div>
+				<div class="hood__panel" role="tabpanel" id="hood-engine-panel" aria-labelledby="hood-engine">
+					<p>The game's rules are rebuilt from the original program. All 2,392 of its functions were identified and named, and how the game works is written down: the jobs, the prices, the auctioneer, the paint.</p>
+					<p>Read the <a href="https://github.com/mszula/gearhead-garage/tree/main/docs/re">reverse-engineering notes</a>.</p>
+				</div>
+				<div class="hood__panel" role="tabpanel" id="hood-body-panel" aria-labelledby="hood-body" hidden>
+					<p>The 3D views are drawn by the port's own software renderer, in the original's 16-bit colour. It needs no graphics card, which handhelds like the Miyoo Mini don't have, and it can share the work across several processor cores. Its picture comes out the same, pixel for pixel, on every machine, which lets the tests compare screenshots exactly.</p>
+					<p>On computers with a capable graphics card, a second renderer draws the same views on the GPU and adds the <a href="#extras">extras</a>.</p>
+				</div>
+				<div class="hood__panel" role="tabpanel" id="hood-gear-panel" aria-labelledby="hood-gear" hidden>
+					<p>Plain C++17 on top of SDL2. Everything that talks to the system sits in one thin layer, so a new handheld needs a new layer, not a new game. The game's archives, images and the CD's installer files are read by the project's own code.</p>
+					<p>Test scripts play the game like a person would, with clicks, keys and screenshots, and a bot finishes the whole campaign: all 31 jobs.</p>
+					<p>Want to build it yourself? The <a href="https://github.com/mszula/gearhead-garage/blob/main/docs/BUILDING.md">build notes</a> cover every platform.</p>
+				</div>
+			</div>
+		</section>
+	</main>
+
+	<aside class="rack" aria-label="Sections">
+		<div class="cash">
+			<span class="cash__amount" aria-label="Price: zero dollars">$0.00</span>
+			<span class="cash__note">Free software, GPL-3.0</span>
+		</div>
+		<nav class="rack__nav" aria-label="Sections">
+			<a class="plate" href="#screens" data-for="screens">Screens <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#download" data-for="download">Download <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#help" data-for="help">Help <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#pause" data-for="pause">Pause Menu <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#extras" data-for="extras">Extras <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#hood" data-for="hood">Under The Hood <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="how-it-was-made.html">How It Was Made <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="https://github.com/mszula/gearhead-garage">Source Code <span class="plate__chev" aria-hidden="true">›</span></a>
+		</nav>
+	</aside>
+</div>
+
+<footer class="footer">
+	<div class="footer__inner">
+		<div>
+			<p>Gearhead Garage (© 1999 Ratloop, Inc.) was developed by Mekada and published by Head Games. This is an unofficial reimplementation of its engine; it contains none of the game's files.</p>
+			<p>Gearhead Garage and Snap-on are trademarks of their respective owners. This project is not affiliated with them. The port's code is released under the GPL-3.0-or-later.</p>
+		</div>
+		<ul class="footer__links">
+			<li><a href="https://github.com/mszula/gearhead-garage">Source code</a></li>
+			<li><a href="https://github.com/mszula/gearhead-garage/blob/main/docs/BUILDING.md">Building</a></li>
+			<li><a href="https://github.com/mszula/gearhead-garage/tree/main/docs/re">Reverse-engineering notes</a></li>
+			<li><a href="how-it-was-made.html">How it was made</a></li>
+		</ul>
+	</div>
+</footer>
+
+<script>
+(() => {
+	const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	/* ---------------------------------------------------- the turning car */
+	const canvas = document.getElementById('car');
+	const ctx = canvas.getContext('2d');
+	const FW = 344, FH = 148, FRAMES = 63;
+	const sprite = new Image();
+	let frame = 6; // a three-quarter front view
+	let auto = !reduceMotion;
+	let visible = true;
+	let spin = 0; // -1, 0, 1 while a key or button is held
+	let last = 0, acc = 0;
+
+	ctx.fillStyle = '#4a494a';
+	ctx.fillRect(0, 0, FW, FH);
+	const draw = () => {
+		if (!sprite.complete || !sprite.naturalWidth) return;
+		ctx.drawImage(sprite, 0, frame * FH, FW, FH, 0, 0, FW, FH);
+	};
+	const step = (d) => { frame = (frame + d + FRAMES) % FRAMES; draw(); };
+	sprite.onload = draw;
+	sprite.src = 'assets/car-turntable.webp';
+
+	const tick = (t) => {
+		const dt = Math.min(100, t - last);
+		last = t;
+		if (visible && !document.hidden) {
+			const rate = spin ? 30 : (auto ? 14 : 0); // frames per second
+			if (rate) {
+				acc += dt * rate / 1000;
+				while (acc >= 1) { step(spin || 1); acc -= 1; }
+			}
+		}
+		requestAnimationFrame(tick);
+	};
+	requestAnimationFrame((t) => { last = t; tick(t); });
+
+	new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(canvas);
+
+	const take = () => { auto = false; };
+	const hold = (btn, dir) => {
+		const start = (e) => { e.preventDefault(); take(); spin = dir; acc = 1; };
+		const stop = () => { if (spin === dir) spin = 0; };
+		btn.addEventListener('pointerdown', start);
+		['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((n) => btn.addEventListener(n, stop));
+		btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); take(); step(dir * 3); } });
+	};
+	hold(document.getElementById('car-left'), -1);
+	hold(document.getElementById('car-right'), 1);
+
+	canvas.addEventListener('keydown', (e) => {
+		if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+			e.preventDefault(); take();
+			const dir = e.key === 'ArrowRight' ? 1 : -1;
+			if (!e.repeat) { spin = dir; acc = 1; }
+		}
+	});
+	canvas.addEventListener('keyup', (e) => {
+		if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') spin = 0;
+	});
+	canvas.addEventListener('blur', () => { spin = 0; });
+
+	let dragX = null;
+	canvas.addEventListener('pointerdown', (e) => { take(); dragX = e.clientX; canvas.setPointerCapture(e.pointerId); });
+	canvas.addEventListener('pointermove', (e) => {
+		if (dragX === null) return;
+		const px = 6 * canvas.clientWidth / 688;
+		while (e.clientX - dragX >= px) { step(1); dragX += px; }
+		while (dragX - e.clientX >= px) { step(-1); dragX -= px; }
+	});
+	['pointerup', 'pointercancel'].forEach((n) => canvas.addEventListener(n, () => { dragX = null; }));
+
+	/* ---------------------------------------------------- Car Lot gallery */
+	const shots = [
+		{ src: 'workshop', name: 'Workshop', text: 'Take a car apart bolt by bolt with the air ratchet, then repair or scrap each part. This back fender costs $9.75 to fix.',
+			alt: 'The workshop: a black car with its back left fender removed, and a dialog asking whether to repair the fender for $9.75.' },
+		{ src: 'carlot', name: 'Car Lot', text: 'Your cars wait outside. Pick the next one to roll into the workshop.',
+			alt: 'The Car Lot: a grey coupe and a pink pickup parked under a cloudy sky, with arrows to browse the cars.' },
+		{ src: 'junkyard', name: 'JunkYard', text: 'Walk the yard and buy used parts, sorted into engine, body and running gear.',
+			alt: 'The JunkYard: used engine parts on a wooden rack, next to a signpost for the engine, body and running gear areas.' },
+		{ src: 'auction', name: 'Auction', text: 'Bid on project cars before the time runs out, or sell the ones you fixed up.',
+			alt: 'The Auction: a yellow pickup on the stage, with the current bid at $1370 and the asking price at $1565.' },
+		{ src: 'catalog', name: 'Catalog', text: 'Order new parts and decals out of the catalog.',
+			alt: 'The Catalog: an open book with engine parts for sale, such as a V8 block, a crankshaft and a carburettor.' },
+		{ src: 'paint', name: 'Body Paint', text: 'Spray the bodywork any colour, then stick decals on it.',
+			alt: 'Body Paint: a car painted in patches of green and blue with a flag decal, next to the paint colour palette.' },
+	];
+	let shot = 0;
+	const img = document.getElementById('lot-img');
+	const stops = document.getElementById('lot-stops');
+	const marker = document.getElementById('lot-marker');
+	const num = document.getElementById('lot-number');
+	const nameEl = document.getElementById('lot-name');
+	const textEl = document.getElementById('lot-text');
+	shots.forEach((s, i) => {
+		const b = document.createElement('button');
+		b.type = 'button';
+		b.className = 'rail__stop';
+		b.setAttribute('aria-label', `Show the ${s.name}`);
+		b.addEventListener('click', () => show(i));
+		stops.appendChild(b);
+	});
+	const show = (i) => {
+		shot = (i + shots.length) % shots.length;
+		const s = shots[shot];
+		img.src = `assets/screens/${s.src}.webp`;
+		img.alt = s.alt;
+		num.textContent = `${shot + 1} / ${shots.length}`;
+		nameEl.textContent = s.name;
+		textEl.textContent = s.text;
+		marker.style.left = `${(shot + .5) / shots.length * 100}%`;
+		[...stops.children].forEach((b, j) => b.setAttribute('aria-current', j === shot ? 'true' : 'false'));
+		const next = new Image();
+		next.src = `assets/screens/${shots[(shot + 1) % shots.length].src}.webp`;
+	};
+	document.getElementById('lot-prev').addEventListener('click', () => show(shot - 1));
+	document.getElementById('lot-next').addEventListener('click', () => show(shot + 1));
+	document.getElementById('lot').addEventListener('keydown', (e) => {
+		if (e.key === 'ArrowLeft') { e.preventDefault(); show(shot - 1); }
+		if (e.key === 'ArrowRight') { e.preventDefault(); show(shot + 1); }
+	});
+	show(0);
+
+	/* ---------------------------------------------------- pause menu */
+	const values = {
+		fullscreen: ['Off', 'On'],
+		scaling: ['Sharp', 'Sharp, whole multiples', 'Smooth'],
+		sound: ['100%', '75%', '50%', '25%', 'Off'],
+		bugs: ['Off', 'On'],
+		controls: ['Automatic (mouse)', 'Mouse', 'Pad', 'Touch'],
+	};
+	const labels = { fullscreen: 'Fullscreen', scaling: 'Scaling', sound: 'Sound', bugs: 'Fix original bugs', controls: 'Controls' };
+	const state = { fullscreen: 0, scaling: 0, sound: 0, bugs: 0, controls: 0 };
+	const describe = {
+		resume: () => 'Back to the game. Esc or F10 does the same.',
+		save: () => 'Save the mechanic you play into any of the ten slots of the sign-in sheet.',
+		load: () => 'Switch to another mechanic without going back to the sign-in sheet.',
+		fullscreen: () => 'A window or the whole screen. Alt+Enter switches too.',
+		scaling: (v) => ({
+			Sharp: 'Sharp: the 640 × 480 picture fills the screen with crisp pixels.',
+			'Sharp, whole multiples': 'Sharp, whole multiples: every pixel the same size, with a border around the picture.',
+			Smooth: 'Smooth: the picture is filtered as it is enlarged.',
+		})[v],
+		sound: (v) => (v === 'Off' ? 'Sound off.' : `Sound and music at ${v}.`),
+		bugs: (v) => (v === 'Off'
+			? 'Off: the game behaves exactly like the 1999 original, bugs and all.'
+			: 'On: the known bugs of the original are fixed.'),
+		controls: (v) => (v.startsWith('Automatic')
+			? 'Automatic: the controls follow what you touched last, the mouse, a gamepad or the screen.'
+			: `${v} only.`),
+		graphics: () => 'Renderer, antialiasing, textures, lighting and photos. Automatic turns the extras on with a capable graphics card and keeps the original look without one.',
+		quit: () => 'Closes the game.',
+	};
+	const foot = document.getElementById('menu-foot');
+	const items = [...document.querySelectorAll('.menu__item')];
+	const select = (btn) => {
+		items.forEach((b) => b.classList.toggle('is-selected', b === btn));
+		const k = btn.dataset.key;
+		foot.textContent = describe[k](values[k] ? values[k][state[k]] : undefined);
+	};
+	items.forEach((btn, i) => {
+		btn.addEventListener('mouseenter', () => select(btn));
+		btn.addEventListener('focus', () => select(btn));
+		btn.addEventListener('click', () => {
+			const k = btn.dataset.key;
+			if (values[k]) {
+				state[k] = (state[k] + 1) % values[k].length;
+				btn.textContent = `${labels[k]}: ${values[k][state[k]]}`;
+			}
+			select(btn);
+		});
+		btn.addEventListener('keydown', (e) => {
+			if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+				e.preventDefault();
+				items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+			}
+		});
+	});
+
+	/* ---------------------------------------------------- the photo comparison */
+	const compare = document.getElementById('compare');
+	const range = document.getElementById('compare-range');
+	range.addEventListener('input', () => compare.style.setProperty('--split', `${range.value}%`));
+
+	/* ---------------------------------------------------- tabs */
+	document.querySelectorAll('[data-tabs]').forEach((root) => {
+		const tabs = [...root.querySelectorAll(':scope > .tabs__list > [role=tab]')];
+		const activate = (tab, focus) => {
+			tabs.forEach((t) => {
+				const on = t === tab;
+				t.setAttribute('aria-selected', on);
+				t.tabIndex = on ? 0 : -1;
+				document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+			});
+			if (focus) tab.focus();
+		};
+		tabs.forEach((t, i) => {
+			t.addEventListener('click', () => activate(t));
+			t.addEventListener('keydown', (e) => {
+				const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+				if (d) { e.preventDefault(); activate(tabs[(i + d + tabs.length) % tabs.length], true); }
+				if (e.key === 'Home') { e.preventDefault(); activate(tabs[0], true); }
+				if (e.key === 'End') { e.preventDefault(); activate(tabs[tabs.length - 1], true); }
+			});
+		});
+	});
+
+	/* ---------------------------------------------------- download: pick a machine */
+	// Platforms with a published package; the others keep their steps but grey out the button
+	const RELEASED = ['windows', 'macos', 'linux', 'portmaster', 'miyoo'];
+	const rows = [...document.querySelectorAll('.roster__row')];
+	const guides = [...document.querySelectorAll('.guide')];
+	const guideTab = document.getElementById('guide-tab');
+	guides.forEach((g) => {
+		const dl = g.querySelector('.plate--big');
+		if (dl && !RELEASED.includes(g.dataset.platform)) {
+			dl.removeAttribute('href');
+			dl.setAttribute('aria-disabled', 'true');
+			dl.firstChild.textContent = 'Not released yet ';
+		}
+	});
+	const pick = (id, focus) => {
+		rows.forEach((r) => {
+			const on = r.dataset.platform === id;
+			r.setAttribute('aria-checked', on);
+			r.tabIndex = on ? 0 : -1;
+			if (on && focus) r.focus();
+		});
+		guides.forEach((g) => { g.hidden = g.dataset.platform !== id; });
+		guideTab.textContent = `Job Sheet: ${document.getElementById(`guide-${id}`).dataset.name}`;
+	};
+	// #download/<platform> opens that guide: links in posts, and the answers below
+	const platforms = rows.map((r) => r.dataset.platform);
+	const linked = () => {
+		const m = /^#download\/([a-z]+)$/.exec(location.hash);
+		return m && platforms.includes(m[1]) ? m[1] : null;
+	};
+	const download = document.getElementById('download');
+	const choose = (id, focus) => {
+		pick(id, focus);
+		history.replaceState(null, '', `#download/${id}`);
+	};
+	rows.forEach((r, i) => {
+		r.addEventListener('click', () => choose(r.dataset.platform));
+		r.addEventListener('keydown', (e) => {
+			const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+			if (d) { e.preventDefault(); choose(rows[(i + d + rows.length) % rows.length].dataset.platform, true); }
+		});
+	});
+	const sys = `${(navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ''} ${navigator.userAgent}`.toLowerCase();
+	const first = linked();
+	pick(first || (/android/.test(sys) ? 'android' : /mac|iphone|ipad/.test(sys) ? 'macos' : /linux|x11|cros/.test(sys) ? 'linux' : 'windows'));
+	if (first) requestAnimationFrame(() => download.scrollIntoView());
+	addEventListener('hashchange', () => {
+		const id = linked();
+		if (id) { pick(id); download.scrollIntoView(); }
+	});
+	document.getElementById('guide-link').addEventListener('click', async (e) => {
+		const b = e.currentTarget;
+		const id = rows.find((r) => r.getAttribute('aria-checked') === 'true').dataset.platform;
+		history.replaceState(null, '', `#download/${id}`);
+		try {
+			await navigator.clipboard.writeText(location.href);
+			b.textContent = 'Link copied';
+		} catch {
+			b.textContent = 'Link is in the address bar';
+		}
+		setTimeout(() => { b.textContent = 'Copy link'; }, 1600);
+	});
+
+	/* ---------------------------------------------------- the latest release, read from GitHub */
+	const showRelease = (rel) => {
+		if (!rel || !rel.tag_name) return;
+		const date = new Date(rel.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+		document.getElementById('status-label').textContent = 'Latest release:';
+		document.getElementById('status-value').textContent = `${rel.tag_name}, ${date}`;
+		const sizes = new Map((rel.assets || []).map((a) => [a.name, a.size]));
+		document.querySelectorAll('.guide__file').forEach((f) => {
+			const size = sizes.get(f.textContent);
+			if (size) f.textContent += `, ${(size / 1048576).toFixed(1)} MB`;
+		});
+		// The bullet points of the release text, as plain text
+		const all = (rel.body || '').split(/\r?\n/)
+			.map((l) => l.trim())
+			.filter((l) => /^[-*] /.test(l))
+			.map((l) => l.slice(2).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`]/g, ''));
+		const notes = all.slice(0, 10);
+		if (all.length > notes.length) notes.push(`And ${all.length - notes.length} more on the release page.`);
+		if (!notes.length) notes.push('The release page has the details.');
+		const list = document.getElementById('release-notes');
+		notes.forEach((n) => {
+			const li = document.createElement('li');
+			li.textContent = n;
+			list.appendChild(li);
+		});
+		document.getElementById('release-tag').textContent = rel.tag_name;
+		const time = document.getElementById('release-date');
+		time.textContent = date;
+		time.dateTime = rel.published_at;
+		if (rel.html_url) document.getElementById('release-all').href = rel.html_url;
+		document.getElementById('release').hidden = false;
+	};
+	(async () => {
+		const key = 'ghg-release';
+		try {
+			const cached = JSON.parse(sessionStorage.getItem(key) || 'null');
+			if (cached && Date.now() - cached.t < 10 * 60 * 1000) { showRelease(cached.rel); return; }
+		} catch { /* no storage: ask GitHub */ }
+		try {
+			const r = await fetch('https://api.github.com/repos/mszula/gearhead-garage/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+			if (!r.ok) return;
+			const rel = await r.json();
+			const keep = {
+				tag_name: rel.tag_name, published_at: rel.published_at, body: rel.body, html_url: rel.html_url,
+				assets: (rel.assets || []).map((a) => ({ name: a.name, size: a.size })),
+			};
+			try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), rel: keep })); } catch { /* fine without */ }
+			showRelease(keep);
+		} catch { /* offline or rate-limited: the page works without it */ }
+	})();
+
+	/* ---------------------------------------------------- copy buttons */
+	document.querySelectorAll('.code__copy').forEach((b) => {
+		b.addEventListener('click', async () => {
+			try {
+				await navigator.clipboard.writeText(b.parentElement.querySelector('code').textContent);
+				b.textContent = 'Copied';
+			} catch {
+				b.textContent = 'Select and copy';
+			}
+			setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+		});
+	});
+
+	/* ---------------------------------------------------- screen title follows the sections */
+	const title = document.getElementById('screen-title');
+	const plates = [...document.querySelectorAll('.rack__nav [data-for]')];
+	let current = 'Workshop';
+	const setScreen = (section) => {
+		const name = section.dataset.screen;
+		plates.forEach((p) => p.setAttribute('aria-current', p.dataset.for === section.id ? 'true' : 'false'));
+		if (name === current) return;
+		current = name;
+		if (reduceMotion) { title.textContent = name; return; }
+		title.classList.add('is-changing');
+		setTimeout(() => { title.textContent = name; title.classList.remove('is-changing'); }, 180);
+	};
+	const io = new IntersectionObserver((entries) => {
+		entries.forEach((e) => { if (e.isIntersecting) setScreen(e.target); });
+	}, { rootMargin: '-40% 0px -55% 0px' });
+	document.querySelectorAll('section[data-screen]').forEach((s) => io.observe(s));
+})();
+</script>
+</body>
+</html>

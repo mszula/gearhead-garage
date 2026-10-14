@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the Gearhead Garage port was made</title>
+<meta name="description" content="How the Gearhead Garage port took the 1999 game apart, wrote down its rules and bugs, and built it again for today's computers and handhelds.">
+<meta name="theme-color" content="#262626">
+<link rel="canonical" href="https://mszula.github.io/gearhead-garage/how-it-was-made.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Gearhead Garage port">
+<meta property="og:title" content="How the Gearhead Garage port was made">
+<meta property="og:description" content="2,392 functions named, the rules and bugs of a 1999 game written down, and a renderer of its own for handhelds.">
+<meta property="og:url" content="https://mszula.github.io/gearhead-garage/how-it-was-made.html">
+<meta property="og:image" content="https://mszula.github.io/gearhead-garage/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Gearhead Garage logo next to an orange late-sixties coupe drawn by the port.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+/* ------------------------------------------------------------ the article */
+
+.story { padding: 3rem 0 2.5rem; }
+.story__title {
+	margin: 0 0 1rem;
+	font: 700 clamp(2.8rem, 6vw, 4.4rem)/1 var(--label);
+	color: #f2f0ea;
+	text-shadow: 3px 3px 0 #000;
+}
+.story__lede { margin: 0; max-width: 38rem; font-size: 1.3rem; line-height: 1.5; color: #f0ede6; }
+.story__ai {
+	margin: 1.75rem 0 0;
+	max-width: 40rem;
+	padding-left: 1rem;
+	border-left: 4px solid var(--ochre);
+	font-size: 1.0625rem; line-height: 1.7;
+	color: #d6d3cb;
+}
+
+.chapter { padding-top: 3.75rem; padding-bottom: 3.5rem; }
+.job { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 0 0 1.5rem; }
+.job__tag {
+	padding: .3rem .6rem .25rem;
+	font: 700 1.05rem/1 var(--label);
+	letter-spacing: .04em;
+	color: var(--ochre-ink);
+	background-image: linear-gradient(180deg, #d4a640, #a07620);
+	border: 2px solid var(--ochre-rim);
+	box-shadow: inset 1px 1px 0 rgba(255, 236, 170, .45);
+}
+.job__title { margin: 0; font: 700 2.4rem/1.05 var(--label); color: #efece6; text-shadow: 2px 2px 0 #000; }
+
+.prose { max-width: 40rem; }
+.prose p { margin: 0 0 1.15rem; font-size: 1.125rem; line-height: 1.7; color: #d6d3cb; }
+.prose p:last-child { margin-bottom: 0; }
+.prose blockquote {
+	margin: 1.5rem 0;
+	padding: .9rem 1.1rem;
+	background: #000;
+	border-left: 4px solid var(--ochre);
+	font: 400 1rem/1.5 var(--code);
+	color: #e9e6de;
+}
+
+.shot { margin: 2rem 0; }
+.shot img {
+	display: block; width: 100%; height: auto;
+	background: #000;
+	border: 3px solid; border-color: #161616 #5a5a5a #5a5a5a #161616;
+}
+.shot--pixels img { image-rendering: pixelated; }
+.shot figcaption { margin-top: .6rem; font: 600 1rem/1.35 var(--label); color: var(--steel-300); max-width: 40rem; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
+.pair figure { margin: 0; }
+
+/* The auction's clock, laid out like the game's auction panel */
+.auction {
+	max-width: 40rem;
+	margin: 1.75rem 0;
+	padding: 1.1rem 1.25rem 1.25rem;
+	background-color: #282828;
+	background-image: var(--grain);
+	border: 2px solid; border-color: #4c4c4c #101010 #101010 #4c4c4c;
+}
+.auction__title { margin: 0 0 .9rem; font: 700 1.35rem/1 var(--label); color: var(--ochre-hi); text-shadow: 1px 1px 0 #000; }
+.auction dl { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: .55rem 1rem; margin: 0; align-items: center; }
+.auction dt { font: 700 1.2rem/1.2 var(--label); color: var(--ochre-text); text-shadow: 1px 1px 0 #000; }
+.auction dd {
+	margin: 0;
+	padding: .35rem .65rem;
+	background: #3a3a3a;
+	border: 2px solid; border-color: #181818 #5b5b5b #5b5b5b #181818;
+	font: 600 1.1rem/1.3 var(--label);
+	color: #f0eee8;
+}
+.money { font: 400 1.25rem/1 var(--display); letter-spacing: .03em; color: var(--cash); }
+
+.bugs { max-width: 40rem; margin: 1.75rem 0; }
+.bugs ul { margin: 0; padding: .9rem 1.2rem 1.1rem 2.4rem; }
+.bugs li { font: 700 1.15rem/1.35 var(--label); letter-spacing: .02em; }
+.bugs li + li { margin-top: .45rem; }
+
+.perf { max-width: 40rem; margin: 1.75rem 0; }
+.perf table { width: 100%; border-collapse: collapse; background: #000; border: 2px solid; border-color: #4c4c4c #0c0c0c #0c0c0c #4c4c4c; }
+.perf th, .perf td { padding: .6rem .8rem; text-align: right; }
+.perf th:first-child, .perf td:first-child { text-align: left; }
+.perf thead th { font: 700 1.05rem/1.2 var(--label); color: var(--ochre-hi); border-bottom: 2px solid #2a2a2a; }
+.perf tbody th { font: 700 1.1rem/1.3 var(--label); color: #f2f0ea; }
+.perf td { font: 400 1.2rem/1 var(--display); letter-spacing: .03em; color: var(--cash); font-variant-numeric: tabular-nums; }
+.perf td.was { color: var(--steel-400); }
+.perf tbody tr + tr { border-top: 1px solid #222; }
+.perf caption { caption-side: bottom; padding-top: .6rem; text-align: left; font: 600 1rem/1.35 var(--label); color: var(--steel-300); }
+
+.story .code, .chapter .code { max-width: 46rem; }
+
+.next { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
+
+/* Credits, like the game's own credits screen */
+.credits { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; max-width: 56rem; align-items: start; }
+.credits__panel { background: rgba(0, 0, 0, .35); border: 2px solid; border-color: #101010 #4a4a4a #4a4a4a #101010; }
+.credits__title { margin: 0; padding: .55rem 1rem; background: #000; font: 700 1.3rem/1 var(--label); letter-spacing: .03em; color: #e8e8e8; }
+.credits__list { margin: 0; padding: 1rem 1.1rem 1.1rem; list-style: none; }
+.credits__list li + li { margin-top: .8rem; }
+.credits__name { display: block; font: 700 1.3rem/1.15 var(--label); color: #e9e6de; }
+.credits__role { display: block; font: 700 1.1rem/1.2 var(--label); color: var(--ochre-hi); }
+.credits__note { margin: 0; padding: 0 1.1rem 1.1rem; font-size: .95rem; color: var(--steel-300); }
+
+@media (max-width: 760px) {
+	.pair, .credits { grid-template-columns: minmax(0, 1fr); }
+	.auction dl { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+	.auction dd { margin-bottom: .5rem; }
+	.job__title { font-size: 2rem; }
+	.perf th, .perf td { padding: .5rem .45rem; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+
+<header class="topbar">
+	<a class="wordmark" href="index.html">Gearhead Garage</a>
+	<div class="screen-title" id="screen-title" aria-hidden="true">Manual</div>
+</header>
+
+<div class="frame">
+	<main id="content">
+		<article>
+			<header class="bay story" id="top" data-screen="Manual">
+				<h1 class="story__title">How it was made</h1>
+				<p class="story__lede">Gearhead Garage came out in 1999 for Windows and never left it. This is how the port took the game apart, wrote down its rules, bugs included, and built it again for today's computers and handhelds.</p>
+				<p class="story__ai">Built with the help of Claude, Anthropic’s AI model, from reading the decompiled program to the engine, the renderer and the tests.</p>
+			</header>
+
+			<!-- ======================================================= 1 -->
+			<section class="bay chapter" id="apart" data-screen="Job 1" aria-labelledby="apart-title">
+				<div class="job"><span class="job__tag">Job 1</span><h2 class="job__title" id="apart-title">Take it apart</h2></div>
+				<div class="prose">
+					<p>The game came from Lucas Pope, years before Papers, Please and Return of the Obra Dinn: concept, design, code, art and sound, with vehicle models by Tan Sian Yue, Chris Mullins and James Anderson. The port starts from what is on the game's CD: <code>ghg.exe</code>, the program, and its data files.</p>
+					<p>Ghidra, a free reverse-engineering tool, turns the program's machine code into something close to C. Then comes the slow part: working out what each function does and giving it a name. All 2,392 functions of the game have one now, from <code>Button_onLUp</code> to <code>Auctioneer_startCar</code>, and the notes on how they fit together run to nearly 6,000 lines.</p>
+					<p>The data was the friendlier half. The graphics, sounds and 3D scenes sit in archives that open with a polite request:</p>
+					<blockquote>This is an internal binary data file, and should not be deleted or modified.</blockquote>
+					<p>Inside, every file is scrambled with a 1,024-byte key stream made from a 138-character password, then compressed. Cars, jobs, decal packs and saved mechanics all share one simple format, a list of tagged values, so one reader handles them all.</p>
+				</div>
+				<figure class="shot">
+					<img src="assets/story/cars.webp" width="1600" height="1080" loading="lazy"
+						alt="Thirteen of the game's cars, from an F350 and an Indycar racer to a 1967 Ford Mustang, a Doom Buggy and a 1972 Torino, all painted red and flat-shaded.">
+					<figcaption>Thirteen of the game's cars, read from their <code>.car</code> files and drawn by a small Python script, long before there was an engine.</figcaption>
+				</figure>
+				<div class="prose">
+					<p>The original was the referee. It still runs on a Mac under Wine, in its 8-bit software mode, and a small harness clicks through it and takes screenshots. Whenever the notes and the port disagreed, the original had the last word.</p>
+				</div>
+				<div class="shot pair shot--pixels">
+					<figure>
+						<img src="assets/story/junkyard-original.webp" width="640" height="460" loading="lazy" alt="The JunkYard screen of the original game, with dithered 8-bit colours.">
+						<figcaption>The original under Wine, in 8-bit colour</figcaption>
+					</figure>
+					<figure>
+						<img src="assets/story/junkyard-engine.webp" width="640" height="460" loading="lazy" alt="The same JunkYard screen in the port's first engine, in smooth 16-bit colour.">
+						<figcaption>The same spot in the port's first engine</figcaption>
+					</figure>
+				</div>
+			</section>
+
+			<!-- ======================================================= 2 -->
+			<section class="bay chapter" id="rules" data-screen="Job 2" aria-labelledby="rules-title">
+				<div class="job"><span class="job__tag">Job 2</span><h2 class="job__title" id="rules-title">Write down the rules</h2></div>
+				<div class="prose">
+					<p>A car-repair game is mostly arithmetic: what a part is worth, what it costs to fix, what a wreck fetches at auction. The port doesn't approximate any of it. The formulas come straight out of the original's code.</p>
+					<p>Take a part. Its value starts at the catalogue's lowest price and adds a third of the price range for each step of its condition, from Scrap through Barely and Worn to Perfect, less a random 10 to 20 percent of that, decided once when the part is made. Fixing it costs 30 to 40 percent of what it lacks to a new part's price.</p>
+					<p>The auction runs on a clock:</p>
+				</div>
+				<div class="auction">
+					<p class="auction__title">Auction</p>
+					<dl>
+						<dt>Opening bid</dt><dd><span class="money">$100</span></dd>
+						<dt>Next asking price</dt><dd>The current bid plus 1/18 of the car's top estimate, rounded down to $5</dd>
+						<dt>No bids for 2 seconds</dt><dd>The price drops <span class="money">$25</span></dd>
+						<dt>Rival bidders</dt><dd>Think it over every 0.75 seconds</dd>
+						<dt>Time on the block</dt><dd>20 seconds a car</dd>
+					</dl>
+				</div>
+				<div class="prose">
+					<p>Even chance is the original's. The game used the random number generator of Microsoft's C library, so the port carries an exact copy of it, and prices and rival bidders behave the way they did in 1999.</p>
+					<p>And a mechanic still climbs from Learning to Novice, Handy, Expert and, eventually, God-like.</p>
+				</div>
+			</section>
+
+			<!-- ======================================================= 3 -->
+			<section class="bay chapter" id="bugs" data-screen="Job 3" aria-labelledby="bugs-title">
+				<div class="job"><span class="job__tag">Job 3</span><h2 class="job__title" id="bugs-title">Keep the bugs</h2></div>
+				<div class="prose">
+					<p>Some of what the original does is plainly wrong. The port does it anyway, because that is the game people played, and its prices and auctions came out of it. “Fix original bugs” in the pause menu switches the fixes on; it’s off by default.</p>
+				</div>
+				<div class="dialog bugs">
+					<div class="dialog__title"><span class="dialog__icon" aria-hidden="true">!</span>Original Bugs</div>
+					<ul>
+						<li>The auction averages a car’s condition by dividing by one part fewer than it has.</li>
+						<li>Scrapping a part adds its price to the car’s repair bill.</li>
+						<li>Finished jobs are counted from only 16 of the 32 bits that hold them.</li>
+						<li>Signing in loads the mechanic’s file by its ID instead of its slot.</li>
+						<li>The spray-paint grid isn’t rebuilt when only the camera’s target moves.</li>
+						<li>A button switched off while you hold it keeps hold of the mouse.</li>
+						<li>The auction measures half a car’s length with z where it meant x.</li>
+					</ul>
+				</div>
+			</section>
+
+			<!-- ======================================================= 4 -->
+			<section class="bay chapter" id="engine" data-screen="Job 4" aria-labelledby="engine-title">
+				<div class="job"><span class="job__tag">Job 4</span><h2 class="job__title" id="engine-title">Build the first engine</h2></div>
+				<div class="prose">
+					<p>The first engine was written for ScummVM, the program that keeps classic adventure games running on everything from phones to consoles. It came with decoders for the game’s images and sounds and a reader for the CD’s installer archives. Every screen came to life there: the workshop and its jobs, the Car Lot, the JunkYard, the Auction, the Catalog, Body Paint and the camera. Saved mechanics came out byte for byte the same as the original’s.</p>
+					<p>ScummVM is a home for adventure games and role-playing games, though, with strict rules about AI-written code, and a car-repair game wanted things of its own on handhelds: controls for pads and touch screens, packages for PortMaster and the Miyoo Mini, a renderer tuned for weak processors. So the engine moved out into a project of its own, with its whole history, and everything ScummVM had lent it was written anew.</p>
+					<p>Wherever the port follows the original’s code, it says so. Here is the camera that circles the car in the workshop, with the name of the original function it reimplements:</p>
+				</div>
+				<div class="code"><pre><code>void CarView::updateCamera() {
+	// CarView_updateCamera: ease 75 % towards the desired values
+	_dist += (_distD - _dist) * 0.75f;
+	_target += (_targetD - _target) * 0.75f;
+	_angles += (_anglesD - _angles) * 0.75f;
+	...
+}</code></pre></div>
+			</section>
+
+			<!-- ======================================================= 5 -->
+			<section class="bay chapter" id="renderer" data-screen="Job 5" aria-labelledby="renderer-title">
+				<div class="job"><span class="job__tag">Job 5</span><h2 class="job__title" id="renderer-title">A renderer of its own</h2></div>
+				<div class="prose">
+					<p>In ScummVM the 3D views went through TinyGL, a small software version of OpenGL. The port draws them itself, on the processor. A graphics card wouldn’t help where it matters most: the Miyoo Mini has no 3D chip at all, and the game paints its 3D into its own 2D pages and reads the pixels back.</p>
+					<p>Speed came from doing less, and doing it in whole numbers: colours shaded in fixed point, perspective corrected every 16 pixels instead of every pixel, a loop compiled for each mix of texture, blending and depth test, and each view shared out across up to four processor cores.</p>
+				</div>
+				<div class="perf">
+					<table>
+						<caption>Milliseconds to draw one 3D view on a 32-bit ARM processor under emulation, so the numbers only compare with each other.</caption>
+						<thead>
+							<tr><th scope="col">Scene</th><th scope="col">Before</th><th scope="col">After, 1 core</th><th scope="col">After, 4 cores</th></tr>
+						</thead>
+						<tbody>
+							<tr><th scope="row">Car Lot, walking</th><td class="was">170</td><td>19.5</td><td>6.2</td></tr>
+							<tr><th scope="row">JunkYard, walking</th><td class="was">67</td><td>11.3</td><td>3.9</td></tr>
+							<tr><th scope="row">Workshop, turning the car</th><td class="was">37</td><td>12.0</td><td>7.1</td></tr>
+						</tbody>
+					</table>
+				</div>
+				<div class="prose">
+					<p>The picture comes out the same, pixel for pixel, on a Mac, on Windows and on the Miyoo’s ARM processor, with one core or four. Small things matter at that level:</p>
+				</div>
+				<div class="shot pair shot--pixels">
+					<figure>
+						<img src="assets/story/seams-before.webp" width="640" height="360" loading="lazy" alt="The front of a grey Mustang with thin white lines along the edges where triangles meet.">
+						<figcaption>Seams where triangles met, in the first engine</figcaption>
+					</figure>
+					<figure>
+						<img src="assets/story/seams-after.webp" width="640" height="360" loading="lazy" alt="The same view of the Mustang with no lines between the triangles.">
+						<figcaption>After the fix</figcaption>
+					</figure>
+				</div>
+				<div class="prose">
+					<p>The processor stays the reference. A second renderer now draws the same views on graphics chips, at the OpenGL ES 2.0 level of today’s handhelds, and reads each one back into the game’s page, so nothing else in the game has to change. On a computer with a capable graphics card it is on by default, with the new <a href="index.html#extras">extras</a>; on handhelds without one, and in every test run, the processor draws the original look.</p>
+				</div>
+			</section>
+
+			<!-- ======================================================= 6 -->
+			<section class="bay chapter" id="testing" data-screen="Job 6" aria-labelledby="testing-title">
+				<div class="job"><span class="job__tag">Job 6</span><h2 class="job__title" id="testing-title">Test it like a player</h2></div>
+				<div class="prose">
+					<p>The port can be played by a script: clicks, keys, waits and screenshots. On virtual time, where the clock only moves when the game waits, a script gives the same screenshots on every run, so any change in the engine shows up as changed pixels.</p>
+					<p>Thirty scripts walk through the screens, and a bot plays the whole campaign, all 31 jobs, in about 25 seconds. The same scripts run with a gamepad or a touch screen standing in for the mouse, and under sanitizers that catch memory mistakes the moment they happen.</p>
+				</div>
+			</section>
+
+			<!-- ======================================================= 7 -->
+			<section class="bay chapter" id="everywhere" data-screen="Job 7" aria-labelledby="everywhere-title">
+				<div class="job"><span class="job__tag">Job 7</span><h2 class="job__title" id="everywhere-title">Take it everywhere</h2></div>
+				<div class="prose">
+					<p>Everything that talks to the operating system sits in one thin layer on top of SDL: SDL 2 on computers, SDL 1.2 on the Miyoo Mini. Gamepads and touch screens turn into the mouse the game expects, so the game itself never knows the difference. The port reads the CD’s installer archives itself and finds the game on its own.</p>
+					<p>Packages for Windows, macOS, Linux, PortMaster handhelds and the Miyoo Mini come out of every release. Android, the Switch and the Vita are next.</p>
+				</div>
+				<div class="next">
+					<a class="plate" href="index.html#download">Download <span class="plate__chev" aria-hidden="true">›</span></a>
+					<a class="plate" href="https://github.com/mszula/gearhead-garage/tree/main/docs/re">Read The Notes <span class="plate__chev" aria-hidden="true">›</span></a>
+					<a class="plate" href="https://github.com/mszula/gearhead-garage">Source Code <span class="plate__chev" aria-hidden="true">›</span></a>
+				</div>
+			</section>
+
+			<!-- ======================================================= credits -->
+			<section class="bay chapter" id="credits" data-screen="Credits" aria-labelledby="credits-title">
+				<div class="job"><h2 class="job__title" id="credits-title">Credits</h2></div>
+				<div class="credits">
+					<div class="credits__panel">
+						<h3 class="credits__title">Mechanics, 1999:</h3>
+						<ul class="credits__list">
+							<li><span class="credits__name">Lucas Pope</span><span class="credits__role">Concept, Design, Code, Art &amp; Sound</span></li>
+							<li><span class="credits__name">Tan Sian Yue</span><span class="credits__role">Vehicle Models</span></li>
+							<li><span class="credits__name">Chris Mullins</span><span class="credits__role">Vehicle Models, Licensing</span></li>
+							<li><span class="credits__name">Pete Gonzalez</span><span class="credits__role">Business</span></li>
+							<li><span class="credits__name">James Anderson</span><span class="credits__role">Vehicle Models, Sound</span></li>
+						</ul>
+						<p class="credits__note">Produced and developed by Mekada, published by Head Games, © 1999 Ratloop, Inc. The 3D ran on a modified engine licensed from Twilight3D.</p>
+					</div>
+					<div class="credits__panel">
+						<h3 class="credits__title">The port:</h3>
+						<ul class="credits__list">
+							<li><span class="credits__name">Mateusz Szuła</span><span class="credits__role">Reverse engineering, engine, ports</span></li>
+							<li><span class="credits__name">Claude (Anthropic)</span><span class="credits__role">AI assistant</span></li>
+						</ul>
+						<p class="credits__note">Built with Ghidra, Wine and SDL. The engine started life as a ScummVM engine.</p>
+					</div>
+				</div>
+			</section>
+		</article>
+	</main>
+
+	<aside class="rack" aria-label="Chapters">
+		<nav class="rack__nav" aria-label="Chapters">
+			<a class="plate" href="index.html">Go Back To WorkShop <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#apart" data-for="apart">Take It Apart <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#rules" data-for="rules">The Rules <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#bugs" data-for="bugs">The Bugs <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#engine" data-for="engine">First Engine <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#renderer" data-for="renderer">The Renderer <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#testing" data-for="testing">Testing <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#everywhere" data-for="everywhere">Everywhere <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#credits" data-for="credits">Credits <span class="plate__chev" aria-hidden="true">›</span></a>
+		</nav>
+	</aside>
+</div>
+
+<footer class="footer">
+	<div class="footer__inner">
+		<div>
+			<p>Gearhead Garage (© 1999 Ratloop, Inc.) was developed by Mekada and published by Head Games. This is an unofficial reimplementation of its engine; it contains none of the game's files.</p>
+			<p>Gearhead Garage and Snap-on are trademarks of their respective owners. This project is not affiliated with them. The port's code is released under the GPL-3.0-or-later.</p>
+		</div>
+		<ul class="footer__links">
+			<li><a href="index.html">Home</a></li>
+			<li><a href="https://github.com/mszula/gearhead-garage">Source code</a></li>
+			<li><a href="https://github.com/mszula/gearhead-garage/tree/main/docs/re">Reverse-engineering notes</a></li>
+		</ul>
+	</div>
+</footer>
+
+<script>
+(() => {
+	// The big title in the header follows the chapter being read, like the game's screen names
+	const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const title = document.getElementById('screen-title');
+	const plates = [...document.querySelectorAll('.rack__nav [data-for]')];
+	let current = title.textContent;
+	const setScreen = (section) => {
+		plates.forEach((p) => p.setAttribute('aria-current', p.dataset.for === section.id ? 'true' : 'false'));
+		const name = section.dataset.screen;
+		if (name === current) return;
+		current = name;
+		if (reduceMotion) { title.textContent = name; return; }
+		title.classList.add('is-changing');
+		setTimeout(() => { title.textContent = name; title.classList.remove('is-changing'); }, 180);
+	};
+	const io = new IntersectionObserver((entries) => {
+		entries.forEach((e) => { if (e.isIntersecting) setScreen(e.target); });
+	}, { rootMargin: '-40% 0px -55% 0px' });
+	document.querySelectorAll('[data-screen]').forEach((s) => io.observe(s));
+})();
+</script>
+</body>
+</html>
