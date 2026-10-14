@@ -150,6 +150,9 @@ std::string baseDir() {
 	return std::string();
 }
 
+void allowDialogs(bool) {
+}
+
 void showError(const char *) {
 	// The message is on stderr already (error())
 }

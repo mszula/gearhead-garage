@@ -31,6 +31,7 @@ std::vector<SDL_GameController *> g_pads;
 bool g_textInput = false;
 bool g_keyRepeat = false; ///< the last key down was a repeat: so is the text it typed
 bool g_pauseHint = false;
+bool g_dialogs = true;
 // Tests: GHG_VIRTUAL_PAD=1 makes a virtual game controller that the pad events of pushEvent()
 // drive, so they come back through SDL's controller events like a real pad's; GHG_VIRTUAL_TOUCH=1
 // turns the touch events of pushEvent() into SDL finger events on the window (=wide: a 1280x720
@@ -690,11 +691,18 @@ std::string baseDir() {
 	return s;
 }
 
+void allowDialogs(bool on) {
+	g_dialogs = on;
+}
+
 void showError(const char *message) {
-	// No dialog without a visible window (automation, headless runs): it would wait for a click
-	const char *driver = SDL_GetCurrentVideoDriver();
-	if (!g_window || (SDL_GetWindowFlags(g_window) & SDL_WINDOW_HIDDEN) || !driver || !SDL_strcmp(driver, "dummy") ||
-	    !SDL_strcmp(driver, "offscreen"))
+	// No dialog in automated and headless runs: it would wait for a click. Before init() there
+	// is no window yet (the game data is looked for first): the box stands alone.
+	if (!g_dialogs)
+		return;
+	const char *driver = g_window ? SDL_GetCurrentVideoDriver() : SDL_getenv("SDL_VIDEODRIVER");
+	if ((g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_HIDDEN)) || (g_window && !driver) ||
+	    (driver && (!SDL_strcmp(driver, "dummy") || !SDL_strcmp(driver, "offscreen"))))
 		return;
 	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Gearhead Garage", message, g_window);
 }

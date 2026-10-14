@@ -100,6 +100,8 @@ std::string baseDir();
 
 /** Shows a fatal error to the player (message box where there is a window system) */
 void showError(const char *message);
+/** Whether showError() and the like may open a dialog (not in automated runs); before init() too */
+void allowDialogs(bool on);
 
 } // namespace Platform
 

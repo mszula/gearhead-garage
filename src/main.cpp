@@ -12,6 +12,7 @@
 #include "game/console.h"
 #include "game/detection.h"
 #include "game/gearhead.h"
+#include "platform/data_search.h"
 #include "platform/fs.h"
 #include "platform/hello.h"
 #include "platform/main.h"
@@ -167,33 +168,54 @@ int main(int argc, char **argv) {
 		std::fprintf(stderr, "This build is broken: the C++17 check failed (%d)\n", ghg::cxxCheck());
 		return 1;
 	}
-	if (!Platform::init(popt))
-		return 1;
+	// Dialogs (a folder to choose, an error) only for a player: not in automated or headless runs
+	const char *driver = std::getenv("SDL_VIDEODRIVER");
+	const bool headless = driver && (!std::strcmp(driver, "dummy") || !std::strcmp(driver, "offscreen"));
+	const bool interactive = popt.showWindow && !popt.virtualTime && !cfg.hasKey("gearhead_script") && !headless;
+	Platform::allowDialogs(interactive);
 	if (hello) {
+		if (!Platform::init(popt))
+			return 1;
 		const int rc = Platform::runHello(smoke);
 		Platform::shutdown();
 		return rc;
 	}
+
+	// The game data, before the window opens: without it the player is asked for the folder,
+	// which is remembered (data_dir)
+	std::string found = Gearhead::findGameData(dataDir, cfg.hasKey("data_dir") ? cfg.get("data_dir") : std::string());
+	while (found.empty() && dataDir.empty() && interactive) {
+		const std::string picked = Platform::pickFolder("Where is Gearhead Garage? Choose the CD or the folder of the installed game");
+		if (picked.empty())
+			break;
+		found = Gearhead::gameDataIn(picked);
+		if (!found.empty()) {
+			cfg.set("data_dir", found);
+			cfg.save();
+		} else {
+			Platform::showError(("There is no Gearhead Garage in " + picked +
+			                     ". Choose the CD (with data1.cab) or the folder of the installed game (with ghg.exe and Data).").c_str());
+		}
+	}
+	if (found.empty()) {
+		const std::string msg = dataDir.empty()
+			? "The game data was not found. Put the CD in, or copy the CD or the installed game (the folder with ghg.exe "
+			  "and Data) to a \"data\" folder next to the program, or start it with --data <folder>."
+			: "No game in " + dataDir + " (it needs Data\\Gfx24.dat and Data\\Sound16.dat, or data1.cab of the CD).";
+		std::fprintf(stderr, "%s\n", msg.c_str());
+		Platform::showError(msg.c_str());
+		return 1;
+	}
+	Platform::setDataDir(found);
+	Platform::setSaveDir(saveDir.empty() ? Platform::joinPath(pref, "saves") : saveDir);
+
+	if (!Platform::init(popt))
+		return 1;
 	Core::setErrorHandler(showFatal);
 	const std::string scaling = cfg.get("scaling");
 	Platform::setScaleMode(scaling == "smooth" ? Platform::kScaleSmooth : scaling == "integer" ? Platform::kScaleInteger : Platform::kScaleSharp);
 	Platform::Mixer::setVolume(Platform::Mixer::kSfx, cfg.getInt("volume"));
 	Platform::Mixer::setVolume(Platform::Mixer::kMusic, cfg.getInt("volume"));
-	if (dataDir.empty() && cfg.hasKey("data_dir"))
-		dataDir = cfg.get("data_dir");
-	const std::string found = Gearhead::findGameData(dataDir);
-	if (found.empty()) {
-		const std::string msg = dataDir.empty()
-			? "The game data was not found. Start with --data <directory of the installed game> "
-			  "(the one with ghg.exe and Data) or <the CD>, or copy the game to a \"data\" folder next to the program."
-			: "No game in " + dataDir + " (it needs Data\\Gfx24.dat and Data\\Sound16.dat, or data1.cab of the CD).";
-		std::fprintf(stderr, "%s\n", msg.c_str());
-		Platform::showError(msg.c_str());
-		Platform::shutdown();
-		return 1;
-	}
-	Platform::setDataDir(found);
-	Platform::setSaveDir(saveDir.empty() ? Platform::joinPath(pref, "saves") : saveDir);
 	debug(1, "Data: %s, saves: %s", found.c_str(), Platform::saveDir().c_str());
 
 	int rc;

@@ -7,6 +7,7 @@
 #include "core/str.h"
 #include "core/stream.h"
 #include "core/surface.h"
+#include "platform/data_search.h"
 #include "platform/fs.h"
 #include "test.h"
 
@@ -122,6 +123,15 @@ TEST(fs_pattern) {
 	CHECK(!Platform::matchPattern("mechanic10.mek", "mechanic?.mek"));
 	CHECK(Platform::matchPattern("a", "*"));
 	CHECK(!Platform::matchPattern("abc", "*d"));
+}
+
+TEST(app_bundle_folder) {
+	CHECK_EQ(Platform::appBundleFolder("/Applications/Gearhead Garage.app/Contents/Resources/"), std::string("/Applications"));
+	CHECK_EQ(Platform::appBundleFolder("/Users/a/Games/Gearhead Garage.app/Contents/MacOS"), std::string("/Users/a/Games"));
+	CHECK_EQ(Platform::appBundleFolder("/Game.app/"), std::string("/"));
+	CHECK(Platform::appBundleFolder("/usr/local/bin/").empty());
+	CHECK(Platform::appBundleFolder("").empty());
+	CHECK(Platform::appBundleFolder("/x/.app/y").empty()); // a bare ".app" is no bundle
 }
 
 TEST(config_roundtrip) {

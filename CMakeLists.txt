@@ -41,10 +41,13 @@ file(GLOB GHG_BASE_SOURCES CONFIGURE_DEPENDS
 	src/core/*.cpp
 	src/formats/*.cpp
 	src/render/*.cpp)
-add_library(ghg_base STATIC ${GHG_BASE_SOURCES} src/platform/fs.cpp src/platform/mixer.cpp)
+add_library(ghg_base STATIC ${GHG_BASE_SOURCES} src/platform/fs.cpp src/platform/mixer.cpp src/platform/data_search.cpp)
 target_include_directories(ghg_base PUBLIC src)
 target_compile_definitions(ghg_base PUBLIC GHG_VERSION="${PROJECT_VERSION}")
 target_link_libraries(ghg_base PUBLIC Threads::Threads)
+if(WIN32)
+	target_link_libraries(ghg_base PUBLIC shell32 ole32) # the folder dialog
+endif()
 if(GHG_SANITIZE)
 	# stb_image_write's JPEG encoder shifts negative values (harmless on every target)
 	set_source_files_properties(src/formats/image.cpp PROPERTIES COMPILE_OPTIONS -fno-sanitize=shift)
