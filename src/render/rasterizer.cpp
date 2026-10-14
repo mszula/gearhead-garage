@@ -11,72 +11,115 @@ namespace {
 
 constexpr int kSubBits = 4; ///< vertex positions snapped to 1/16 pixel
 constexpr int kSub = 1 << kSubBits;
+#ifndef GHG_RASTER_SEGMENT
+#define GHG_RASTER_SEGMENT 16
+#endif
+constexpr int kSegment = GHG_RASTER_SEGMENT; ///< pixels between perspective-correct texture coordinates
 
 /** [0, 1]; NaN gives 0 */
 inline float clamp01(float v) {
 	return v > 0.0f ? (v < 1.0f ? v : 1.0f) : 0.0f;
 }
 
+/** floor() to int without the libm call (ARMv7's VFP has no rounding instruction) */
+inline int floorToInt(float f) {
+	const int i = (int)f;
+	return i - (f < (float)i);
+}
+
+/** A texture as the inner loop reads it */
+struct TexelSource {
+	const std::uint8_t *rgba;
+	int size;
+	int mask;      ///< size - 1 for a power of two (repeat with &), else 0
+	float fsize;
+	bool clampU, clampV, bilinear;
+};
+
 /**
- * The texel index of texel coordinate @p f (floor, then repeat or clamp). Near
- * the edges of a triangle seen almost edge-on the perspective division can give
- * huge values: they are reduced before the conversion to int.
+ * A texel coordinate in a range an int holds. Near the edges of a triangle seen
+ * almost edge-on the perspective division can give huge values (and some floors
+ * have huge texture coordinates): above 2^24 floats are whole numbers, so the
+ * reduction does not change which texel is read.
  */
-inline int texIndex(float f, int size, bool clamp) {
+inline float reduceCoord(float f, float size, bool clamp) {
 	if (!(f == f))
-		return 0; // NaN
+		return 0.0f; // NaN
+	if (f < -1.0e9f || f > 1.0e9f)
+		return clamp ? (f < 0.0f ? -1.0f : size) : std::fmod(f, size);
+	return f;
+}
+
+inline int wrapIndex(int i, const TexelSource &t, bool clamp) {
 	if (clamp)
-		return f <= 0.0f ? 0 : (f >= (float)(size - 1) ? size - 1 : (int)f);
-	if (f < -1.0e7f || f > 1.0e7f)
-		f = std::fmod(f, (float)size);
-	const int i = (int)std::floor(f) % size;
-	return i < 0 ? i + size : i;
+		return i < 0 ? 0 : (i >= t.size ? t.size - 1 : i);
+	if (t.mask)
+		return i & t.mask;
+	i %= t.size;
+	return i < 0 ? i + t.size : i;
 }
 
-inline void texel(const Texture &t, int x, int y, float *out) {
+/** A texel as R | G << 8 | B << 16 | A << 24 */
+inline std::uint32_t texel32(const TexelSource &t, int x, int y) {
 	const std::uint8_t *p = t.rgba + ((std::size_t)y * t.size + x) * 4;
-	out[0] = p[0] * (1.0f / 255.0f);
-	out[1] = p[1] * (1.0f / 255.0f);
-	out[2] = p[2] * (1.0f / 255.0f);
-	out[3] = p[3] * (1.0f / 255.0f);
+	return (std::uint32_t)p[0] | (std::uint32_t)p[1] << 8 | (std::uint32_t)p[2] << 16 | (std::uint32_t)p[3] << 24;
 }
 
-/** Sample at texture coordinates (u, v), texel i covering [i, i+1) / size */
-inline void sample(const Texture &t, float u, float v, float *out) {
-	const float fu = u * t.size, fv = v * t.size;
-	if (!t.bilinear) {
-		texel(t, texIndex(fu, t.size, t.clampU), texIndex(fv, t.size, t.clampV), out);
-		return;
-	}
-	const float x = fu - 0.5f, y = fv - 0.5f;
-	const float x0f = std::floor(x), y0f = std::floor(y);
-	const float ax = x - x0f, ay = y - y0f;
-	const int xa = texIndex(x0f, t.size, t.clampU), xb = texIndex(x0f + 1.0f, t.size, t.clampU);
-	const int ya = texIndex(y0f, t.size, t.clampV), yb = texIndex(y0f + 1.0f, t.size, t.clampV);
-	float c00[4], c10[4], c01[4], c11[4];
-	texel(t, xa, ya, c00);
-	texel(t, xb, ya, c10);
-	texel(t, xa, yb, c01);
-	texel(t, xb, yb, c11);
-	for (int i = 0; i < 4; i++) {
-		const float top = c00[i] + (c10[i] - c00[i]) * ax, bottom = c01[i] + (c11[i] - c01[i]) * ax;
-		out[i] = top + (bottom - top) * ay;
-	}
+/** a + (b - a) * w / 256 on the four 8-bit channels at once, two per multiplication (w 0..256) */
+inline std::uint32_t lerp32(std::uint32_t a, std::uint32_t b, std::uint32_t w) {
+	const std::uint32_t iw = 256 - w;
+	const std::uint32_t rb = (((a & 0x00FF00FF) * iw + (b & 0x00FF00FF) * w) >> 8) & 0x00FF00FF;
+	const std::uint32_t ga = ((((a >> 8) & 0x00FF00FF) * iw + ((b >> 8) & 0x00FF00FF) * w) >> 8) & 0x00FF00FF;
+	return rb | ga << 8;
 }
 
-inline float factor(int f, int channel, const float *src, const float *dst) {
+/** The texel at 16.16 fixed-point texel coordinates (already reduced to a small range) */
+template<bool Bilinear>
+inline std::uint32_t sampleFixed(const TexelSource &t, int u, int v) {
+	if (!Bilinear)
+		return texel32(t, wrapIndex(u >> 16, t, t.clampU), wrapIndex(v >> 16, t, t.clampV));
+	const int x = u - 32768, y = v - 32768; // texel centres
+	const int x0 = x >> 16, y0 = y >> 16;
+	const std::uint32_t ax = ((std::uint32_t)x >> 8) & 255, ay = ((std::uint32_t)y >> 8) & 255;
+	const int xa = wrapIndex(x0, t, t.clampU), xb = wrapIndex(x0 + 1, t, t.clampU);
+	const int ya = wrapIndex(y0, t, t.clampV), yb = wrapIndex(y0 + 1, t, t.clampV);
+	return lerp32(lerp32(texel32(t, xa, ya), texel32(t, xb, ya), ax), lerp32(texel32(t, xa, yb), texel32(t, xb, yb), ax), ay);
+}
+
+/**
+ * The texel coordinates at both ends of a segment, in 16.16 fixed point: shifted by the same
+ * whole number of repeats so that they are small (an int holds them), and limited
+ */
+inline void segmentCoords(float a, float b, float size, bool clamp, int &fa, int &step, int n) {
+	a = reduceCoord(a, size, clamp);
+	b = reduceCoord(b, size, clamp);
+	if (clamp) {
+		a = std::max(-size, std::min(2.0f * size, a));
+		b = std::max(-size, std::min(2.0f * size, b));
+	} else {
+		const float k = (float)floorToInt(a / size) * size;
+		a -= k;
+		b -= k;
+		b = std::max(-16384.0f, std::min(16384.0f, b));
+	}
+	fa = (int)(a * 65536.0f);
+	step = (int)((b - a) * 65536.0f / (float)n);
+}
+
+/** A blend factor, 0..255 */
+inline int factor(int f, int channel, const int *src, const int *dst) {
 	switch (f) {
-	case kZero: return 0.0f;
-	case kOne: return 1.0f;
+	case kZero: return 0;
+	case kOne: return 255;
 	case kSrcColor: return src[channel];
-	case kInvSrcColor: return 1.0f - src[channel];
+	case kInvSrcColor: return 255 - src[channel];
 	case kSrcAlpha: return src[3];
-	case kInvSrcAlpha: return 1.0f - src[3];
+	case kInvSrcAlpha: return 255 - src[3];
 	case kDstColor: return dst[channel];
-	case kInvDstColor: return 1.0f - dst[channel];
-	case kDstAlpha: return 1.0f;      // the RGB565 frame has no alpha: 1
-	case kInvDstAlpha: return 0.0f;
-	default: return 1.0f;
+	case kInvDstColor: return 255 - dst[channel];
+	case kDstAlpha: return 255;      // the RGB565 frame has no alpha: 1
+	case kInvDstAlpha: return 0;
+	default: return 255;
 	}
 }
 
@@ -85,12 +128,25 @@ inline std::uint16_t pack565(float r, float g, float b) {
 	return (std::uint16_t)((ri >> 3) << 11 | (gi >> 2) << 5 | (bi >> 3));
 }
 
-inline void unpack565(std::uint16_t c, float *out) {
+inline std::uint16_t pack565(int r, int g, int b) {
+	return (std::uint16_t)((r >> 3) << 11 | (g >> 2) << 5 | (b >> 3));
+}
+
+inline void unpack565(std::uint16_t c, int *out) {
 	const int r = c >> 11, g = (c >> 5) & 63, b = c & 31;
-	out[0] = (float)(r << 3 | r >> 2) * (1.0f / 255.0f);
-	out[1] = (float)(g << 2 | g >> 4) * (1.0f / 255.0f);
-	out[2] = (float)(b << 3 | b >> 2) * (1.0f / 255.0f);
-	out[3] = 1.0f;
+	out[0] = r << 3 | r >> 2;
+	out[1] = g << 2 | g >> 4;
+	out[2] = b << 3 | b >> 2;
+	out[3] = 255;
+}
+
+/** 16.16 fixed point of a colour (0..1 -> 0..65536), limited so that a span's steps cannot overflow */
+inline int toFixed(float v) {
+	return (int)(std::max(-4.0f, std::min(4.0f, v)) * 65536.0f);
+}
+
+inline int clampFixed(int v) {
+	return v < 0 ? 0 : (v > 65536 ? 65536 : v);
 }
 
 } // namespace
@@ -114,8 +170,14 @@ void Rasterizer::setProjection(float d, float aspect, float far) {
 }
 
 void Rasterizer::clear(float r, float g, float b) {
-	std::fill(_color.begin(), _color.end(), pack565(r, g, b));
-	std::fill(_depth.begin(), _depth.end(), 1.0f);
+	const int x0 = std::max(_vpLeft, 0), x1 = std::min(_vpRight, _w), y0 = std::max(_vpTop, 0), y1 = std::min(_vpBottom, _h);
+	if (x0 >= x1)
+		return;
+	const std::uint16_t c = pack565(r, g, b);
+	for (int y = y0; y < y1; y++) {
+		std::fill(_color.begin() + (std::size_t)y * _w + x0, _color.begin() + (std::size_t)y * _w + x1, c);
+		std::fill(_depth.begin() + (std::size_t)y * _w + x0, _depth.begin() + (std::size_t)y * _w + x1, 1.0f);
+	}
 }
 
 Rasterizer::ClipVert Rasterizer::toClip(const Vertex &v) const {
@@ -143,7 +205,15 @@ void Rasterizer::drawTriangle(const Vertex &a, const Vertex &b, const Vertex &c,
 	buf[0][1] = toClip(b);
 	buf[0][2] = toClip(c);
 	int cur = 0;
-	for (int plane = 0; plane < 6 && n >= 3; plane++) {
+	// Outcodes: a triangle entirely inside needs no clipping, one outside a plane is not drawn
+	auto outcode = [](const ClipVert &v) {
+		return (v.w + v.x < 0.0f) | (v.w - v.x < 0.0f) << 1 | (v.w + v.y < 0.0f) << 2 | (v.w - v.y < 0.0f) << 3 |
+		       (v.z < 0.0f) << 4 | (v.w - v.z < 0.0f) << 5;
+	};
+	const int oa = outcode(buf[0][0]), ob = outcode(buf[0][1]), oc = outcode(buf[0][2]);
+	if (oa & ob & oc)
+		return;
+	for (int plane = 0; plane < 6 && n >= 3 && (oa | ob | oc); plane++) {
 		auto dist = [plane](const ClipVert &v) {
 			switch (plane) {
 			case 0: return v.w + v.x;
@@ -211,6 +281,146 @@ void Rasterizer::drawTriangle(const Vertex &a, const Vertex &b, const Vertex &c,
 		rasterize(s[0], s[i], s[i + 1], state);
 }
 
+namespace {
+
+enum TexKind { kTexNone, kTexNearest, kTexBilinear };
+enum BlendKind { kBlendOpaque, kBlendAdd, kBlendAlpha, kBlendGeneric };
+
+/** Edge function E = a * x + b * y + c (x, y in sub-pixels), inside >= 0 with the bias */
+struct Edge {
+	std::int64_t a, b, c, bias;
+};
+
+/** An attribute over the pixel grid */
+struct Plane {
+	float dx, dy, c;
+	float at(float x, float y) const { return c + dx * x + dy * y; }
+};
+
+/** Everything the span loop needs for one triangle */
+struct Setup {
+	int minX, maxX, minY, maxY;
+	Edge e[3];
+	Plane z, w, u, v, r, g, b, a;
+	TexelSource tex;
+	int blendSrc, blendDst;
+	bool depthWrite;
+	std::uint16_t *color;
+	float *depth;
+	int pitch;
+};
+
+template<int Tex, int Blend, bool DepthTest>
+void drawSpans(const Setup &st, std::uint64_t &coveredOut, std::uint64_t &drawnOut) {
+	// Locals: the stores to the frame and the depth buffer could alias the setup otherwise
+	const int dcr = toFixed(st.r.dx), dcg = toFixed(st.g.dx), dcb = toFixed(st.b.dx), dca = toFixed(st.a.dx);
+	const float dz = st.z.dx, dw = st.w.dx, duw = st.u.dx, dvw = st.v.dx;
+	const TexelSource tex = st.tex;
+	const bool depthWrite = st.depthWrite;
+	const int blendSrc = st.blendSrc, blendDst = st.blendDst;
+	std::uint64_t covered = 0, drawn = 0;
+	for (int y = st.minY; y <= st.maxY; y++) {
+		// The span of the row: where all three edge functions are >= 0. They are exact
+		// integers and linear in x, so the bounds follow from one division per edge.
+		const std::int64_t py = (std::int64_t)y * kSub + kSub / 2;
+		const std::int64_t px = (std::int64_t)st.minX * kSub + kSub / 2;
+		std::int64_t xs = st.minX, xe = st.maxX;
+		for (const Edge &e : st.e) {
+			const std::int64_t w = e.a * px + e.b * py + e.c + e.bias, step = e.a * kSub;
+			// After the clipping the values fit 32 bits (64-bit division is a library call on 32-bit ARM)
+			const bool small = w > -0x40000000 && w < 0x40000000 && step > -0x40000000 && step < 0x40000000;
+			if (step > 0) {
+				if (w < 0)
+					xs = std::max<std::int64_t>(xs, st.minX + (small ? (std::int32_t)(-w + step - 1) / (std::int32_t)step : (-w + step - 1) / step));
+			} else if (step < 0) {
+				xe = w < 0 ? xs - 1 : std::min<std::int64_t>(xe, st.minX + (small ? (std::int32_t)w / (std::int32_t)-step : w / -step));
+			} else if (w < 0) {
+				xe = xs - 1;
+			}
+		}
+		if (xs > xe)
+			continue;
+		covered += (std::uint64_t)(xe - xs + 1);
+		// The attributes at the first pixel centre, then stepped along the row. The texture
+		// coordinates are exact (perspective-correct) every kSegment pixels and linear between.
+		const float cx = (float)xs + 0.5f, cy = (float)y + 0.5f;
+		float z = st.z.at(cx, cy), iw = st.w.at(cx, cy), uw = st.u.at(cx, cy), vw = st.v.at(cx, cy);
+		int cr = toFixed(st.r.at(cx, cy)), cg = toFixed(st.g.at(cx, cy)), cb = toFixed(st.b.at(cx, cy)), ca = toFixed(st.a.at(cx, cy));
+		std::uint16_t *crow = st.color + (std::size_t)y * st.pitch;
+		float *zrow = st.depth + (std::size_t)y * st.pitch;
+		for (int x = (int)xs; x <= (int)xe;) {
+			const int n = std::min(kSegment, (int)xe - x + 1);
+			int tu = 0, tv = 0, du = 0, dv = 0;
+			if (Tex != kTexNone) {
+				const float iw1 = iw + dw * (float)n, uw1 = uw + duw * (float)n, vw1 = vw + dvw * (float)n;
+				const float w0 = 1.0f / iw, w1 = 1.0f / iw1;
+				segmentCoords(uw * w0 * tex.fsize, uw1 * w1 * tex.fsize, tex.fsize, tex.clampU, tu, du, n);
+				segmentCoords(vw * w0 * tex.fsize, vw1 * w1 * tex.fsize, tex.fsize, tex.clampV, tv, dv, n);
+				iw = iw1;
+				uw = uw1;
+				vw = vw1;
+			}
+			for (int k = 0; k < n; k++, x++, z += dz, cr += dcr, cg += dcg, cb += dcb, ca += dca, tu += du, tv += dv) {
+				if (DepthTest && z > zrow[x])
+					continue;
+				// Colour x texel (MODULATE), 0..255
+				int src[4];
+				const int col[4] = { clampFixed(cr), clampFixed(cg), clampFixed(cb), clampFixed(ca) };
+				if (Tex != kTexNone) {
+					const std::uint32_t t = sampleFixed<Tex == kTexBilinear>(tex, tu, tv);
+					for (int i = 0; i < 4; i++)
+						src[i] = (col[i] * (int)((t >> (8 * i)) & 255)) >> 16;
+				} else {
+					for (int i = 0; i < 4; i++)
+						src[i] = (col[i] * 255) >> 16;
+				}
+				if (Blend == kBlendOpaque) {
+					crow[x] = pack565(src[0], src[1], src[2]);
+				} else {
+					int dst[4];
+					unpack565(crow[x], dst);
+					int out[3];
+					for (int i = 0; i < 3; i++) {
+						int o;
+						if (Blend == kBlendAdd)
+							o = src[i] + dst[i];
+						else if (Blend == kBlendAlpha)
+							o = (src[i] * src[3] + dst[i] * (255 - src[3])) / 255;
+						else
+							o = (src[i] * factor(blendSrc, i, src, dst) + dst[i] * factor(blendDst, i, src, dst)) / 255;
+						out[i] = o > 255 ? 255 : o;
+					}
+					crow[x] = pack565(out[0], out[1], out[2]);
+				}
+				if (depthWrite)
+					zrow[x] = z;
+				drawn++;
+			}
+		}
+	}
+	coveredOut += covered;
+	drawnOut += drawn;
+}
+
+typedef void (*SpanFunc)(const Setup &, std::uint64_t &, std::uint64_t &);
+
+template<int Tex, int Blend>
+SpanFunc spanFunc(bool depthTest) {
+	return depthTest ? drawSpans<Tex, Blend, true> : drawSpans<Tex, Blend, false>;
+}
+
+template<int Tex>
+SpanFunc spanFunc(int blend, bool depthTest) {
+	switch (blend) {
+	case kBlendOpaque: return spanFunc<Tex, kBlendOpaque>(depthTest);
+	case kBlendAdd: return spanFunc<Tex, kBlendAdd>(depthTest);
+	case kBlendAlpha: return spanFunc<Tex, kBlendAlpha>(depthTest);
+	default: return spanFunc<Tex, kBlendGeneric>(depthTest);
+	}
+}
+
+} // namespace
+
 void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const ScreenVert &c0, const DrawState &state) {
 	// Fixed-point vertex positions
 	auto fx = [](float v) { return (std::int64_t)std::lround(v * kSub); };
@@ -227,23 +437,16 @@ void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const Scre
 	}
 	const ScreenVert &b = *pb, &c = *pc;
 
-	int minX = (int)(std::min(x0, std::min(x1, x2)) >> kSubBits);
-	int maxX = (int)((std::max(x0, std::max(x1, x2)) + kSub - 1) >> kSubBits);
-	int minY = (int)(std::min(y0, std::min(y1, y2)) >> kSubBits);
-	int maxY = (int)((std::max(y0, std::max(y1, y2)) + kSub - 1) >> kSubBits);
-	minX = std::max(minX, std::max(_vpLeft, 0));
-	minY = std::max(minY, std::max(_vpTop, 0));
-	maxX = std::min(maxX, std::min(_vpRight, _w) - 1);
-	maxY = std::min(maxY, std::min(_vpBottom, _h) - 1);
-	if (minX > maxX || minY > maxY)
+	Setup st;
+	st.minX = std::max((int)(std::min(x0, std::min(x1, x2)) >> kSubBits), std::max(_vpLeft, 0));
+	st.maxX = std::min((int)((std::max(x0, std::max(x1, x2)) + kSub - 1) >> kSubBits), std::min(_vpRight, _w) - 1);
+	st.minY = std::max((int)(std::min(y0, std::min(y1, y2)) >> kSubBits), std::max(_vpTop, 0));
+	st.maxY = std::min((int)((std::max(y0, std::max(y1, y2)) + kSub - 1) >> kSubBits), std::min(_vpBottom, _h) - 1);
+	if (st.minX > st.maxX || st.minY > st.maxY)
 		return;
 
 	// Edge functions E(p) = (B - A) x (p - A), inside >= 0; the bias leaves out
 	// the pixels exactly on edges that are not top or left edges
-	struct Edge {
-		std::int64_t a, b, c; ///< E = a * x + b * y + c (x, y in sub-pixels)
-		std::int64_t bias;
-	};
 	auto makeEdge = [](std::int64_t ax, std::int64_t ay, std::int64_t bx, std::int64_t by) {
 		Edge e;
 		const std::int64_t dx = bx - ax, dy = by - ay;
@@ -254,20 +457,15 @@ void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const Scre
 		e.bias = topLeft ? 0 : -1;
 		return e;
 	};
-	const Edge e0 = makeEdge(x1, y1, x2, y2); // opposite vertex a
-	const Edge e1 = makeEdge(x2, y2, x0, y0); // opposite vertex b
-	const Edge e2 = makeEdge(x0, y0, x1, y1); // opposite vertex c
+	st.e[0] = makeEdge(x1, y1, x2, y2); // opposite vertex a
+	st.e[1] = makeEdge(x2, y2, x0, y0); // opposite vertex b
+	st.e[2] = makeEdge(x0, y0, x1, y1); // opposite vertex c
 
 	// Attribute planes over the pixel grid, from the snapped positions
 	const float fx0 = x0 / (float)kSub, fy0 = y0 / (float)kSub;
 	const float fx1 = x1 / (float)kSub, fy1 = y1 / (float)kSub;
 	const float fx2 = x2 / (float)kSub, fy2 = y2 / (float)kSub;
-	const float det = (fx1 - fx0) * (fy2 - fy0) - (fx2 - fx0) * (fy1 - fy0);
-	const float idet = 1.0f / det;
-	struct Plane {
-		float dx, dy, c;
-		float at(float x, float y) const { return c + dx * x + dy * y; }
-	};
+	const float idet = 1.0f / ((fx1 - fx0) * (fy2 - fy0) - (fx2 - fx0) * (fy1 - fy0));
 	auto plane = [&](float v0, float v1, float v2) {
 		Plane p;
 		p.dx = ((v1 - v0) * (fy2 - fy0) - (v2 - v0) * (fy1 - fy0)) * idet;
@@ -275,64 +473,50 @@ void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const Scre
 		p.c = v0 - p.dx * fx0 - p.dy * fy0;
 		return p;
 	};
-	const Plane pz = plane(a.z, b.z, c.z);
-	const Plane pw = plane(a.invW, b.invW, c.invW);
-	const Plane pu = plane(a.uw, b.uw, c.uw);
-	const Plane pv = plane(a.vw, b.vw, c.vw);
-	const Plane pr = plane(a.r, b.r, c.r);
-	const Plane pg = plane(a.g, b.g, c.g);
-	const Plane pbl = plane(a.b, b.b, c.b);
-	const Plane pa = plane(a.a, b.a, c.a);
+	st.z = plane(a.z, b.z, c.z);
+	st.r = plane(a.r, b.r, c.r);
+	st.g = plane(a.g, b.g, c.g);
+	st.b = plane(a.b, b.b, c.b);
+	st.a = plane(a.a, b.a, c.a);
 
-	const Texture *tex = state.texture && state.texture->size > 0 && state.texture->rgba ? state.texture : nullptr;
-	const bool blend = !(state.blendSrc == kOne && state.blendDst == kZero);
-	std::uint64_t covered = 0, drawn = 0;
-
-	for (int y = minY; y <= maxY; y++) {
-		const std::int64_t py = (std::int64_t)y * kSub + kSub / 2;
-		std::int64_t px = (std::int64_t)minX * kSub + kSub / 2;
-		std::int64_t w0 = e0.a * px + e0.b * py + e0.c + e0.bias;
-		std::int64_t w1 = e1.a * px + e1.b * py + e1.c + e1.bias;
-		std::int64_t w2 = e2.a * px + e2.b * py + e2.c + e2.bias;
-		const std::int64_t s0 = e0.a * kSub, s1 = e1.a * kSub, s2 = e2.a * kSub;
-		const float cy = y + 0.5f;
-		std::uint16_t *crow = &_color[(std::size_t)y * _w];
-		float *zrow = &_depth[(std::size_t)y * _w];
-		for (int x = minX; x <= maxX; x++, w0 += s0, w1 += s1, w2 += s2) {
-			if ((w0 | w1 | w2) < 0)
-				continue;
-			covered++;
-			const float cx = x + 0.5f;
-			const float z = pz.at(cx, cy);
-			if (state.depthTest && z > zrow[x])
-				continue;
-			float col[4] = { clamp01(pr.at(cx, cy)), clamp01(pg.at(cx, cy)), clamp01(pbl.at(cx, cy)), clamp01(pa.at(cx, cy)) };
-			if (tex) {
-				const float iw = 1.0f / pw.at(cx, cy);
-				float t[4];
-				sample(*tex, pu.at(cx, cy) * iw, pv.at(cx, cy) * iw, t);
-				for (int i = 0; i < 4; i++)
-					col[i] *= t[i];
-			}
-			if (blend) {
-				float dst[4];
-				unpack565(crow[x], dst);
-				float out[3];
-				for (int i = 0; i < 3; i++)
-					out[i] = col[i] * factor(state.blendSrc, i, col, dst) + dst[i] * factor(state.blendDst, i, col, dst);
-				crow[x] = pack565(out[0], out[1], out[2]);
-			} else {
-				crow[x] = pack565(col[0], col[1], col[2]);
-			}
-			if (state.depthWrite)
-				zrow[x] = z;
-			drawn++;
-		}
+	int tex = kTexNone;
+	st.tex = TexelSource();
+	if (state.texture && state.texture->size > 0 && state.texture->rgba) {
+		const Texture &t = *state.texture;
+		st.tex.rgba = t.rgba;
+		st.tex.size = t.size;
+		st.tex.mask = (t.size & (t.size - 1)) == 0 ? t.size - 1 : 0;
+		st.tex.fsize = (float)t.size;
+		st.tex.clampU = t.clampU;
+		st.tex.clampV = t.clampV;
+		st.tex.bilinear = t.bilinear;
+		tex = t.bilinear ? kTexBilinear : kTexNearest;
+		st.w = plane(a.invW, b.invW, c.invW);
+		st.u = plane(a.uw, b.uw, c.uw);
+		st.v = plane(a.vw, b.vw, c.vw);
+	} else {
+		st.w = st.u = st.v = Plane{ 0, 0, 1 };
 	}
+	int blend = kBlendGeneric;
+	if (state.blendSrc == kOne && state.blendDst == kZero)
+		blend = kBlendOpaque;
+	else if (state.blendSrc == kOne && state.blendDst == kOne)
+		blend = kBlendAdd;
+	else if (state.blendSrc == kSrcAlpha && state.blendDst == kInvSrcAlpha)
+		blend = kBlendAlpha;
+	st.blendSrc = state.blendSrc;
+	st.blendDst = state.blendDst;
+	st.depthWrite = state.depthWrite;
+	st.color = _color.data();
+	st.depth = _depth.data();
+	st.pitch = _w;
+
+	const SpanFunc f = tex == kTexBilinear ? spanFunc<kTexBilinear>(blend, state.depthTest)
+	                 : tex == kTexNearest ? spanFunc<kTexNearest>(blend, state.depthTest)
+	                                      : spanFunc<kTexNone>(blend, state.depthTest);
 	Core::Perf &perf = Core::perf();
+	f(st, perf.pixelsCovered, perf.pixelsDrawn);
 	perf.triangles++;
-	perf.pixelsCovered += covered;
-	perf.pixelsDrawn += drawn;
 }
 
 } // namespace Render

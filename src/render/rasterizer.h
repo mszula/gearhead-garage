@@ -54,7 +54,7 @@ public:
 	 * depth = (1 - d / z) / (1 - d / far); everything from z = d to z = far is drawn
 	 */
 	void setProjection(float d, float aspect, float far);
-	/** Colour and depth of the whole frame */
+	/** Colour and depth of the viewport */
 	void clear(float r, float g, float b);
 
 	void drawTriangle(const Vertex &a, const Vertex &b, const Vertex &c, const DrawState &state);
