@@ -1,0 +1,24 @@
+# Console commands, run by the automation script (tests/scripts/data/campaign_end.mek in slot 0)
+wait 4500
+putmech 0 @ROOT@/tests/scripts/data/campaign_end.mek
+mechanics
+slotload 0
+wait 2500
+cash
+cash 1234.5
+skill
+skill 4
+jobs
+job 70
+wait 1500
+shot @RUN@/c0_job_request.png
+click 295 367
+wait 2500
+cash
+completejob
+wait 6000
+shot @RUN@/c1_complete.png
+click 295 367
+wait 2500
+cash
+quit

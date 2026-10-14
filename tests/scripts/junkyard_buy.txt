@@ -1,0 +1,23 @@
+# JunkYard: hover, buy and return parts (gearhead_carid=4)
+wait 4500
+click 581 387
+wait 2500
+click 550 188
+wait 1500
+move 282 257
+wait 600
+shot @RUN@/95_hover.png
+clickitem 0
+wait 800
+clickitem 1
+wait 1200
+shot @RUN@/96_bought.png
+click 60 395
+wait 1200
+shot @RUN@/97_returned.png
+click 415 64
+wait 2500
+click 280 61
+wait 1500
+shot @RUN@/98_workshop_bin.png
+quit

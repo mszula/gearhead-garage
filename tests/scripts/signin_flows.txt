@@ -1,0 +1,32 @@
+# Sign-in screen flows: credits, create, sign in, sign out, delete, exit(cancel)
+wait 4500
+click 490 63
+wait 800
+shot @RUN@/10_credits.png
+key esc
+wait 800
+shot @RUN@/11_back_from_credits.png
+click 104 171
+wait 500
+type Ann
+click 261 280
+wait 600
+click 380 171
+wait 1200
+shot @RUN@/12_workshop.png
+key esc
+wait 1000
+shot @RUN@/13_signed_out.png
+click 45 171
+wait 600
+shot @RUN@/14_delete_ask.png
+click 261 280
+wait 800
+shot @RUN@/15_deleted.png
+click 492 95
+wait 600
+shot @RUN@/16_exit_ask.png
+click 390 280
+wait 600
+shot @RUN@/17_exit_cancel.png
+quit

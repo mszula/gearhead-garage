@@ -1,0 +1,76 @@
+# Auction purchase: keep bidding until the hammer, accept, the car is in the workshop
+wait 4500
+click 580 431
+wait 2500
+dump auction
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+click 574 356
+wait 700
+wait 2000
+dump auction
+shot @RUN@/b0_won.png
+click 325 282
+wait 2000
+shot @RUN@/b1_workshop.png
+savemech @RUN@/after_buy.mek
+click 581 343
+wait 2000
+shot @RUN@/b2_lot.png
+quit

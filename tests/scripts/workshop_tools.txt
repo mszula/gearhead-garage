@@ -1,0 +1,30 @@
+# Start Engine (hold) and Show Condition (hold) in the tutorial job
+wait 4500
+click 104 171
+wait 500
+type Tester
+click 261 280
+wait 600
+click 380 171
+wait 3500
+click 295 367
+wait 1500
+move 445 322
+frames 3
+down
+wait 1200
+shot @RUN@/70_engine_running.png
+up
+wait 1500
+shot @RUN@/71_engine_stopped.png
+move 581 118
+frames 3
+down
+wait 800
+shot @RUN@/72_show_condition.png
+up
+wait 800
+shot @RUN@/73_condition_released.png
+click 172 61
+wait 500
+quit

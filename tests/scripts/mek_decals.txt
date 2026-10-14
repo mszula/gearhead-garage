@@ -1,0 +1,25 @@
+# .mek round trip with owned decals: buy two packs of U.S.A. and one of Dixie (gearhead_carid=4)
+wait 4500
+click 581 294
+wait 2000
+click 39 177
+wait 1500
+click 99 138
+wait 800
+click 265 282
+wait 1000
+click 99 138
+wait 800
+click 265 282
+wait 1000
+click 155 138
+wait 800
+click 265 282
+wait 1000
+dump catalog
+savemech @RUN@/mek1.mek
+reloadmech
+wait 1000
+savemech @RUN@/mek2.mek
+dump catalog
+quit

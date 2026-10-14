@@ -1,0 +1,26 @@
+# Job system smoke test: new mechanic, sign in, the tutorial job is offered
+wait 4500
+click 104 171
+wait 500
+type Tester
+click 261 280
+wait 600
+click 380 171
+wait 3500
+shot @RUN@/30_job_request.png
+click 295 367
+wait 1500
+shot @RUN@/31_workshop_job.png
+click 581 206
+wait 1200
+shot @RUN@/32_job_update.png
+click 295 367
+wait 800
+move 610 466
+click 615 466
+wait 800
+shot @RUN@/33_exit_confirm.png
+click 381 282
+wait 800
+shot @RUN@/34_back_to_signin.png
+quit

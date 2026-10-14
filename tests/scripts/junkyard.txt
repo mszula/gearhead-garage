@@ -1,0 +1,24 @@
+# JunkYard: CarDev start (gearhead_carid=4), visit the yard, switch areas, walk
+wait 4500
+click 581 387
+wait 2500
+shot @RUN@/90_yard_engine.png
+click 550 188
+wait 1500
+shot @RUN@/91_yard_body.png
+click 555 224
+wait 1500
+shot @RUN@/92_yard_rgear.png
+keydown left
+wait 500
+keyup left
+wait 1000
+shot @RUN@/93_yard_walked.png
+click 581 387
+wait 100
+click 415 64
+wait 2000
+click 581 343
+wait 2500
+shot @RUN@/94_carlot_sky.png
+quit

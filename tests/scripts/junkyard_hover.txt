@@ -1,0 +1,13 @@
+# JunkYard hover label (gearhead_carid=4 gearhead_seed=7)
+wait 4500
+click 581 387
+wait 2500
+click 550 188
+wait 1500
+dump yard
+move 120 120
+wait 300
+move 273 211
+wait 800
+shot @RUN@/99_hover_label.png
+quit

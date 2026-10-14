@@ -1,0 +1,38 @@
+# Catalog: CarDev start (gearhead_carid=4), open the Catalog, tabs, pages, buy a part and a decal pack
+wait 4500
+click 581 294
+wait 2000
+shot @RUN@/k0_catalog.png
+dump catalog
+click 599 175
+wait 1500
+shot @RUN@/k1_engine.png
+dump catalog
+click 554 442
+wait 1500
+shot @RUN@/k2_engine_p2.png
+click 124 145
+wait 1000
+shot @RUN@/k3_buy_ask.png
+click 265 282
+wait 1500
+shot @RUN@/k4_bought.png
+click 39 177
+wait 2000
+shot @RUN@/k5_decals.png
+dump catalog
+click 99 138
+wait 1000
+shot @RUN@/k6_decal_ask.png
+click 265 282
+wait 1500
+dump catalog
+click 554 442
+wait 1500
+shot @RUN@/k7_decals_p2.png
+click 415 64
+wait 2000
+shot @RUN@/k8_workshop.png
+dump bin
+savemech @RUN@/after_catalog.mek
+quit

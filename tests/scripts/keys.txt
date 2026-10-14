@@ -1,0 +1,17 @@
+# The arrow keys turn the car (gearhead_carid=4); dev mechanics cannot be saved
+wait 4500
+dump view
+keydown right
+wait 600
+keyup right
+wait 1200
+dump view
+keydown up
+wait 400
+keyup up
+wait 1200
+dump view
+shot @RUN@/k0_turned.png
+slotsave 0
+slotload 0
+quit

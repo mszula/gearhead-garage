@@ -1,0 +1,33 @@
+# Workshop 3D smoke test: new mechanic, sign in, view the job car, rotate it
+wait 4500
+click 104 171
+wait 500
+type Tester
+click 261 280
+wait 600
+click 380 171
+wait 2500
+shot @RUN@/20_workshop_car.png
+key right
+key right
+key right
+key right
+key right
+key right
+key right
+key right
+key right
+key right
+wait 1500
+shot @RUN@/21_rotated.png
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+wait 1500
+shot @RUN@/22_from_above.png
+quit

@@ -1,0 +1,25 @@
+# Car rendering from several angles, then the Car Lot (gearhead_carid=4 gearhead_seed=1)
+wait 4500
+shot @RUN@/v0_front.png
+keydown right
+wait 400
+keyup right
+wait 1500
+shot @RUN@/v1_side.png
+keydown right
+wait 300
+keyup right
+keydown up
+wait 250
+keyup up
+wait 1500
+shot @RUN@/v2_rear_top.png
+keydown left
+wait 900
+keyup left
+wait 1500
+shot @RUN@/v3_other.png
+click 580 343
+wait 3000
+shot @RUN@/v4_carlot.png
+quit

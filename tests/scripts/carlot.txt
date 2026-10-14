@@ -1,0 +1,21 @@
+# Car Lot: CarDev start (gearhead_carid=4), two more cars, park, walk, pick a car
+wait 4500
+shot @RUN@/80_cardev_workshop.png
+givecar 8
+wait 500
+givecar 31
+wait 1000
+click 581 162
+wait 2000
+shot @RUN@/81_carlot.png
+keydown right
+wait 600
+keyup right
+wait 1500
+shot @RUN@/82_walked.png
+move 315 240
+wait 300
+click 315 240
+wait 2000
+shot @RUN@/83_picked.png
+quit

@@ -1,0 +1,25 @@
+# Auction: CarDev start (gearhead_carid=4), open the Auction, watch one car, skip, then bid
+wait 4500
+click 580 431
+wait 1500
+shot @RUN@/a0_arrive.png
+dump auction
+wait 3000
+shot @RUN@/a1_bidding.png
+dump auction
+wait 4000
+dump auction
+shot @RUN@/a2_bidding.png
+click 574 418
+wait 2500
+dump auction
+shot @RUN@/a3_next.png
+wait 1000
+click 574 356
+wait 300
+dump auction
+shot @RUN@/a4_mybid.png
+wait 25000
+dump auction
+shot @RUN@/a5_end.png
+quit

@@ -1,0 +1,18 @@
+# Save slots (the pause menu): the slots are the sign-in mechanics (copy into slot 3, load it back).
+# tests/scripts/data/campaign_end.mek: the mechanic at the end of campaign.txt (all jobs done, no job running)
+wait 4500
+putmech 0 @ROOT@/tests/scripts/data/campaign_end.mek
+mechanics
+slotsave 0
+slotload 0
+wait 2500
+shot @RUN@/s0_workshop.png
+log --- in the workshop
+slotsave 0
+slotsave 3
+mechanics
+slotload 3
+wait 2500
+log --- signed in from slot 3
+mechanics
+quit

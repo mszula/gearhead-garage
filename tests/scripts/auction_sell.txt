@@ -1,0 +1,17 @@
+# Auction sale: "Auction Car" on the dev car, nobody from the player bids, sold, back in the workshop without a car
+wait 4500
+click 581 250
+wait 1500
+shot @RUN@/c0_confirm.png
+click 265 282
+wait 2000
+shot @RUN@/c1_block.png
+dump auction
+wait 21000
+dump auction
+shot @RUN@/c2_sold.png
+click 325 282
+wait 2000
+shot @RUN@/c3_workshop.png
+savemech @RUN@/after_sell.mek
+quit

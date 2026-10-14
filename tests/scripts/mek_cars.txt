@@ -1,0 +1,12 @@
+# .mek round trip with lot cars and banks (gearhead_carid=4)
+wait 4500
+givecar 8
+wait 300
+givecar 31
+wait 300
+savemech @RUN@/mek1.mek
+reloadmech
+wait 1000
+savemech @RUN@/mek2.mek
+shot @RUN@/reloaded.png
+quit

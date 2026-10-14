@@ -1,0 +1,26 @@
+# Car Lot walk along the row (gearhead_carid=4 gearhead_seed=3)
+wait 4500
+givecar 8
+wait 300
+givecar 31
+wait 300
+givecar 6
+wait 300
+click 581 162
+wait 2000
+keydown left
+wait 700
+keyup left
+wait 1200
+shot @RUN@/84_walk_left.png
+down
+wait 100
+move 48 368
+wait 100
+up
+keydown left
+wait 700
+keyup left
+wait 1200
+shot @RUN@/85_walk_more.png
+quit

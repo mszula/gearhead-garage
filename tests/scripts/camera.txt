@@ -1,0 +1,26 @@
+# Camera: CarDev start (gearhead_carid=4), COMPLETE, take a picture (held), then one with Model in Photo
+wait 4500
+shot @RUN@/c0_workshop.png
+click 445 197
+wait 800
+shot @RUN@/c1_camera_tool.png
+move 200 220
+frames 3
+down
+wait 1200
+shot @RUN@/c2_picture_held.png
+up
+wait 1200
+shot @RUN@/c3_after.png
+click 448 254
+wait 800
+shot @RUN@/c4_model_in_photo.png
+move 220 230
+frames 3
+down
+wait 1200
+shot @RUN@/c5_picture_model.png
+up
+wait 1200
+shot @RUN@/c6_after_model.png
+quit

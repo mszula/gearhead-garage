@@ -1,0 +1,95 @@
+# Body Paint: CarDev start (gearhead_carid=4), BODY, spray with the Large brush, fill a part, buy and stamp a decal
+wait 4500
+click 280 61
+wait 1500
+click 445 197
+wait 1000
+shot @RUN@/p0_pane.png
+keydown right
+wait 300
+keyup right
+keydown up
+wait 150
+keyup up
+wait 1500
+click 407 314
+wait 300
+click 457 241
+wait 300
+dump spray
+movepaint 0
+wait 300
+down
+wait 150
+movepaint 1
+wait 150
+movepaint 2
+wait 150
+movepaint 3
+wait 150
+movepaint 4
+wait 150
+up
+wait 800
+shot @RUN@/p1_sprayed.png
+click 445 260
+wait 300
+click 482 241
+wait 300
+movepaint 8
+wait 300
+down
+wait 200
+up
+wait 300
+keydown right
+wait 500
+keyup right
+wait 1500
+shot @RUN@/p2_part.png
+keydown left
+wait 500
+keyup left
+wait 1500
+click 581 294
+wait 2000
+click 39 177
+wait 1500
+click 99 138
+wait 800
+click 265 282
+wait 1500
+click 415 64
+wait 2500
+click 445 197
+wait 1000
+click 446 349
+wait 1500
+shot @RUN@/p3_browser.png
+click 168 187
+wait 1500
+shot @RUN@/p4_modify.png
+click 292 176
+wait 500
+click 320 232
+wait 500
+shot @RUN@/p5_turned.png
+click 359 367
+wait 1000
+movepaint 12
+wait 800
+shot @RUN@/p6_ghost.png
+down
+wait 100
+up
+wait 1000
+move 60 300
+wait 800
+shot @RUN@/p7_stamped.png
+dump catalog
+savemech @RUN@/mek1.mek
+reloadmech
+wait 1000
+savemech @RUN@/mek2.mek
+shot @RUN@/p8_reloaded.png
+quit
