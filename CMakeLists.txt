@@ -13,6 +13,9 @@ if(MSVC)
 	add_compile_options(/W4)
 else()
 	add_compile_options(-Wall -Wextra -Wpedantic)
+	# No fused multiply-add: Clang (and GCC on ARM) would fuse a*b+c where the CPU can, and the
+	# 3D views would differ by a texel here and there between platforms; costs nothing measurable
+	add_compile_options(-ffp-contract=off)
 endif()
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 	# ARM GCC notes an ABI change of GCC 7 for every std::vector iterator argument
