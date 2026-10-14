@@ -4,32 +4,38 @@ A portable reimplementation of the engine of *Gearhead Garage* (1999), the virtu
 for PCs, handhelds and Android. It needs the data files of the original game, which are not part of
 this project.
 
-**Status:** phase 4 of the port. The whole game runs (the workshop and its jobs, the Car Lot, the
+**Status:** phase 5 of the port. The whole game runs (the workshop and its jobs, the Car Lot, the
 JunkYard, the Auction, the Catalog, Body Paint, the camera), from an installed game or straight from
 the CD, with a pause menu for the save slots and the settings, and it can be played with a mouse, a
 game controller or a touch screen alone. Everything is the project's own code
-on plain C++17 and SDL2: decoders for the game's file formats, the InstallShield cabinet reader and a
-software rasteriser for the 3D views. The engine was first written as a ScummVM engine; its history
-came along.
+on plain C++17 and SDL2 (SDL 1.2 on the Miyoo Mini): decoders for the game's file formats, the
+InstallShield cabinet reader and a software rasteriser for the 3D views. The engine was first
+written as a ScummVM engine; its history came along.
 
-| Target | Toolchain | State |
-| --- | --- | --- |
-| macOS | Clang + Homebrew SDL2 | the game runs; unit tests, all test scripts and the campaign bot pass (also with ASan/UBSan) |
-| Windows x86_64 | MinGW-w64 cross + SDL2 MinGW package | the game and the unit tests run (checked under Wine) |
-| Miyoo Mini | aemiii91/miyoomini-toolchain (GCC 8.3) in Docker | the unit tests and the game without a window run (ARMv7 emulation; pictures identical to the other targets); no SDL2 in the image yet |
-| Linux, PortMaster handhelds, Steam Deck | GCC/Clang + SDL2 | the sources compile with GCC 12; not built yet |
-| Android, PS Vita, Nintendo Switch | NDK, VitaSDK, devkitPro | not set up yet |
+| Target | Toolchain | Package | State |
+| --- | --- | --- | --- |
+| macOS | Clang + Homebrew SDL2 | `gearhead-garage-macos.zip` (Gearhead Garage.app) | the game runs; unit tests, all test scripts, on mouse, pad and touch, and the campaign bot pass (also with ASan/UBSan). The app is for Apple silicon and the macOS version SDL2 was built for (15 here) |
+| Windows x86_64 | MinGW-w64 cross + SDL2 MinGW package | `gearhead-garage-windows-x86_64.zip` | the game and the unit tests run (checked under Wine) |
+| Linux x86_64, Steam Deck | GCC 10 + SDL2 2.0.14, Debian 11 in Docker | `gearhead-garage-linux-x86_64.tar.gz` | unit tests and all test scripts pass in the container; needs the system's SDL2 and glibc 2.27 |
+| PortMaster handhelds (aarch64, armhf) | the same Docker builds | `gearhead-garage-portmaster.zip` | unit tests and all test scripts pass in the containers (mouse, pad and touch); the launcher is not tried on a device yet |
+| Miyoo Mini (OnionOS) | aemiii91/miyoomini-toolchain (GCC 8.3, SDL 1.2) in Docker | `gearhead-garage-miyoo-mini.zip` | runs under ARMv7 emulation (no screen: SDL's dummy driver); not tried on a device yet |
+| Android, PS Vita, Nintendo Switch | NDK, VitaSDK, devkitPro | | not set up yet (the toolchains are not installed) |
 
 ## Running
 
-Start the program with `--data` pointing at the installed game (the directory with `ghg.exe` and
-`Data`) or at the CD (the directory with `data1.cab`), or put either in a `data` folder next to the
-program:
+The game needs the original's files: the CD, or the folder of the installed game (with `ghg.exe`
+and `Data`). It finds them by itself as a CD in a drive or a mounted image of it (the drive letters on
+Windows, `/Volumes` on macOS, `/media`, `/run/media` and `/mnt` on Linux), in a `data` folder next to
+the program (or next to Gearhead Garage.app), or where the original installs itself. If they are
+nowhere, the game asks for the folder with the system's folder dialog and remembers it (the setting
+`data_dir`). `--data` names the folder at the command line:
 
 ```
 gearhead-garage --data "C:\Program Files\Snap-on\Gearhead Garage"
 gearhead-garage --data /Volumes/GEARHEAD
 ```
+
+On handhelds the files go into the `data` folder of the port (see the README.txt in each package).
 
 Mechanics and snapshots go to the user directory (`--saves` changes it); mechanics of an installed
 original (`Data\Mechanics`) are imported on the first start. F10 opens the pause menu: saving and
@@ -51,9 +57,13 @@ The game follows the device used last (the pause menu's "Controls" item fixes on
 | In the pause menu | arrows, Enter, Esc | d-pad, A, B | tap the items |
 | Typing the name | the keyboard | on-screen keyboard: d-pad, A types, B deletes, X space, Y shift, Start done, Back cancel | on-screen keyboard (or the system's, pause menu "Text entry") |
 
+A controller without sticks (the Miyoo Mini, some handhelds) moves the pointer with the d-pad: a
+press moves it one pixel, held it runs; X + d-pad are then the arrows (`pad_pointer`: auto, stick,
+dpad; also in the pause menu).
+
 The settings behind them (`gearhead.cfg`, or `--set KEY=VALUE`): `controls` (auto, mouse, pad,
-touch), `keyboard` (auto: the on-screen keyboard, system: the system's keyboard for touch, off) and
-`pad_speed` (pointer pixels per second at full stick, default 700).
+touch), `keyboard` (auto: the on-screen keyboard, system: the system's keyboard for touch, off),
+`pad_pointer` and `pad_speed` (pointer pixels per second at full stick, default 700).
 
 The reverse-engineering notes the engine is built on are in [docs/re](docs/re/README.md).
 

@@ -48,13 +48,26 @@ cmake --preset linux
 cmake --build build/linux
 ```
 
+The packages for Linux x86_64 (also the Steam Deck) and for the PortMaster handhelds (aarch64,
+armhf) are built in Docker on Debian 11 (glibc 2.31, GCC 10, SDL2 2.0.14), so that they run on old
+firmwares too; libstdc++ and libgcc are linked statically, only glibc and SDL2 are needed on the
+device. Debian 11 has left the mirrors: the image takes its packages from snapshot.debian.org
+(`tools/docker/linux.Dockerfile`). arm64 runs natively on Apple silicon, armhf and x86_64 under
+emulation.
+
+```bash
+tools/build-linux.sh                        # arm64, armhf and x86_64: build/linux-ARCH
+GHG_SCRIPTS="signin_new pause_menu" tools/build-linux.sh arm64   # and some test scripts in the container
+```
+
 ## Windows (MinGW-w64 cross build)
 
 Needs the `x86_64-w64-mingw32` cross compiler and the SDL2 MinGW development package
 (`SDL2-devel-<version>-mingw`). `GHG_SDL2_MINGW` points at its `x86_64-w64-mingw32` directory; the
 preset uses it as `GHG_SDL2_ROOT`, so SDL2's own CMake config is not needed (the 2.30.10 package
 ships a broken one). The executable is linked statically against the GCC runtime; `SDL2.dll` is
-copied next to it.
+copied next to it. It is a window program: started from a console it prints there, redirected
+output goes to the file.
 
 ```bash
 export GHG_SDL2_MINGW=/path/to/SDL2-2.30.10/x86_64-w64-mingw32
@@ -65,19 +78,38 @@ wine build/windows-mingw/gearhead-garage.exe --data /path/to/the/installed/game
 
 ## Miyoo Mini
 
-In Docker with the `aemiii91/miyoomini-toolchain` image (GCC 8.3, CMake 3.13). The image has only
-SDL 1.2, so for now only `cxx-check` is built; when the `arm32v7/debian:bullseye-slim` image is
-present, the script also runs it under ARMv7 emulation. The other sources can be compiled
-(without SDL) with `tools/docker/syntax-check.sh`.
+In Docker with the `aemiii91/miyoomini-toolchain` image (GCC 8.3, CMake 3.13), which has SDL 1.2:
+the game uses its own SDL 1.2 platform (`GHG_PLATFORM=sdl12`, `src/platform/sdl12_platform.cpp`)
+with the device's buttons as a game controller without sticks (`GHG_SDL12_MIYOO`; the keys OnionOS's
+SDL gives them). The screen is the game's 640x480; `screen_rotate=180` turns the picture if a
+firmware shows it upside down. With the `arm32v7/debian:bullseye-slim` image the script runs the
+unit tests, and with `GHG_SCRIPTS` test scripts, under ARMv7 emulation (SDL's dummy drivers).
 
 ```bash
 tools/build-miyoo-mini.sh
+GHG_DEVICE=pad GHG_SCRIPTS="signin_new pause_menu pad_dpad" tools/build-miyoo-mini.sh
 ```
+
+## Packages
+
+`tools/package.sh` makes the packages for the players in `dist/` from the builds above (each with
+the program, README.txt, LICENSE and an empty `data` folder for the game):
+
+| Package | From | Inside |
+| --- | --- | --- |
+| `gearhead-garage-windows-x86_64.zip` | `build/windows-mingw` | `gearhead-garage\`: the exe, SDL2.dll |
+| `gearhead-garage-macos.zip` | `build/macos` | `Gearhead Garage.app` with Homebrew's SDL2, signed ad hoc |
+| `gearhead-garage-linux-x86_64.tar.gz` | `build/linux-x86_64` | `gearhead-garage/` (needs the system's SDL2) |
+| `gearhead-garage-portmaster.zip` | `build/linux-arm64`, `build/linux-armhf` | `Gearhead Garage.sh`, `gearheadgarage/` with both programs and port.json |
+| `gearhead-garage-miyoo-mini.zip` | `build/miyoo-mini` | `App/GearheadGarage/` for OnionOS (launch.sh, config.json) |
+
+The CI (`.github/workflows/build.yml`) builds them all and attaches them to a GitHub Release when a
+`v*` tag is pushed.
 
 ## Not set up yet
 
-The `vita` and `switch` presets expect `VITASDK` and `DEVKITPRO`; PortMaster (aarch64/armhf),
-Steam Deck and Android come next.
+Android (NDK), PS Vita (VitaSDK) and Nintendo Switch (devkitPro): the toolchains are not installed
+here. The `vita` and `switch` presets expect `VITASDK` and `DEVKITPRO`.
 
 ## Test scripts
 
