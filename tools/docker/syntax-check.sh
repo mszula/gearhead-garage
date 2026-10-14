@@ -4,7 +4,7 @@
 SRC="$1"; CXX="$2"; shift 2
 fail=0
 for f in $(cd "$SRC" && find src -name '*.cpp' | sort); do
-	case "$f" in src/platform/sdl2_platform.cpp | src/main.cpp) continue ;; esac
+	case "$f" in src/platform/sdl2_platform.cpp | src/platform/gl_context_*.cpp | src/main.cpp) continue ;; esac
 	if ! "$CXX" -std=c++17 -fsyntax-only -Wall -Wextra "$@" \
 		-I"$SRC/src" -DGHG_VERSION='"check"' "$SRC/$f" 2>"/tmp/err.txt"; then
 		echo "FAILED $f"; head -20 /tmp/err.txt; fail=1
