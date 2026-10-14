@@ -3,15 +3,26 @@
 #ifndef GEARHEAD_RENDERER3D_H
 #define GEARHEAD_RENDERER3D_H
 
+#include <memory>
+
 #include "game/base.h"
 #include "game/cardata.h"
 #include "game/math3d.h"
 #include "core/perf.h"
+#include "render/lighting.h"
 #include "render/rasterizer.h"
 
 namespace Gearhead {
 
 class Gfx;
+
+/**
+ * lighting=enhanced and photo=raytraced: how a surface under the gloss layer shines (reflectance at
+ * normal incidence, and 1 for a metal that tints its reflection). The original's materials say
+ * nothing of it, so this goes by what they are: the paint (@p paint) and glass a clear coat, bright
+ * neutral grey chrome, worn and scrap parts not at all, everything else a little.
+ */
+void glossSurface(const Material3D *m, const Material3D *paint, float &reflect, float &metal);
 
 struct Light3D {
 	enum Type {
@@ -27,11 +38,27 @@ struct Light3D {
 };
 
 /**
+ * The optional graphics settings (docs/GRAPHICS.md), read by Renderer3D::init(); the defaults
+ * draw the original's look exactly
+ */
+struct GraphicsOptions {
+	enum Antialiasing {
+		kAAOff,          ///< antialiasing=off
+		kAASupersample,  ///< antialiasing=ssaa: 2x2 samples a pixel, box filtered
+		kAAMultisample   ///< antialiasing=msaa: 4x MSAA on the GPU (else ssaa)
+	};
+	Antialiasing antialiasing = kAAOff;
+	Render::TextureFilter textureFilter = Render::kFilterOriginal; ///< texture_filter
+	bool enhancedLighting = false;                                 ///< lighting=enhanced (GPU)
+};
+
+/**
  * Software 3D device modelled on the VMech video drivers (docs/logic/alibi_api.md):
  * the driver transforms and lights on the CPU (ambient + directional + point
  * lights with linear fall-off, vertex colour added), culls with the stored
  * face normals and defers translucent polygons, sorted back to front.
- * Rasterisation (Z buffer, texture MODULATE, blending) is done by Render::Rasterizer.
+ * Rasterisation (Z buffer, texture MODULATE, blending) is done by Render::Rasterizer,
+ * or on the GPU (setting renderer=gles2 in builds with GHG_GLES2, docs/GLES2.md).
  */
 class Renderer3D {
 public:
@@ -54,10 +81,25 @@ public:
 
 	/**
 	 * DrawMesh: @p materials holds one material per polygon (nullptr = skip);
-	 * @p vertexColours optionally replaces the vertex colours (the gloss pass writes them)
+	 * @p vertexColours optionally replaces the vertex colours (the gloss pass writes them).
+	 * lighting=enhanced: @p under, for a gloss mesh, the materials of the mesh it copies polygon
+	 * for polygon (they tell paint, glass and chrome apart)
 	 */
 	void drawMesh(const Mesh3D &mesh, const Mat4 &world, const std::vector<const Material3D *> &materials,
-	              const std::vector<Vec3> *vertexColours = nullptr);
+	              const std::vector<Vec3> *vertexColours = nullptr, const std::vector<const Material3D *> *under = nullptr);
+	/**
+	 * lighting=enhanced: the next drawMesh() calls draw the gloss layer per pixel, the original's
+	 * pow(N.L, @p exponent) * @p scale (at most @p maxValue) from a point light at @p lightWorld
+	 * (CarGloss_mesh computes it per vertex), with a highlight and a reflection of the workshop on
+	 * shiny surfaces (@p paint is the car paint). Nothing changes without enhanced lighting.
+	 */
+	void setGloss(const Vec3 &lightWorld, float exponent, float scale, float maxValue, const Material3D *paint);
+	void clearGloss() { _gloss = false; }
+	/**
+	 * lighting=enhanced: a soft shadow on the floor under the box @p bmin..@p bmax (world space,
+	 * y up), fading out as the camera comes down to the floor; nothing otherwise
+	 */
+	void drawContactShadow(const Vec3 &bmin, const Vec3 &bmax);
 	/**
 	 * SpriteGroup render + Billboard_draw: a screen-aligned
 	 * quad around the projected @p pos whose half size is @p halfSize world units
@@ -79,6 +121,10 @@ public:
 	int trianglesDrawn() const { return _triangles; }
 	/** Threads of the rasteriser (0: as many as the CPU has, at most 4) */
 	void setThreads(int threads);
+	/** The views are drawn on the GPU (else by the software rasteriser) */
+	bool usesGPU() const { return _gpu != nullptr; }
+	/** The graphics options in effect (after the fallbacks of what the renderer cannot do) */
+	const GraphicsOptions &options() const { return _options; }
 
 private:
 	struct Vert {
@@ -90,15 +136,32 @@ private:
 		Vert v[3];
 		const Material3D *mat;
 		float depth;
+		bool sprite = false; ///< drawScreenQuad: textures without mipmaps
+		int lit = -1;        ///< lighting=enhanced, deferred: its entry in _litTris
+	};
+	/** lighting=enhanced: the per-pixel lighting of a deferred triangle */
+	struct LitTri {
+		Render::LitVertex v[3];
+		int lighting; ///< in _lightingList
 	};
 
 	Vec3 light(const Vec3 &p, const Vec3 &n, const Vec3 &base, bool unlit,
 	           const std::vector<Light3D> &objLights) const;
 	/** Draws an opaque triangle (or a deferred one when its turn comes) */
 	void emit(const Tri &t);
-	void draw(const Tri &t, bool depthTest);
+	/** With @p lit and @p lighting: lit per pixel (lighting=enhanced on the GPU) */
+	void draw(const Tri &t, bool depthTest, const Render::LitVertex *lit = nullptr, const Render::Lighting *lighting = nullptr);
+
+	struct Gpu;
+	/** Binds the GPU's context (until endFrame()) */
+	Gpu *gpu();
+
+	/** Reads the graphics settings into _options (unknown values: a warning and the default) */
+	void readOptions();
 
 	Render::Rasterizer _raster;
+	std::unique_ptr<Gpu> _gpu;  ///< the GPU renderer, or none
+	GraphicsOptions _options;
 	Rect _viewport;
 	Mat4 _view;
 	Vec3 _cameraPos;
@@ -108,6 +171,15 @@ private:
 	std::vector<Tri> _deferred;
 	int _triangles;
 	Stopwatch _viewClock, _viewCpu;  ///< since beginFrame()
+	// lighting=enhanced
+	std::vector<LitTri> _litTris;              ///< of the deferred triangles
+	std::vector<Render::Lighting> _lightingList;
+	bool _gloss = false;
+	Vec3 _glossLight;
+	float _glossParams[3] = {};
+	const Material3D *_glossPaint = nullptr;
+	Material3D _shadowMaterial;
+	Vec3 _clearColour; ///< of beginFrame() (the shadow darkens it)
 };
 
 } // End of namespace Gearhead

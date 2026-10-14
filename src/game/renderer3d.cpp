@@ -2,12 +2,33 @@
 
 #include <thread>
 
+#include "core/config.h"
 #include "game/base.h"
 #include "game/detection.h"
 #include "game/gfx.h"
 #include "game/renderer3d.h"
+#ifdef GHG_GLES2
+#include "platform/gl_context.h"
+#include "render/gles2/gles2_device.h"
+#endif
 
 namespace Gearhead {
+
+/** The GPU renderer (docs/GLES2.md): a GL context of its own and the device that draws in it */
+struct Renderer3D::Gpu {
+#ifdef GHG_GLES2
+	std::unique_ptr<Platform::GLContext> context;
+	Render::GLES2Device device;
+
+	Gpu() : device(kScreenWidth, kScreenHeight) {}
+	~Gpu() {
+		if (context && context->makeCurrent()) {
+			device.release();
+			context->restore();
+		}
+	}
+#endif
+};
 
 Renderer3D::Renderer3D() : _raster(kScreenWidth, kScreenHeight), _zoom(1.0f), _aspect(1.0f), _far(1000.0f), _triangles(0) {
 }
@@ -15,9 +36,106 @@ Renderer3D::Renderer3D() : _raster(kScreenWidth, kScreenHeight), _zoom(1.0f), _a
 Renderer3D::~Renderer3D() {
 }
 
+void Renderer3D::readOptions() {
+	Core::Config &cfg = Core::config();
+	cfg.registerDefault("antialiasing", std::string("off"));
+	cfg.registerDefault("texture_filter", std::string("original"));
+	cfg.registerDefault("lighting", std::string("original"));
+	_options = GraphicsOptions();
+	const std::string aa = cfg.get("antialiasing"), filter = cfg.get("texture_filter"), lighting = cfg.get("lighting");
+	if (aa == "ssaa")
+		_options.antialiasing = GraphicsOptions::kAASupersample;
+	else if (aa == "msaa")
+		_options.antialiasing = GraphicsOptions::kAAMultisample;
+	else if (aa != "off")
+		warning("Unknown antialiasing \"%s\" (off, ssaa or msaa)", aa.c_str());
+	if (filter == "trilinear")
+		_options.textureFilter = Render::kFilterTrilinear;
+	else if (filter == "anisotropic")
+		_options.textureFilter = Render::kFilterAnisotropic;
+	else if (filter != "original")
+		warning("Unknown texture_filter \"%s\" (original, trilinear or anisotropic)", filter.c_str());
+	if (lighting == "enhanced")
+		_options.enhancedLighting = true;
+	else if (lighting != "original")
+		warning("Unknown lighting \"%s\" (original or enhanced)", lighting.c_str());
+}
+
 bool Renderer3D::init(const PixelFormat &format) {
 	// The rasteriser draws RGB565, the format of the screen
-	return format == PixelFormat::createFormatRGB565();
+	if (format != PixelFormat::createFormatRGB565())
+		return false;
+	// renderer: software (the default and the reference) or gles2 (the GPU, where the build has it)
+	Core::Config &cfg = Core::config();
+	cfg.registerDefault("renderer", std::string("software"));
+	readOptions();
+	const std::string which = cfg.get("renderer");
+	if (which == "gles2") {
+#ifdef GHG_GLES2
+		std::string why;
+		std::unique_ptr<Gpu> g(new Gpu());
+		g->context.reset(Platform::GLContext::create(why));
+		if (g->context && !g->context->makeCurrent())
+			why = "cannot make the GL context current";
+		else if (g->context) {
+			const Platform::GLContext::Api api = g->context->api();
+			const Render::GLES2Device::Api dapi = api == Platform::GLContext::kApiES2 ? Render::GLES2Device::kApiES2
+			                                    : api == Platform::GLContext::kApiGL21 ? Render::GLES2Device::kApiGL21
+			                                                                          : Render::GLES2Device::kApiGLCore;
+			const Render::GLES2Device::Antialiasing aa =
+				_options.antialiasing == GraphicsOptions::kAAMultisample ? Render::GLES2Device::kAAMultisample
+				: _options.antialiasing == GraphicsOptions::kAASupersample ? Render::GLES2Device::kAASupersample
+				                                                            : Render::GLES2Device::kAAOff;
+			g->device.setOptions(aa, _options.textureFilter, _options.enhancedLighting);
+			const bool ok = g->device.init(Platform::GLContext::getProc, dapi);
+			if (!ok)
+				why = g->device.error();
+			g->context->restore();
+			if (ok) {
+				// What the GPU can do of the graphics options (a warning when it is less)
+				if (!g->device.note().empty())
+					warning("Graphics on the GPU: %s", g->device.note().c_str());
+				const Render::GLES2Device::Antialiasing got = g->device.antialiasing();
+				_options.antialiasing = got == Render::GLES2Device::kAAMultisample ? GraphicsOptions::kAAMultisample
+				                      : got == Render::GLES2Device::kAASupersample ? GraphicsOptions::kAASupersample
+				                                                                    : GraphicsOptions::kAAOff;
+				_options.textureFilter = g->device.textureFilter();
+				_options.enhancedLighting = _options.enhancedLighting && g->device.canLight();
+				debugC(1, kDebugGraphics, "3D views on the GPU: %s", g->device.describe().c_str());
+				_gpu = std::move(g);
+				return true;
+			}
+		}
+		warning("renderer=gles2: %s; the views are drawn by the software rasteriser", why.c_str());
+#else
+		warning("renderer=gles2: this build has no GPU renderer (GHG_GLES2=ON); the views are drawn by the software rasteriser");
+#endif
+	} else if (which != "software") {
+		warning("Unknown renderer \"%s\" (software or gles2)", which.c_str());
+	}
+	// The software rasteriser: supersampling for both kinds of antialiasing, trilinear for both filters
+	if (_options.antialiasing == GraphicsOptions::kAAMultisample) {
+		warning("antialiasing=msaa needs the GPU renderer (renderer=gles2); the software rasteriser uses ssaa");
+		_options.antialiasing = GraphicsOptions::kAASupersample;
+	}
+	if (_options.enhancedLighting) {
+		warning("lighting=enhanced needs the GPU renderer (renderer=gles2); the software rasteriser keeps the original lighting");
+		_options.enhancedLighting = false;
+	}
+	_raster.setSupersample(_options.antialiasing == GraphicsOptions::kAAOff ? 1 : 2);
+	_raster.setTextureFilter(_options.textureFilter);
+	if (_options.antialiasing != GraphicsOptions::kAAOff || _options.textureFilter != Render::kFilterOriginal)
+		debugC(1, kDebugGraphics, "Rasteriser: %s, %s textures", _raster.supersample() > 1 ? "2x2 supersampling" : "no antialiasing",
+		       _options.textureFilter == Render::kFilterOriginal ? "original" : "trilinear");
+	return true;
+}
+
+Renderer3D::Gpu *Renderer3D::gpu() {
+#ifdef GHG_GLES2
+	if (_gpu)
+		_gpu->context->makeCurrent();
+#endif
+	return _gpu.get();
 }
 
 void Renderer3D::setThreads(int threads) {
@@ -32,7 +150,14 @@ void Renderer3D::beginFrame(const Rect &viewport, const Vec3 &clearColour) {
 	_viewCpu = Stopwatch(true);
 	_deferred.clear();
 	_triangles = 0;
+	_clearColour = clearColour;
 	setViewport(viewport);
+#ifdef GHG_GLES2
+	if (Gpu *g = gpu()) {
+		g->device.clear(clearColour.x, clearColour.y, clearColour.z);
+		return;
+	}
+#endif
 	_raster.clear(clearColour.x, clearColour.y, clearColour.z);
 }
 
@@ -40,6 +165,12 @@ void Renderer3D::setViewport(const Rect &viewport) {
 	// The deferred polygons belong to the current viewport and camera
 	flushTranslucent();
 	_viewport = viewport;
+#ifdef GHG_GLES2
+	if (Gpu *g = gpu()) {
+		g->device.setViewport(viewport.left, viewport.top, viewport.right, viewport.bottom);
+		return;
+	}
+#endif
 	_raster.setViewport(viewport.left, viewport.top, viewport.right, viewport.bottom);
 }
 
@@ -53,6 +184,12 @@ void Renderer3D::setCamera(const Mat4 &cameraWorld, float zoom, float nearZ, flo
 	_zoom = zoom;
 	_far = farZ;
 	(void)nearZ;
+#ifdef GHG_GLES2
+	if (Gpu *g = gpu()) {
+		g->device.setProjection(zoom, _aspect, farZ);
+		return;
+	}
+#endif
 	_raster.setProjection(zoom, _aspect, farZ);
 }
 Vec3 Renderer3D::light(const Vec3 &p, const Vec3 &n, const Vec3 &base, bool unlit,
@@ -80,8 +217,89 @@ Vec3 Renderer3D::light(const Vec3 &p, const Vec3 &n, const Vec3 &base, bool unli
 	return Vec3(std::min(lit.x, 1.0f), std::min(lit.y, 1.0f), std::min(lit.z, 1.0f));
 }
 
+void glossSurface(const Material3D *m, const Material3D *paint, float &reflect, float &metal) {
+	reflect = metal = 0.0f;
+	if (!m)
+		return;
+	for (int c = 0; c < 3; c++)
+		if (m == conditionMaterial(c) || m == conditionHighlight(c))
+			return;
+	if (m == paint || m->translucent() || m->texture) {
+		reflect = 0.05f;
+		return;
+	}
+	const float hi = std::max(m->color.x, std::max(m->color.y, m->color.z));
+	const float lo = std::min(m->color.x, std::min(m->color.y, m->color.z));
+	if (hi >= 0.6f && hi - lo <= 0.15f * hi) {
+		reflect = 0.6f;
+		metal = 1.0f;
+		return;
+	}
+	reflect = 0.04f;
+}
+
+void Renderer3D::setGloss(const Vec3 &lightWorld, float exponent, float scale, float maxValue, const Material3D *paint) {
+	if (!_options.enhancedLighting)
+		return;
+	_gloss = true;
+	_glossLight = lightWorld;
+	_glossParams[0] = exponent;
+	_glossParams[1] = scale;
+	_glossParams[2] = maxValue;
+	_glossPaint = paint;
+}
+
+void Renderer3D::drawContactShadow(const Vec3 &bmin, const Vec3 &bmax) {
+	if (!_options.enhancedLighting || !_gpu)
+		return;
+	// Fades out as the camera comes down to the floor (from below it would darken the car)
+	const float height = std::max(bmax.y - bmin.y, 0.001f);
+	const float fade = std::min(1.0f, std::max(0.0f, (_cameraPos.y - bmin.y) / height - 0.15f));
+	if (fade <= 0.01f)
+		return;
+	// Opaque (it darkens the cleared background, as stored, which is all there is under it) and
+	// without depth writes: the car drawn next covers it
+	_shadowMaterial.name = "ContactShadow";
+	_shadowMaterial.shadeColor = 0;
+	_shadowMaterial.blendSrc = Render::kOne;
+	_shadowMaterial.blendDst = Render::kZero;
+	_shadowMaterial.flags = Material3D::kFlagTwoSided | Material3D::kFlagTranslucent;
+	Render::Lighting shadow;
+	shadow.shadow = true;
+	const int ri = (int)(std::min(1.0f, std::max(0.0f, _clearColour.x)) * 255.0f);
+	const int gi = (int)(std::min(1.0f, std::max(0.0f, _clearColour.y)) * 255.0f);
+	const int bi = (int)(std::min(1.0f, std::max(0.0f, _clearColour.z)) * 255.0f);
+	const Vec3 background((ri >> 3) / 31.0f, (gi >> 2) / 63.0f, (bi >> 3) / 31.0f);
+	// A little larger than the car, on the floor under it
+	const float cx = (bmin.x + bmax.x) * 0.5f, cz = (bmin.z + bmax.z) * 0.5f;
+	const float hx = (bmax.x - bmin.x) * 0.5f * 1.35f, hz = (bmax.z - bmin.z) * 0.5f * 1.35f;
+	const Vec3 corner[4] = { Vec3(cx - hx, bmin.y, cz - hz), Vec3(cx + hx, bmin.y, cz - hz), Vec3(cx + hx, bmin.y, cz + hz),
+	                         Vec3(cx - hx, bmin.y, cz + hz) };
+	static const float kUV[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
+	static const int kIdx[2][3] = { { 0, 1, 2 }, { 0, 2, 3 } };
+	for (int k = 0; k < 2; k++) {
+		Tri t;
+		t.mat = &_shadowMaterial;
+		t.depth = 0.0f;
+		Render::LitVertex lv[3];
+		for (int j = 0; j < 3; j++) {
+			const int i = kIdx[k][j];
+			Vert &o = t.v[j];
+			o.pos = _view.transformPoint(corner[i]);
+			o.u = kUV[i][0];
+			o.v = kUV[i][1];
+			o.r = background.x;
+			o.g = background.y;
+			o.b = background.z;
+			o.a = 1.0f;
+			lv[j] = Render::LitVertex{ corner[i].x, corner[i].y, corner[i].z, 0, 1, 0, 0, 0, 0, 0.45f * fade, 0 };
+		}
+		draw(t, true, lv, &shadow);
+	}
+}
+
 void Renderer3D::drawMesh(const Mesh3D &mesh, const Mat4 &world, const std::vector<const Material3D *> &materials,
-                          const std::vector<Vec3> *vertexColours) {
+                          const std::vector<Vec3> *vertexColours, const std::vector<const Material3D *> *under) {
 	const Mat4 inv = world.inverse();
 	const Mat4 mv = world * _view;
 	const Vec3 eye = inv.transformPoint(_cameraPos);
@@ -92,6 +310,64 @@ void Renderer3D::drawMesh(const Mesh3D &mesh, const Mat4 &world, const std::vect
 		objLights[i].position = inv.transformPoint(_lights[i].position);
 		objLights[i].direction = inv.transformDir(_lights[i].direction);
 	}
+
+	// lighting=enhanced on the GPU: the Gouraud-lit polygons (and the gloss layer) lit per pixel
+	// by the same lights; flat and unlit ones stay as they are. The original lights in object
+	// space; where the world matrix is rigid (every car mesh) world space gives the same light and
+	// one set of lights for the whole view.
+	const bool perPixel = _options.enhancedLighting && _gpu && objLights.size() <= 2;
+	Render::Lighting pixelLight;
+	int pixelLightIndex = -1; ///< in _lightingList, once a deferred triangle needs it
+	bool worldSpace = false;
+	std::vector<MeshVertex> worldVerts;
+	if (perPixel) {
+		worldSpace = true;
+		for (int r = 0; r < 3 && worldSpace; r++)
+			for (int c = 0; c < 3 && worldSpace; c++)
+				worldSpace = std::fabs(world.row(r).dot(world.row(c)) - (r == c ? 1.0f : 0.0f)) < 1.0e-4f;
+		if (worldSpace) {
+			worldVerts.resize(mesh.vertices.size());
+			for (uint i = 0; i < mesh.vertices.size(); i++) {
+				worldVerts[i] = mesh.vertices[i];
+				worldVerts[i].pos = world.transformPoint(mesh.vertices[i].pos);
+				worldVerts[i].normal = world.transformDir(mesh.vertices[i].normal);
+			}
+		}
+		const std::vector<Light3D> &ls = worldSpace ? _lights : objLights;
+		pixelLight.lights = (int)ls.size();
+		for (uint i = 0; i < ls.size(); i++) {
+			const Light3D &l = ls[i];
+			const bool point = l.type != Light3D::kDirectional;
+			const Vec3 &p = point ? l.position : l.direction;
+			pixelLight.lightPos[i][0] = p.x;
+			pixelLight.lightPos[i][1] = p.y;
+			pixelLight.lightPos[i][2] = p.z;
+			pixelLight.lightPos[i][3] = point ? 1.0f : 0.0f;
+			pixelLight.lightColour[i][0] = l.colour.x;
+			pixelLight.lightColour[i][1] = l.colour.y;
+			pixelLight.lightColour[i][2] = l.colour.z;
+			pixelLight.lightK[i][0] = l.k1;
+			pixelLight.lightK[i][1] = l.k2;
+		}
+		const Vec3 e = worldSpace ? _cameraPos : eye;
+		pixelLight.eye[0] = e.x;
+		pixelLight.eye[1] = e.y;
+		pixelLight.eye[2] = e.z;
+		// Column-major object to world rotation: the rows of the (row-vector) world matrix
+		for (int r = 0; r < 3; r++)
+			for (int c = 0; c < 3; c++)
+				pixelLight.toWorld[r * 3 + c] = worldSpace ? (r == c ? 1.0f : 0.0f) : world.m[r * 4 + c];
+		if (_gloss) {
+			const Vec3 g = worldSpace ? _glossLight : inv.transformPoint(_glossLight);
+			pixelLight.gloss = true;
+			pixelLight.glossLight[0] = g.x;
+			pixelLight.glossLight[1] = g.y;
+			pixelLight.glossLight[2] = g.z;
+			for (int i = 0; i < 3; i++)
+				pixelLight.glossParams[i] = _glossParams[i];
+		}
+	}
+	const std::vector<MeshVertex> &litVerts = worldSpace ? worldVerts : mesh.vertices;
 
 	// Gouraud colours and view-space positions per vertex
 	const uint nv = mesh.vertices.size();
@@ -114,6 +390,52 @@ void Renderer3D::drawMesh(const Mesh3D &mesh, const Mat4 &world, const std::vect
 			continue;
 
 		const bool unlitFlag = m->flags & Material3D::kFlagUnlit;
+		if (perPixel && (_gloss || (m->shadeColor == 2 && !unlitFlag))) {
+			// lighting=enhanced: the corners carry what the light needs, the GPU lights each pixel
+			Tri t;
+			t.mat = m;
+			t.depth = 0.0f;
+			LitTri lt;
+			lt.lighting = -1;
+			float reflect = 0.0f, metal = 0.0f;
+			Vec3 tint(1, 1, 1);
+			if (_gloss) {
+				const Material3D *u = under && k < under->size() ? (*under)[k] : nullptr;
+				glossSurface(u, _glossPaint, reflect, metal);
+				if (u && !u->texture)
+					tint = u->color;
+			}
+			for (int j = 0; j < 3; j++) {
+				const int vi = poly.v[j];
+				const MeshVertex &mv0 = litVerts[vi];
+				Vert &v = t.v[j];
+				v.pos = view[vi];
+				v.u = poly.uv[j][0];
+				v.v = poly.uv[j][1];
+				const Vec3 c = _gloss ? tint : (m->texture ? Vec3(1, 1, 1) : m->color);
+				v.r = c.x;
+				v.g = c.y;
+				v.b = c.z;
+				v.a = m->shadeAlpha == 1 ? m->alpha : (m->shadeAlpha == 2 ? mv0.alpha : 1.0f);
+				t.depth = std::max(t.depth, v.pos.z);
+				const Vec3 e = _gloss ? Vec3() : (vertexColours ? (*vertexColours)[vi] : mv0.colour) + _ambient;
+				lt.v[j] = Render::LitVertex{ mv0.pos.x, mv0.pos.y, mv0.pos.z, mv0.normal.x, mv0.normal.y, mv0.normal.z,
+				                             e.x, e.y, e.z, reflect, metal };
+			}
+			if (m->translucent()) {
+				if (pixelLightIndex < 0) {
+					_lightingList.push_back(pixelLight);
+					pixelLightIndex = (int)_lightingList.size() - 1;
+				}
+				lt.lighting = pixelLightIndex;
+				_litTris.push_back(lt);
+				t.lit = (int)_litTris.size() - 1;
+				_deferred.push_back(t);
+			} else {
+				draw(t, true, lt.v, &pixelLight);
+			}
+			continue;
+		}
 		Vec3 cols[3];
 		if (m->shadeColor == 0) {
 			cols[0] = cols[1] = cols[2] = Vec3(1, 1, 1);
@@ -211,6 +533,7 @@ void Renderer3D::drawScreenQuad(const Rect &r, float u0, float v0, float u1, flo
 		Tri t;
 		t.mat = mat;
 		t.depth = z;
+		t.sprite = true;
 		for (int j = 0; j < 3; j++) {
 			const int *cn = kCorner[kIdx[k][j]];
 			Vert &o = t.v[j];
@@ -229,7 +552,7 @@ void Renderer3D::drawScreenQuad(const Rect &r, float u0, float v0, float u1, flo
 	}
 }
 
-void Renderer3D::draw(const Tri &t, bool depthTest) {
+void Renderer3D::draw(const Tri &t, bool depthTest, const Render::LitVertex *lit, const Render::Lighting *lighting) {
 	const Material3D *m = t.mat;
 	Render::Texture tex;
 	Render::DrawState st;
@@ -240,6 +563,9 @@ void Renderer3D::draw(const Tri &t, bool depthTest) {
 		tex.bilinear = t3->flags & 1;
 		tex.clampU = t3->flags & 4;
 		tex.clampV = t3->flags & 8;
+		tex.id = t3->id;
+		tex.version = t3->version;
+		tex.mipmaps = !t.sprite;
 		st.texture = &tex;
 	}
 	st.blendSrc = m->blendSrc;
@@ -251,11 +577,28 @@ void Renderer3D::draw(const Tri &t, bool depthTest) {
 		const Vert &s = t.v[j];
 		v[j] = Render::Vertex{ s.pos.x, s.pos.y, s.pos.z, s.u, s.v, s.r, s.g, s.b, s.a };
 	}
-	_raster.drawTriangle(v[0], v[1], v[2], st);
 	_triangles++;
+#ifdef GHG_GLES2
+	if (Gpu *g = gpu()) {
+		if (lit && lighting)
+			g->device.drawLitTriangle(v, lit, st, *lighting);
+		else
+			g->device.drawTriangle(v[0], v[1], v[2], st);
+		return;
+	}
+#else
+	(void)lit;
+	(void)lighting;
+#endif
+	_raster.drawTriangle(v[0], v[1], v[2], st);
 }
 
 void Renderer3D::emit(const Tri &t) {
+	if (t.lit >= 0) {
+		const LitTri &lt = _litTris[t.lit];
+		draw(t, true, lt.v, &_lightingList[lt.lighting]);
+		return;
+	}
 	draw(t, true);
 }
 
@@ -268,16 +611,33 @@ void Renderer3D::flushTranslucent() {
 	for (uint i = 0; i < order.size(); i++)
 		emit(*order[i]);
 	_deferred.clear();
+	_litTris.clear();
+	_lightingList.clear();
 }
 
 void Renderer3D::endFrame(Gfx &gfx) {
 	flushTranslucent();
-	_raster.finish();
 	Surface &front = gfx.front();
 	Rect r = _viewport;
 	r.clip(Rect(kScreenWidth, kScreenHeight));
-	for (int y = r.top; y < r.bottom; y++)
-		memcpy(front.getBasePtr(r.left, y), _raster.pixels() + y * kScreenWidth + r.left, r.width() * 2);
+#ifdef GHG_GLES2
+	if (Gpu *g = gpu()) {
+		// The readback: the GPU finishes the view, the game draws over it and reads it like any page
+		if (r.isValidRect() && !r.isEmpty())
+			g->device.read(r.left, r.top, r.right, r.bottom, (uint16 *)front.getBasePtr(r.left, r.top), front.pitch);
+		else
+			g->device.read(0, 0, 0, 0, nullptr, 0);
+		g->context->restore();
+		perf().view3d.add(_viewClock.ms());
+		perf().view3dCpu.add(_viewCpu.ms());
+		return;
+	}
+#endif
+	// The viewport into the page (with supersampling, each pixel the average of its samples)
+	if (r.isValidRect() && !r.isEmpty())
+		_raster.resolve(r.left, r.top, r.right, r.bottom, (uint16 *)front.getBasePtr(r.left, r.top), front.pitch);
+	else
+		_raster.finish();
 	perf().view3d.add(_viewClock.ms());
 	perf().view3dCpu.add(_viewCpu.ms());
 }

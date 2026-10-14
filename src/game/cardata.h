@@ -25,8 +25,9 @@ struct Texture3D {
 	uint32 flags = 1;              ///< TEX_FLAGS: bit0 bilinear, bit2/3 clamp U/V
 	std::vector<byte> rgba;      ///< size * size * 4, top row first
 	uint32 version = 0;            ///< bumped whenever the pixels change (for a renderer that keeps copies)
+	const uint32 id;               ///< unique in the run (with version: which copy a renderer has)
 
-	Texture3D() {}
+	Texture3D();
 	Texture3D(const Texture3D &) = delete;
 	Texture3D &operator=(const Texture3D &) = delete;
 	void create(int sz);

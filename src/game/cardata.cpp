@@ -13,6 +13,11 @@ namespace Gearhead {
 
 // ---------------------------------------------------------------- Texture3D
 
+static uint32 g_nextTextureId = 0;
+
+Texture3D::Texture3D() : id(++g_nextTextureId) {
+}
+
 void Texture3D::create(int sz) {
 	size = sz;
 	rgba.resize(sz * sz * 4);

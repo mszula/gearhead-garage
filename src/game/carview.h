@@ -6,6 +6,10 @@
 #include "game/math3d.h"
 #include "game/ui.h"
 
+namespace Render {
+struct RtScene;
+}
+
 namespace Gearhead {
 
 class CarInstance;
@@ -52,6 +56,12 @@ public:
 	 * pass) in @p viewport with the current camera; the caller ends the frame
 	 */
 	void renderScene(const Rect &viewport, const Vec3 &clearColour);
+	/**
+	 * photo=raytraced: what renderScene() draws (the meshes shown, their materials, the camera and
+	 * its light) in world space for the ray tracer (render/raytracer.h), the gloss layer as the
+	 * shine of the surfaces under it, and a floor under the car
+	 */
+	void buildRayScene(Render::RtScene &scene, const Rect &viewport, const Vec3 &clearColour) const;
 
 	/** Ray through a screen point (Ray_fromScreen), in car space */
 	void pickRay(const Point &p, Vec3 &origin, Vec3 &dir) const;

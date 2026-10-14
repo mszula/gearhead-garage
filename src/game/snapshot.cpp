@@ -17,6 +17,7 @@
 #include "game/snapshot.h"
 #include "game/sound.h"
 #include "platform/fs.h"
+#include "render/raytracer.h"
 
 namespace Gearhead {
 
@@ -93,6 +94,12 @@ CameraTool::~CameraTool() {
 
 void CameraTool::init() {
 	Resources *res = g_engine->_res;
+	// photo: original (the 3D view's picture) or raytraced (docs/GRAPHICS.md), photo_samples a pixel
+	Core::config().registerDefault("photo", std::string("original"));
+	Core::config().registerDefault("photo_samples", 16);
+	const std::string photo = Core::config().get("photo");
+	if (photo != "original" && photo != "raytraced")
+		warning("Unknown photo \"%s\" (original or raytraced)", photo.c_str());
 	setCursor("Pointers\\camera.tga");
 	// Overlays\MekadaLogo.tga (128x213) becomes a 256x256 texture drawn at half size, (5,5)-(69,111)
 	const Surface *img = res->getImage("Overlays\\MekadaLogo.tga");
@@ -119,7 +126,62 @@ void CameraTool::flashWhite() {
 	gfx->present();
 }
 
+void CameraTool::showPicture(const std::vector<float> &rgb) {
+	Gfx *gfx = g_engine->_gfx;
+	Surface &front = gfx->front();
+	// 4x4 ordered dither into the 16-bit page (like the hardware of the time), so that the smooth
+	// shades of the ray tracer do not break into bands
+	for (int y = 0; y < kScreenHeight; y++) {
+		uint16 *row = (uint16 *)front.getBasePtr(0, y);
+		for (int x = 0; x < kScreenWidth; x++) {
+			const int bx = x & 1, by = y & 1, cx = (x >> 1) & 1, cy = (y >> 1) & 1;
+			const float t = (float)(4 * (2 * bx + 3 * by - 4 * bx * by) + 2 * cx + 3 * cy - 4 * cx * cy) / 16.0f + 1.0f / 32.0f;
+			const float *p = &rgb[((size_t)y * kScreenWidth + x) * 3];
+			const int r = std::min(31, (int)(p[0] * 31.0f + t)), g = std::min(63, (int)(p[1] * 63.0f + t)),
+			          b = std::min(31, (int)(p[2] * 31.0f + t));
+			row[x] = (uint16)(r << 11 | g << 5 | b);
+		}
+	}
+	if (_logo)
+		gfx->blit(kPageFront, *_logo, 5, 5);
+}
+
+Surface *CameraTool::rayTracePicture(const Vec3 &clearColour) {
+	Gfx *gfx = g_engine->_gfx;
+	Render::RtScene scene;
+	g_engine->_workShop->_carView.buildRayScene(scene, Rect(kScreenWidth, kScreenHeight), clearColour);
+	Render::RtOptions options;
+	options.width = kScreenWidth;
+	options.height = kScreenHeight;
+	options.samples = std::max(1, Core::config().getInt("photo_samples"));
+	// Every core (render_threads, when it is set, also limits the photo)
+	options.threads = Core::config().hasKey("render_threads") ? Core::config().getInt("render_threads") : 0;
+	std::vector<float> rgb;
+	const Stopwatch clock;
+	const int passes = Render::rayTrace(scene, options, rgb, [&](int pass, const std::vector<float> &picture) {
+		if ((pass & (pass - 1)) == 0 || pass == options.samples) {
+			showPicture(picture);
+			gfx->present();
+		}
+		return true;
+	});
+	debugC(1, kDebugGame, "Ray-traced photo: %d triangles, %d samples a pixel, %.2f s", (int)scene.triangles.size(), passes,
+	       clock.ms() / 1000.0);
+	// The saved picture keeps the 24 bits (the page shows them dithered)
+	Surface *shot = new Surface(kScreenWidth, kScreenHeight, PixelFormat::createFormatABGR32());
+	for (int y = 0; y < kScreenHeight; y++)
+		for (int x = 0; x < kScreenWidth; x++) {
+			const float *p = &rgb[((size_t)y * kScreenWidth + x) * 3];
+			shot->setPixel(x, y, shot->format.RGBToColor((byte)(p[0] * 255.0f + 0.5f), (byte)(p[1] * 255.0f + 0.5f), (byte)(p[2] * 255.0f + 0.5f)));
+		}
+	if (_logo)
+		shot->simpleBlitFrom(*_logo, Point(5, 5));
+	return shot;
+}
+
 Surface *CameraTool::takePicture(const Vec3 &clearColour) {
+	if (Core::config().get("photo") == "raytraced")
+		return rayTracePicture(clearColour);
 	Gfx *gfx = g_engine->_gfx;
 	Renderer3D *r3d = g_engine->_renderer3d;
 	// The car over the whole screen with the current camera, the logo in the corner, presented

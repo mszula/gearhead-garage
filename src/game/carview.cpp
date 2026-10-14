@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <map>
+
 #include "game/base.h"
 #include "game/car.h"
 #include "game/carview.h"
@@ -11,6 +13,7 @@
 #include "game/resources.h"
 #include "game/sound.h"
 #include "game/workshop.h"
+#include "render/raytracer.h"
 
 namespace Gearhead {
 
@@ -341,6 +344,23 @@ void CarView::renderScene(const Rect &viewport, const Vec3 &clearColour) {
 	r3d->addLight(light);
 
 	const CarModel *model = _car->model();
+	if (r3d->options().enhancedLighting) {
+		// lighting=enhanced: a soft shadow on the floor under what is shown of the car (not the
+		// model of "Model in Photo")
+		bool any = false;
+		Vec3 bmin, bmax;
+		for (uint i = 0; i < model->_meshes.size(); i++) {
+			const Mesh3D *m = model->_meshes[i];
+			if (!m || i >= _car->_meshVisible.size() || !_car->_meshVisible[i] || m->vertices.empty() ||
+			    equalsIgnoreCase(m->name, "model"))
+				continue;
+			bmin = any ? Vec3(std::min(bmin.x, m->boundsMin.x), std::min(bmin.y, m->boundsMin.y), std::min(bmin.z, m->boundsMin.z)) : m->boundsMin;
+			bmax = any ? Vec3(std::max(bmax.x, m->boundsMax.x), std::max(bmax.y, m->boundsMax.y), std::max(bmax.z, m->boundsMax.z)) : m->boundsMax;
+			any = true;
+		}
+		if (any)
+			r3d->drawContactShadow(bmin, bmax);
+	}
 	for (uint i = 0; i < model->_meshes.size(); i++) {
 		if (model->_meshes[i] && i < _car->_meshVisible.size() && _car->_meshVisible[i])
 			r3d->drawMesh(*model->_meshes[i], model->_meshes[i]->local, _car->_polyMaterials[i]);
@@ -358,6 +378,8 @@ void CarView::renderScene(const Rect &viewport, const Vec3 &clearColour) {
 	r3d->setAmbient(Vec3(0, 0, 0));
 	r3d->clearLights();
 	const Vec3 glossLight = _cameraWorld.transformPoint(Vec3(-400.0f, 1000.0f, -600.0f));
+	// lighting=enhanced: the same gloss per pixel, with a highlight and reflections (else nothing changes)
+	r3d->setGloss(glossLight, 15.0f, 0.55f, 0.99f, &_car->_paintMaterial);
 	std::vector<const Material3D *> mats;
 	std::vector<Vec3> gloss;
 	for (uint i = 0; i < model->_specMeshes.size(); i++) {
@@ -380,9 +402,135 @@ void CarView::renderScene(const Rect &viewport, const Vec3 &clearColour) {
 			const int fm = m->polys[k].fileMaterial;
 			mats[k] = (fm >= 0 && fm < (int)model->_materials.size()) ? model->_materials[fm] : nullptr;
 		}
-		r3d->drawMesh(*m, m->local, mats, &gloss);
+		// The gloss mesh copies the car mesh polygon for polygon: its materials tell paint, glass and chrome
+		r3d->drawMesh(*m, m->local, mats, &gloss, i < _car->_polyMaterials.size() ? &_car->_polyMaterials[i] : nullptr);
 	}
+	r3d->clearGloss();
 	debugC(3, kDebugGraphics, "CarView: %d triangles", r3d->trianglesDrawn());
+}
+
+void CarView::buildRayScene(Render::RtScene &scene, const Rect &viewport, const Vec3 &clearColour) const {
+	if (!_car)
+		return;
+	const CarModel *model = _car->model();
+	std::map<const Texture3D *, const Render::Texture *> textures;
+	std::map<std::pair<const Material3D *, bool>, int> materials;
+	auto texture = [&](const Texture3D *t) -> const Render::Texture * {
+		if (!t || t->size <= 0 || t->rgba.empty())
+			return nullptr;
+		const auto it = textures.find(t);
+		if (it != textures.end())
+			return it->second;
+		scene.textures.emplace_back();
+		Render::Texture &r = scene.textures.back();
+		r.size = t->size;
+		r.rgba = t->rgba.data();
+		r.bilinear = t->flags & 1;
+		r.clampU = t->flags & 4;
+		r.clampV = t->flags & 8;
+		return textures[t] = &r;
+	};
+	// A material as the rasteriser draws it (Renderer3D::drawMesh); under the gloss layer it shines
+	auto material = [&](const Material3D *m, bool gloss) {
+		const auto key = std::make_pair(m, gloss);
+		const auto it = materials.find(key);
+		if (it != materials.end())
+			return it->second;
+		Render::RtMaterial r;
+		r.texture = texture(m->texture);
+		const Vec3 colour = m->texture ? Vec3(1, 1, 1) : m->color;
+		r.colour[0] = colour.x;
+		r.colour[1] = colour.y;
+		r.colour[2] = colour.z;
+		r.blend = m->blendSrc == Render::kSrcAlpha && m->blendDst == Render::kInvSrcAlpha;
+		r.opacity = m->shadeAlpha == 1 ? m->alpha : 1.0f;
+		r.vertexAlpha = m->shadeAlpha == 2;
+		r.additive = m->blendDst == Render::kOne;
+		r.emissive = m->shadeColor == 0 || (m->flags & Material3D::kFlagUnlit);
+		r.flat = m->shadeColor == 1;
+		r.twoSided = m->twoSided();
+		if (gloss) {
+			r.gloss = true;
+			glossSurface(m, &_car->_paintMaterial, r.reflect, r.metal);
+		}
+		scene.materials.push_back(r);
+		return materials[key] = (int)scene.materials.size() - 1;
+	};
+	bool any = false;
+	Vec3 bmin, bmax;
+	for (uint i = 0; i < model->_meshes.size(); i++) {
+		const Mesh3D *mesh = model->_meshes[i];
+		if (!mesh || i >= _car->_meshVisible.size() || !_car->_meshVisible[i] || i >= _car->_polyMaterials.size())
+			continue;
+		const bool gloss = i < _car->_specVisible.size() && _car->_specVisible[i] && i < model->_specMeshes.size() && model->_specMeshes[i];
+		const std::vector<const Material3D *> &mats = _car->_polyMaterials[i];
+		for (uint k = 0; k < mesh->polys.size() && k < mats.size(); k++) {
+			const Material3D *m = mats[k];
+			if (!m)
+				continue;
+			const MeshPoly &poly = mesh->polys[k];
+			Render::RtTriangle t;
+			t.material = material(m, gloss);
+			const Vec3 fn = mesh->local.transformDir(poly.normal).normalized();
+			t.normal[0] = fn.x;
+			t.normal[1] = fn.y;
+			t.normal[2] = fn.z;
+			const bool unlit = m->shadeColor == 0 || (m->flags & Material3D::kFlagUnlit);
+			for (int j = 0; j < 3; j++) {
+				const MeshVertex &v = mesh->vertices[poly.v[j]];
+				const Vec3 p = mesh->local.transformPoint(v.pos), n = mesh->local.transformDir(v.normal);
+				// What the original adds to the light (flat: the material's emissive colour, Gouraud: the
+				// vertex colour), or for unlit materials what their colour is multiplied by
+				const Vec3 c = m->shadeColor == 0 ? Vec3(1, 1, 1) : (m->shadeColor == 1 ? m->emissive : v.colour);
+				Render::RtVertex &o = t.v[j];
+				o.p[0] = p.x;
+				o.p[1] = p.y;
+				o.p[2] = p.z;
+				o.n[0] = n.x;
+				o.n[1] = n.y;
+				o.n[2] = n.z;
+				o.uv[0] = poly.uv[j][0];
+				o.uv[1] = poly.uv[j][1];
+				o.c[0] = unlit ? std::min(c.x, 1.0f) : c.x;
+				o.c[1] = unlit ? std::min(c.y, 1.0f) : c.y;
+				o.c[2] = unlit ? std::min(c.z, 1.0f) : c.z;
+				o.alpha = v.alpha;
+			}
+			scene.triangles.push_back(t);
+		}
+		if (!equalsIgnoreCase(mesh->name, "model") && !mesh->vertices.empty()) {
+			bmin = any ? Vec3(std::min(bmin.x, mesh->boundsMin.x), std::min(bmin.y, mesh->boundsMin.y), std::min(bmin.z, mesh->boundsMin.z)) : mesh->boundsMin;
+			bmax = any ? Vec3(std::max(bmax.x, mesh->boundsMax.x), std::max(bmax.y, mesh->boundsMax.y), std::max(bmax.z, mesh->boundsMax.z)) : mesh->boundsMax;
+			any = true;
+		}
+	}
+	// The camera, the light and the backdrop of renderScene()
+	for (int i = 0; i < 16; i++)
+		scene.camera[i] = _cameraWorld.m[i];
+	scene.zoom = kZoom;
+	scene.aspect = (float)viewport.width() / (float)viewport.height();
+	scene.ambient[0] = scene.ambient[1] = scene.ambient[2] = 0.3f;
+	Render::RtLight light;
+	const Vec3 lp = _cameraWorld.transformPoint(Vec3(-400.0f, 1000.0f, -600.0f));
+	light.pos[0] = lp.x;
+	light.pos[1] = lp.y;
+	light.pos[2] = lp.z;
+	light.k1 = 2.0f;
+	light.k2 = 2.0f / 3000.0f;
+	light.radius = 120.0f; // some 6 degrees from the car: soft shadows
+	scene.lights.push_back(light);
+	// The backdrop as the frame stores the clear colour (RGB565), so that it matches the original's photos
+	const int ri = (int)(std::min(1.0f, std::max(0.0f, clearColour.x)) * 255.0f);
+	const int gi = (int)(std::min(1.0f, std::max(0.0f, clearColour.y)) * 255.0f);
+	const int bi = (int)(std::min(1.0f, std::max(0.0f, clearColour.z)) * 255.0f);
+	scene.background[0] = (float)((ri >> 3) << 3 | ri >> 5) / 255.0f;
+	scene.background[1] = (float)((gi >> 2) << 2 | gi >> 6) / 255.0f;
+	scene.background[2] = (float)((bi >> 3) << 3 | bi >> 5) / 255.0f;
+	if (any) {
+		scene.floor = true;
+		scene.floorY = bmin.y;
+		scene.aoDistance = (bmax - bmin).length() * 0.12f;
+	}
 }
 
 void CarView::drawOverlays() {

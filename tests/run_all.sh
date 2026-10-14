@@ -3,7 +3,7 @@
 # each run's directory, exit status and the warnings/errors in its log; the list is also written
 # to runs/batch-<timestamp>.txt for tests/compare_batches.py. GHG_DEVICE=pad or touch plays the
 # mouse and key commands on that device (the setting script_device); GHG_SET="key=value ..." adds
-# settings to every run.
+# settings to every run (tools/run_script.sh).
 #   tests/run_all.sh [--campaign] [script names...]
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CAMPAIGN=0
@@ -11,6 +11,7 @@ CAMPAIGN=0
 args_for() {
 	case "$1" in
 	carlot_walk) echo "gearhead_carid=4 gearhead_seed=3" ;;
+	graphics) echo "gearhead_carid=4 gearhead_seed=5" ;;
 	junkyard_hover) echo "gearhead_carid=4 gearhead_seed=7" ;;
 	render_glass | render_views) echo "gearhead_carid=4 gearhead_seed=1" ;;
 	auction | auction_buy | auction_sell | bench | camera | carlot | catalog | junkyard | junkyard_buy | keys | mek_cars | mek_decals | paint)
@@ -34,8 +35,7 @@ for n in $NAMES; do
 	# shellcheck disable=SC2046
 	device=
 	[ -n "${GHG_DEVICE:-}" ] && device="script_device=$GHG_DEVICE"
-	# shellcheck disable=SC2086
-	out=$(GHG_TIMEOUT=$timeout "$ROOT/tools/run_script.sh" "$ROOT/tests/scripts/$n.txt" $(args_for "$n") $device ${GHG_SET:-} | head -1)
+	out=$(GHG_TIMEOUT=$timeout "$ROOT/tools/run_script.sh" "$ROOT/tests/scripts/$n.txt" $(args_for "$n") $device | head -1)
 	dir=${out##*-> }
 	status=${out%% ->*}
 	warnings=$(grep -c "WARNING\|ERROR" "$dir/log.txt")
