@@ -6,6 +6,7 @@
 #include "game/base.h"
 #include "game/cardata.h"
 #include "game/math3d.h"
+#include "core/perf.h"
 #include "render/rasterizer.h"
 
 namespace Gearhead {
@@ -104,6 +105,7 @@ private:
 	std::vector<Light3D> _lights;
 	std::vector<Tri> _deferred;
 	int _triangles;
+	Stopwatch _viewClock, _viewCpu;  ///< since beginFrame()
 };
 
 } // End of namespace Gearhead

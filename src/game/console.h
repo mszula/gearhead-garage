@@ -47,6 +47,7 @@ private:
 	bool cmdBuyPart(int argc, const char **argv);
 	bool cmdMechanics(int argc, const char **argv);
 	bool cmdDump(int argc, const char **argv);
+	bool cmdPerf(int argc, const char **argv);
 
 	std::map<std::string, Command> _commands;
 };

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/perf.h"
 #include "render/rasterizer.h"
 
 namespace Render {
@@ -285,6 +286,7 @@ void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const Scre
 
 	const Texture *tex = state.texture && state.texture->size > 0 && state.texture->rgba ? state.texture : nullptr;
 	const bool blend = !(state.blendSrc == kOne && state.blendDst == kZero);
+	std::uint64_t covered = 0, drawn = 0;
 
 	for (int y = minY; y <= maxY; y++) {
 		const std::int64_t py = (std::int64_t)y * kSub + kSub / 2;
@@ -299,6 +301,7 @@ void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const Scre
 		for (int x = minX; x <= maxX; x++, w0 += s0, w1 += s1, w2 += s2) {
 			if ((w0 | w1 | w2) < 0)
 				continue;
+			covered++;
 			const float cx = x + 0.5f;
 			const float z = pz.at(cx, cy);
 			if (state.depthTest && z > zrow[x])
@@ -323,8 +326,13 @@ void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const Scre
 			}
 			if (state.depthWrite)
 				zrow[x] = z;
+			drawn++;
 		}
 	}
+	Core::Perf &perf = Core::perf();
+	perf.triangles++;
+	perf.pixelsCovered += covered;
+	perf.pixelsDrawn += drawn;
 }
 
 } // namespace Render

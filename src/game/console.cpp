@@ -8,6 +8,7 @@
 #include <string>
 #include <thread>
 
+#include "core/perf.h"
 #include "game/auction.h"
 #include "game/base.h"
 #include "game/car.h"
@@ -42,6 +43,7 @@ Console::Console() {
 	registerCmd("buypart", &Console::cmdBuyPart);
 	registerCmd("mechanics", &Console::cmdMechanics);
 	registerCmd("dump", &Console::cmdDump);
+	registerCmd("perf", &Console::cmdPerf);
 }
 
 bool Console::runLine(const std::string &line) {
@@ -232,6 +234,15 @@ bool Console::cmdMechanics(int /*argc*/, const char **/*argv*/) {
 		if (g_engine->describeMechanic(slot, desc))
 			dumpLine("slot %d: %s", slot, desc.c_str());
 	}
+	return true;
+}
+
+bool Console::cmdPerf(int argc, const char **argv) {
+	// "perf reset" starts a measurement, "perf [LABEL]" prints it and starts the next one
+	const std::string what = argc > 1 ? argv[1] : "";
+	if (what != "reset")
+		dumpLine("perf %s: %s", what.c_str(), perf().report().c_str());
+	perf().reset();
 	return true;
 }
 

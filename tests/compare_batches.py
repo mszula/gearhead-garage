@@ -19,8 +19,8 @@ def runs(listing):
     return d
 
 
-# Lines that name the run directory differ between runs
-NOISE = re.compile(r'runs/\d{8}-\d{6}')
+# Lines that name the run directory or carry timings differ between runs
+NOISE = re.compile(r'runs/\d{8}-\d{6}|perf [a-z_]*:')
 
 
 def main():

@@ -1,0 +1,37 @@
+# Rendering benchmark (gearhead_carid=4 gearhead_seed=1): the 3D views the game draws most, each one timed
+# by the console's perf for 3 seconds of game time (tests/bench.sh runs it and prints the table)
+wait 4500
+buypart 101
+buypart 102
+buypart 118
+buypart 119
+wait 500
+perf reset
+keydown right
+wait 3000
+keyup right
+perf workshop_turning
+wait 3000
+perf workshop_still
+shot @RUN@/b0_workshop.png
+click 581 387
+wait 2500
+perf reset
+keydown left
+wait 3000
+keyup left
+perf junkyard_walk
+shot @RUN@/b1_junkyard.png
+click 581 387
+wait 100
+click 415 64
+wait 2000
+click 581 343
+wait 2500
+perf reset
+keydown right
+wait 3000
+keyup right
+perf carlot_walk
+shot @RUN@/b2_carlot.png
+quit

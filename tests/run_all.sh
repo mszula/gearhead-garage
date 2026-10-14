@@ -11,7 +11,7 @@ args_for() {
 	carlot_walk) echo "gearhead_carid=4 gearhead_seed=3" ;;
 	junkyard_hover) echo "gearhead_carid=4 gearhead_seed=7" ;;
 	render_glass | render_views) echo "gearhead_carid=4 gearhead_seed=1" ;;
-	auction | auction_buy | auction_sell | camera | carlot | catalog | junkyard | junkyard_buy | keys | mek_cars | mek_decals | paint)
+	auction | auction_buy | auction_sell | bench | camera | carlot | catalog | junkyard | junkyard_buy | keys | mek_cars | mek_decals | paint)
 		echo "gearhead_carid=4 gearhead_seed=1" ;;
 	campaign) echo "gearhead_seed=1" ;;
 	*) echo "gearhead_seed=1" ;;

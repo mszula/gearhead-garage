@@ -15,7 +15,7 @@ came along.
 | --- | --- | --- |
 | macOS | Clang + Homebrew SDL2 | the game runs; unit tests, all test scripts and the campaign bot pass (also with ASan/UBSan) |
 | Windows x86_64 | MinGW-w64 cross + SDL2 MinGW package | the game and the unit tests run (checked under Wine) |
-| Miyoo Mini | aemiii91/miyoomini-toolchain (GCC 8.3) in Docker | the unit tests run (ARMv7 emulation); the game compiles, no SDL2 in the image yet |
+| Miyoo Mini | aemiii91/miyoomini-toolchain (GCC 8.3) in Docker | the unit tests and the game without a window run (ARMv7 emulation; pictures identical to the other targets); no SDL2 in the image yet |
 | Linux, PortMaster handhelds, Steam Deck | GCC/Clang + SDL2 | the sources compile with GCC 12; not built yet |
 | Android, PS Vita, Nintendo Switch | NDK, VitaSDK, devkitPro | not set up yet |
 

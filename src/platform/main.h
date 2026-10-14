@@ -4,6 +4,8 @@
 #ifndef PLATFORM_MAIN_H
 #define PLATFORM_MAIN_H
 
+#ifdef GHG_PLATFORM_SDL2
 #include <SDL_main.h>
+#endif
 
 #endif

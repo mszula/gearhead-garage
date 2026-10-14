@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "core/config.h"
+#include "core/perf.h"
 #include "formats/installshield.h"
 #include "game/auction.h"
 #include "game/autoscript.h"
@@ -208,6 +209,7 @@ void GearheadEngine::importOriginalSaves() {
 bool GearheadEngine::runFrame() {
 	if (_quitRequested)
 		return false;
+	const Stopwatch frameClock;
 	if (_pendingLoad >= 0)
 		loadPendingSlot();
 	if (_pendingJob >= 0 && _input->root() == _workShop && _mechanic && !_mechanic->_job) {
@@ -243,6 +245,7 @@ bool GearheadEngine::runFrame() {
 	tickTimer();
 	_input->dispatchFrame();
 	_gfx->present();
+	perf().frame.add(frameClock.ms());
 	Platform::delay(10);
 	return !_quitRequested;
 }

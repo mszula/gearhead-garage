@@ -14,7 +14,8 @@ Three programs are built:
 * `cxx-check` — prints the compiler and `OK`, or the number of the first failed check.
 
 `GHG_SANITIZE=ON` (presets `macos-asan`, `linux-asan`) builds everything with AddressSanitizer and
-UndefinedBehaviorSanitizer.
+UndefinedBehaviorSanitizer. `GHG_PLATFORM=null` builds the game without SDL: no window, input or
+sound, for automated runs and measurements on toolchains without SDL2 (the Miyoo Mini image).
 
 ## Source layout
 
@@ -98,3 +99,15 @@ build gives the same screenshots every time; `tests/compare_batches.py` compares
 `GHG_BIN=build/macos-asan/gearhead-garage` runs them on the sanitizer build. Each run writes
 `runs/<timestamp>/` (log, screenshots, saves). `tools/compare.py` puts a screenshot next to one of
 the original game taken under Wine.
+
+## Measuring
+
+The console command `perf` (also in scripts) prints the time of a frame and of a 3D view and the
+triangles and pixels per view since the last `perf`. `tests/scripts/bench.txt` times the views the
+game draws most (the turning car in the workshop, the JunkYard and Car Lot walks):
+
+```bash
+cmake -S . -B build/macos-null -DGHG_PLATFORM=null && cmake --build build/macos-null
+tools/bench.sh 3        # the fastest of 3 runs per scene
+tools/bench-arm.sh      # 32-bit ARM: the Miyoo Mini build under emulation (only comparable with itself)
+```

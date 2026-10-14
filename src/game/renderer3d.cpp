@@ -18,6 +18,8 @@ bool Renderer3D::init(const PixelFormat &format) {
 }
 
 void Renderer3D::beginFrame(const Rect &viewport, const Vec3 &clearColour) {
+	_viewClock = Stopwatch();
+	_viewCpu = Stopwatch(true);
 	_deferred.clear();
 	_triangles = 0;
 	setViewport(viewport);
@@ -265,6 +267,8 @@ void Renderer3D::endFrame(Gfx &gfx) {
 	r.clip(Rect(kScreenWidth, kScreenHeight));
 	for (int y = r.top; y < r.bottom; y++)
 		memcpy(front.getBasePtr(r.left, y), _raster.pixels() + y * kScreenWidth + r.left, r.width() * 2);
+	perf().view3d.add(_viewClock.ms());
+	perf().view3dCpu.add(_viewCpu.ms());
 }
 
 } // End of namespace Gearhead
