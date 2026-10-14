@@ -130,6 +130,8 @@ TEST(config_roundtrip) {
 		Config c;
 		c.load(path);
 		c.registerDefault("volume", 192);
+		c.registerDefault("scaling", "sharp"); // a string literal, not a bool
+		CHECK_EQ(c.get("scaling"), std::string("sharp"));
 		c.set("fix_original_bugs", "true");
 		c.setInt("save_slot", 3);
 		c.setOverride("save_slot", "5");

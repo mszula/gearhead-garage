@@ -11,6 +11,8 @@ namespace Core {
 class Config {
 public:
 	void registerDefault(const std::string &key, const std::string &value);
+	/** (Without it a string literal would pick the bool overload) */
+	void registerDefault(const std::string &key, const char *value) { registerDefault(key, std::string(value)); }
 	void registerDefault(const std::string &key, bool value) { registerDefault(key, std::string(value ? "true" : "false")); }
 	void registerDefault(const std::string &key, int value) { registerDefault(key, std::to_string(value)); }
 
