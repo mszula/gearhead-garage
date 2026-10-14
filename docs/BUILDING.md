@@ -167,16 +167,19 @@ the picture is the same for any number.
 ## Graphics options
 
 `antialiasing` (off, ssaa, msaa), `texture_filter` (original, trilinear, anisotropic), `lighting`
-(original, enhanced: GPU) and `photo` (original, raytraced) add what the original could not draw;
-the defaults keep its look exactly. docs/GRAPHICS.md describes them, their cost and the pictures;
+(original, enhanced: GPU) and `photo` (original, raytraced) add what the original could not draw.
+Each is `auto` by default: all on where the GPU renderer runs, the original's look otherwise; the
+pause menu's Graphics page changes them while the game runs. docs/GRAPHICS.md describes them, their cost and the pictures;
 `tools/graphics_compare.py` puts the same screenshot of several configurations side by side.
 
 ## GPU renderer (optional)
 
-`GHG_GLES2=ON` (preset `macos-gles2`) also builds a GPU renderer of the 3D views at the OpenGL ES 2.0
-level; the setting `renderer=gles2` turns it on (the software rasteriser stays the default and the
-reference; without a GL context the game warns and uses it). Each view is drawn into a framebuffer
-object and read back into the page, so the rest of the game is unchanged. The test tools pass
-settings from `GHG_SET`, e.g. `GHG_SET=renderer=gles2 GHG_BIN=build/macos-gles2/gearhead-garage
+`GHG_GLES2` builds a GPU renderer of the 3D views at the OpenGL ES 2.0 level; it is on by default in
+the desktop builds (macOS, Windows, Linux on x86_64) and off for the handhelds, the Miyoo Mini and
+the null platform. `renderer=auto` (the default) uses it where there is a GPU worth it, `gles2`
+always (without a GL context the game says so and the software rasteriser draws), `software` never;
+the software rasteriser stays the reference of the tests, which take the original's look for every
+`auto`. Each view is drawn into a framebuffer object and read back into the page, so the rest of
+the game is unchanged. The test tools pass settings from `GHG_SET`, e.g. `GHG_SET=renderer=gles2
 tests/run_all.sh`. docs/GLES2.md compares the possible designs and lists the measurements and the
 picture differences.

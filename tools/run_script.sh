@@ -9,7 +9,8 @@
 # directory; GHG_BIN=PATH picks the executable (default build/macos or build/linux).
 # Runs use virtual time (repeatable, fast: the same script and seed give the same screenshots);
 # GHG_REALTIME=1 runs on the real clock. GHG_SET="key=value ..." adds settings to every run (e.g.
-# renderer=gles2 for tests/run_all.sh and tools/bench.sh on the GPU build).
+# renderer=gles2 for tests/run_all.sh and tools/bench.sh; "auto" settings draw the original's look
+# in these runs).
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SCRIPT="$1"
 [ -f "$SCRIPT" ] || { echo "usage: $0 <script.txt> [key=value ...] [options...]"; exit 1; }

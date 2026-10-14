@@ -67,11 +67,13 @@ touch), `keyboard` (auto: the on-screen keyboard, system: the system's keyboard 
 
 ### Graphics options
 
-Off by default (the defaults draw the original's look exactly), in `gearhead.cfg` or with `--set`:
-`antialiasing` (ssaa, msaa), `texture_filter` (trilinear, anisotropic), `lighting=enhanced` and
-`photo=raytraced` (the camera's pictures by a ray tracer, `photo_samples`). Builds with `GHG_GLES2`
-can draw the 3D views on the GPU (`renderer=gles2`), which `lighting=enhanced` needs. See
-[docs/GRAPHICS.md](docs/GRAPHICS.md) and [docs/GLES2.md](docs/GLES2.md).
+The pause menu's "Graphics..." page (or `gearhead.cfg`, `--set`) sets the renderer (`renderer`: the
+GPU or the software rasteriser), `antialiasing` (supersampling, multisampling), `texture_filter`
+(trilinear, anisotropic), `lighting=enhanced` and `photo=raytraced` (the camera's pictures by a ray
+tracer, `photo_samples`). Each is "Automatic" by default: everything on where the 3D views can be
+drawn on a GPU worth it (the desktop builds have the GPU renderer), the original's look exactly
+otherwise, as on the handhelds. See [docs/GRAPHICS.md](docs/GRAPHICS.md) and
+[docs/GLES2.md](docs/GLES2.md).
 
 The reverse-engineering notes the engine is built on are in [docs/re](docs/re/README.md).
 

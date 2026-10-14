@@ -2,34 +2,44 @@
 
 The 3D views look like the original on a 16-bit Direct3D card of 1999: RGB565, bilinear textures
 without mipmaps, Gouraud shading of the original's light model, the gloss layer as its only shine.
-That stays the default, pixel for pixel. Four settings add what a modern machine can afford, each
-on its own and each off by default:
+That look is always there, pixel for pixel. Four settings add what a modern machine can afford,
+each on its own, and the renderer can be the GPU:
 
-| Setting | Values (default first) | Software rasteriser | GPU renderer (`renderer=gles2`) |
+| Setting | Values | Software rasteriser | GPU renderer |
 | --- | --- | --- | --- |
-| `antialiasing` | `off`, `ssaa`, `msaa` | `ssaa`; `msaa` draws `ssaa` (one warning) | all three; `msaa` falls back to `ssaa` (one warning) where the GL has no multisampling |
-| `texture_filter` | `original`, `trilinear`, `anisotropic` | `trilinear`; `anisotropic` draws trilinear | all three; `anisotropic` falls back to trilinear (one warning) without `EXT_texture_filter_anisotropic` |
-| `lighting` | `original`, `enhanced` | `original` only (`enhanced`: one warning) | both |
-| `photo` | `original`, `raytraced` | both (the ray tracer runs on the CPU) | both |
+| `renderer` | `auto`, `software`, `gles2` | | `gles2` in builds with the GPU renderer (`GHG_GLES2`: the desktop builds) |
+| `antialiasing` | `auto`, `off`, `ssaa`, `msaa` | `ssaa`; `msaa` draws `ssaa` (a note) | all three; `msaa` falls back to `ssaa` (a note) where the GL has no multisampling |
+| `texture_filter` | `auto`, `original`, `trilinear`, `anisotropic` | `trilinear`; `anisotropic` draws trilinear | all three; `anisotropic` falls back to trilinear (a note) without `EXT_texture_filter_anisotropic` |
+| `lighting` | `auto`, `original`, `enhanced` | `original` only (`enhanced`: a note) | both |
+| `photo` | `auto`, `original`, `raytraced` | both (the ray tracer runs on the CPU) | both |
 
-`photo_samples` (default 16) sets the samples a pixel of a ray-traced photo; `render_threads`, when
-set, also limits its threads (otherwise it uses every core).
+`auto`, the default of each, is the most the machine does well: when the views can be drawn on a
+GPU worth it (a working GL context that is not a GL in software such as Mesa's llvmpipe), the GPU
+with 4x MSAA, anisotropic textures, enhanced lighting and ray-traced photos; otherwise the software
+rasteriser with the original's look, as on the handhelds and the Miyoo Mini, whose builds have no GPU
+renderer. Automated runs (a `--script`) always take the original's look for `auto`: the test
+scripts stay the same on every machine. `photo_samples` (default 16) sets the samples a pixel of a
+ray-traced photo; `render_threads`, when set, also limits its threads (otherwise it uses every core).
+
+The pause menu's "Graphics..." page changes them while the game runs: each item cycles through its
+values, "Automatic" shows in brackets what it does here, and a note says what the machine cannot do
+of an explicit value. `Renderer3D::applySettings()` puts them into effect (it makes or drops the GPU
+renderer); the settings are saved with the others.
 
 ## Trying it
 
 ```bash
-cmake --preset macos-gles2 && cmake --build build/macos-gles2     # both renderers in one build
+cmake --preset macos && cmake --build build/macos     # both renderers (the desktop builds have the GPU)
 GAME=/path/to/the/installed/game
-# GPU, everything on
-build/macos-gles2/gearhead-garage --data "$GAME" --set renderer=gles2 --set antialiasing=msaa \
-    --set texture_filter=anisotropic --set lighting=enhanced --set photo=raytraced
-# Software rasteriser
-build/macos-gles2/gearhead-garage --data "$GAME" --set antialiasing=ssaa --set texture_filter=trilinear --set photo=raytraced
+build/macos/gearhead-garage --data "$GAME"            # auto: on this Mac the GPU, everything on
+# The software rasteriser with its options
+build/macos/gearhead-garage --data "$GAME" --set renderer=software --set antialiasing=ssaa --set texture_filter=trilinear --set photo=raytraced
 ```
 
 The same `key=value` lines can go into the settings file (`<user dir>/gearhead.cfg`, or `--config
 FILE`). The test tools take them from `GHG_SET`, e.g.
-`GHG_SET="renderer=gles2 lighting=enhanced" GHG_BIN=build/macos-gles2/gearhead-garage tests/run_all.sh`.
+`GHG_SET="renderer=gles2 lighting=enhanced" tests/run_all.sh`; `tests/scripts/graphics_menu.txt`
+goes through the pause menu's page.
 `--debugflags graphics` logs what the renderer chose (the GL, the formats, the antialiasing, the
 filter). The pictures of this document come from `tests/scripts/graphics.txt` (a dark blue car:
 `gearhead_carid=4 gearhead_seed=5`) through `tools/graphics_compare.py`, which runs a script once per
@@ -275,10 +285,10 @@ at 1.5 GHz some 7–8× slower than an M1 core, A55 at 1.8 GHz 5–6×, A57 at 1
 
 ## What differs from the original look
 
-* With every setting at its default: nothing. `tests/run_all.sh` on the default build and on the
-  GLES2 build with `renderer=gles2` give the same screenshots and logs as before the change
-  (`tests/compare_batches.py`: 0 of 27 scripts changed for each; the baselines are
-  runs/batch-base-sw.txt and runs/batch-base-gl.txt).
+* With the original's look (the software rasteriser, every option off or original, which is what
+  `auto` is without a GPU worth it and in automated runs): nothing. `tests/run_all.sh` gives the same
+  screenshots and logs as before the options existed, and the GPU renderer with its options off
+  the same as before them (`tests/compare_batches.py`: 0 scripts changed).
 * `antialiasing`: smooth polygon edges and lines (the Car Lot's white lines); with ssaa the textures
   are also a little smoother (sampled four times a pixel).
 * `texture_filter`: the far ground is calm and on average a little darker (the bright speckles of the
@@ -319,8 +329,9 @@ at 1.5 GHz some 7–8× slower than an M1 core, A55 at 1.8 GHz 5–6×, A57 at 1
 1. **Devices**: measure every option on a G31 and a G52 handheld, the Vita and the Switch; the
    `EXT_multisampled_render_to_texture` path is written to the extension's rules but untested (there
    is no such GPU here), and so are the new shaders on mediump-only GPUs (Mali-400 class).
-2. **Settings UI**: a "Graphics" page in the pause menu. The options are read at start; the device
-   would have to be set up again to change them while running.
+2. **Which GPUs are worth it** for `auto`: now any GL that is not one in software. A weak handheld
+   GPU (a Mali-G31) would want the options off even where a GL context is possible; the handheld
+   builds have no GPU renderer for now, so the question waits for those measurements.
 3. **Software ssaa** is the expensive one (4× the fill). An edge-only variant (supersample only the
    pixels that triangle edges cross) would cost a fraction; worth it only if software antialiasing is
    wanted on handhelds.

@@ -9,8 +9,9 @@ default and the reference: the Miyoo Mini has no 3D GPU, and the test scripts co
 pixel by pixel.
 
 **Recommendation**: (a). Draw each view on the GPU and read it back into the page. The game stays
-as it is. A setting (`renderer=gles2`) in builds with `GHG_GLES2=ON` turns it on, and the software
-rasteriser stays the default. The cost is one synchronous readback per view. Go further, to (b) for
+as it is. The desktop builds have it (`GHG_GLES2`); `renderer=auto`, the default, uses it where the
+GPU is worth it (with the graphics options of docs/GRAPHICS.md on), and the software rasteriser
+stays the reference and the renderer everywhere else. The cost is one synchronous readback per view. Go further, to (b) for
 the workshop car view, only if a real device shows that this readback costs more than the
 rasteriser it replaces.
 
@@ -137,20 +138,23 @@ targets, and blits become quads (nearest, colour key, additive).
 
 ## 3. The prototype (approach (a))
 
-Build with `-DGHG_GLES2=ON` (preset `macos-gles2`) and run with `--set renderer=gles2`. The test
-tools take the setting from `GHG_SET`:
+The desktop builds have it (`GHG_GLES2`, on by default for macOS, Windows and Linux on x86_64);
+`renderer=gles2` always uses it, `renderer=auto` (the default) where it is worth it, and the
+automated runs take the software rasteriser unless told otherwise. The test tools take the setting
+from `GHG_SET`:
 
 ```bash
-cmake --preset macos-gles2 && cmake --build build/macos-gles2
-GHG_SET=renderer=gles2 GHG_BIN=build/macos-gles2/gearhead-garage tests/run_all.sh
+cmake --preset macos && cmake --build build/macos
+GHG_SET=renderer=gles2 tests/run_all.sh
 cmake -S . -B build/macos-null-gles2 -DGHG_PLATFORM=null -DGHG_GLES2=ON && cmake --build build/macos-null-gles2
 GHG_SET=renderer=gles2 GHG_BIN=build/macos-null-gles2/gearhead-garage tools/bench.sh 3
 ```
 
 If the GPU cannot be used (no context, a missing entry point, a shader or framebuffer error), the
-game warns once and draws with the software rasteriser. The same device also draws the optional
-antialiasing, texture filters and per-pixel lighting of docs/GRAPHICS.md (all off by default). The same happens with `renderer=gles2` in
-a build without the option. `--debugflags graphics` logs the GL and the formats chosen.
+software rasteriser draws: `renderer=gles2` says so once, `renderer=auto` quietly. The same happens
+with `renderer=gles2` in a build without the option. The same device also draws the antialiasing,
+texture filters and per-pixel lighting of docs/GRAPHICS.md. `--debugflags graphics` logs the GL and
+the formats chosen.
 
 | File | Contents |
 | --- | --- |
