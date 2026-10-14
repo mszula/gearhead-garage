@@ -182,8 +182,9 @@ void PauseMenu::draw() {
 	const uint32 dark = gfx.rgb(0.1f, 0.07f, 0.0f);
 	for (int i = 0; i < (int)_items.size(); i++) {
 		const Rect r = itemRect(i);
+		// Like the message of the game's dialogs: the glyphs bring their own background
 		font.drawText(gfx, _items[i].label, Rect(r.left + 6, r.top + 2, r.right - 6, r.bottom), kAlignStart, kAlignCenter,
-		              kKeyColor, kPageFront);
+		              kKeyDefault, kPageFront);
 		if (!_items[i].enabled) {
 			// Greyed out: halfway to the panel's yellow
 			const uint32 bg = gfx.rgb(0.75f, 0.56f, 0.1f);
@@ -200,7 +201,7 @@ void PauseMenu::draw() {
 	}
 	const Rect status(_panel.left + 20, _panel.bottom - kFrameBottom - lineH - 4, _panel.right - 20, _panel.bottom - kFrameBottom - 4);
 	font.drawText(gfx, _status.empty() ? "F10 or Esc: back to the game" : _status, status, kAlignCenter, kAlignCenter,
-	              kKeyColor, kPageFront);
+	              kKeyDefault, kPageFront);
 }
 
 void PauseMenu::activate(int index) {
@@ -268,8 +269,15 @@ void PauseMenu::run() {
 			_selected = (_selected + 1) % (int)_items.size();
 		if (pressed[2])
 			activate(_selected);
-		if (click && itemRect(_selected).contains(m))
-			activate(_selected);
+		if (click) {
+			// The item under the pointer, also when the pointer did not move since the page changed
+			for (int i = 0; i < (int)_items.size(); i++)
+				if (itemRect(i).contains(m)) {
+					_selected = i;
+					activate(i);
+					break;
+				}
+		}
 		if (pressed[3]) {
 			if (_page == kPageMain) {
 				_close = true;
