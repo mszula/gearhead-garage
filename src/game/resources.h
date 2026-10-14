@@ -5,6 +5,10 @@
 
 #include "game/base.h"
 
+namespace Formats {
+class InstallShieldCabinet;
+}
+
 namespace Gearhead {
 
 class CLibArchive;
@@ -14,14 +18,17 @@ class CLibArchive;
  * paths are DOS style ("Data\Gfx24\Fonts\Standard.tga"). A real file always
  * wins; otherwise each path prefix is tried as an archive ("Data.dat",
  * "Data\Gfx24.dat", ...) and the rest of the path is looked up inside it.
- * Files are found in the data directory without regard to case.
+ * Files are found in the data directory without regard to case. When the game
+ * runs from the CD, files are also looked up by bare name in the (flat)
+ * InstallShield cabinet.
  */
 class Resources {
 public:
 	Resources();
 	~Resources();
 
-	void init(const PixelFormat &screenFormat);
+	/** @p cabinet: the CD's InstallShield cabinet, or nullptr (owned) */
+	void init(const PixelFormat &screenFormat, Formats::InstallShieldCabinet *cabinet = nullptr);
 
 	SeekableReadStream *open(const std::string &path);
 	bool exists(const std::string &path);
@@ -64,6 +71,7 @@ private:
 
 	ArchiveMap _archives;
 	ImageMap _images;
+	Formats::InstallShieldCabinet *_cabinet = nullptr;
 	PixelFormat _format;
 };
 

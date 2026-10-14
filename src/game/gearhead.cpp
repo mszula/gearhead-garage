@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "core/config.h"
+#include "formats/installshield.h"
 #include "game/auction.h"
 #include "game/autoscript.h"
 #include "game/base.h"
@@ -409,8 +410,16 @@ bool GearheadEngine::run() {
 	_renderer3d = new Renderer3D();
 	if (!_renderer3d->init(format))
 		error("The 3D renderer needs an RGB565 screen");
+	// From the CD: everything is in the InstallShield cabinet
+	Formats::InstallShieldCabinet *cabinet = nullptr;
+	if (detectGameData(Platform::dataDir()) == kDataCD) {
+		cabinet = new Formats::InstallShieldCabinet();
+		if (!cabinet->open([](const std::string &name) { return Platform::openData(name); }))
+			error("Cannot read the file list of data1.cab");
+		debugC(1, kDebugResources, "Running from the CD: %d files in data1.cab", (int)cabinet->fileCount());
+	}
 	_res = new Resources();
-	_res->init(format);
+	_res->init(format, cabinet);
 	_input = new Input();
 	_snd = new SoundManager(*_res);
 	_jukebox = new JukeBox(*_snd);

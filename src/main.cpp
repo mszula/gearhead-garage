@@ -22,6 +22,7 @@ namespace {
 const char kUsage[] =
 	"Usage: gearhead-garage [options]\n"
 	"  --data DIR         the installed game (the directory with ghg.exe and Data)\n"
+	"                     or the CD (the directory with data1.cab)\n"
 	"  --saves DIR        mechanics and snapshots (default: <user dir>/saves)\n"
 	"  --config FILE      settings file (default: <user dir>/gearhead.cfg)\n"
 	"  --set KEY=VALUE    a setting for this run only (repeatable)\n"
@@ -170,17 +171,10 @@ int main(int argc, char **argv) {
 	if (found.empty()) {
 		const std::string msg = dataDir.empty()
 			? "The game data was not found. Start with --data <directory of the installed game> "
-			  "(the one with ghg.exe and Data), or copy the game to a \"data\" folder next to the program."
-			: "No installed game in " + dataDir + " (it needs Data\\Gfx24.dat and Data\\Sound16.dat).";
+			  "(the one with ghg.exe and Data) or <the CD>, or copy the game to a \"data\" folder next to the program."
+			: "No game in " + dataDir + " (it needs Data\\Gfx24.dat and Data\\Sound16.dat, or data1.cab of the CD).";
 		std::fprintf(stderr, "%s\n", msg.c_str());
 		Platform::showError(msg.c_str());
-		Platform::shutdown();
-		return 1;
-	}
-	if (Gearhead::detectGameData(found) == Gearhead::kDataCD) {
-		const char *msg = "Running from the CD (data1.cab) is not supported yet: install the game and point --data at it.";
-		std::fprintf(stderr, "%s\n", msg);
-		Platform::showError(msg);
 		Platform::shutdown();
 		return 1;
 	}

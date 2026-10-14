@@ -13,6 +13,12 @@ namespace Formats {
  */
 bool inflateRaw(std::uint8_t *dst, std::size_t *dstLen, const std::uint8_t *src, std::size_t srcLen);
 
+/**
+ * Raw DEFLATE that may end without a final block (a sync flush, as in
+ * InstallShield cabinets): the end of the input after a whole block is the end
+ */
+bool inflateRawFlushed(std::uint8_t *dst, std::size_t *dstLen, const std::uint8_t *src, std::size_t srcLen);
+
 /** A zlib stream (RFC 1950: header, DEFLATE data, Adler-32 checked) */
 bool inflateZlib(std::uint8_t *dst, std::size_t *dstLen, const std::uint8_t *src, std::size_t srcLen);
 

@@ -24,10 +24,10 @@ extern const DebugChannel kDebugChannels[];
 enum GameDataKind {
 	kDataNone,
 	kDataInstalled, ///< an installed game: ghg.exe and Data\ (Gfx24.dat, Sound16.dat, Cars\ ...)
-	kDataCD         ///< the CD: data1.cab (not supported yet)
+	kDataCD         ///< the CD: everything in the InstallShield cabinet data1.cab
 };
 
-/** What @p dir holds: the installed game is recognised by Data\Gfx24.dat and Data\Sound16.dat */
+/** What @p dir holds: the installed game by Data\Gfx24.dat and Data\Sound16.dat, the CD by data1.cab */
 GameDataKind detectGameData(const std::string &dir);
 
 /**

@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "formats/image.h"
+#include "formats/installshield.h"
 #include "game/archive.h"
 #include "game/base.h"
 #include "game/detection.h"
@@ -19,10 +20,12 @@ Resources::~Resources() {
 		delete it->second.surface;
 	for (ArchiveMap::iterator it = _archives.begin(); it != _archives.end(); ++it)
 		delete it->second;
+	delete _cabinet;
 }
 
-void Resources::init(const PixelFormat &screenFormat) {
+void Resources::init(const PixelFormat &screenFormat, Formats::InstallShieldCabinet *cabinet) {
 	_format = screenFormat;
+	_cabinet = cabinet;
 }
 
 std::string Resources::normalize(const std::string &path) {
@@ -35,7 +38,13 @@ std::string Resources::normalize(const std::string &path) {
 }
 
 SeekableReadStream *Resources::openRaw(const std::string &norm) {
-	return Platform::openData(norm.c_str());
+	SeekableReadStream *s = Platform::openData(norm);
+	if (s || !_cabinet)
+		return s;
+	// The cabinet has no directories: look the file up by name
+	const size_t slash = norm.rfind('/');
+	const std::string base = slash == std::string::npos ? norm : norm.substr(slash + 1);
+	return _cabinet->hasFile(base) ? _cabinet->openFile(base) : nullptr;
 }
 
 CLibArchive *Resources::getArchive(const std::string &normArchivePath) {
@@ -86,7 +95,11 @@ bool Resources::exists(const std::string &path) {
 
 std::vector<std::string> Resources::list(const std::string &dir, const std::string &pattern) {
 	std::vector<std::string> names;
-	const std::vector<std::string> files = Platform::listData(normalize(dir).c_str(), pattern.c_str());
+	std::vector<std::string> files = Platform::listData(normalize(dir), pattern);
+	if (_cabinet) {
+		const std::vector<std::string> inCab = _cabinet->list(pattern);
+		files.insert(files.end(), inCab.begin(), inCab.end());
+	}
 	for (const std::string &f : files) {
 		bool dup = false;
 		for (uint i = 0; i < names.size() && !dup; i++)

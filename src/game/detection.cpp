@@ -26,7 +26,7 @@ GameDataKind detectGameData(const std::string &dir) {
 	GameDataKind kind = kDataNone;
 	if (Platform::dataExists("Data/Gfx24.dat") && Platform::dataExists("Data/Sound16.dat"))
 		kind = kDataInstalled;
-	else if (Platform::dataExists("data1.cab") && Platform::dataExists("data1.hdr"))
+	else if (Platform::dataExists("data1.cab"))
 		kind = kDataCD;
 	Platform::setDataDir(saved);
 	return kind;

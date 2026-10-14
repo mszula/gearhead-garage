@@ -21,9 +21,12 @@ public:
 		: _out(dst), _outLen(dstLen), _outPos(0), _in(src), _inLen(srcLen), _inPos(0), _bitBuf(0), _bitCnt(0),
 		  _error(false) {}
 
-	bool run() {
+	/** @p untilEnd: the end of the input after a block also ends the stream */
+	bool run(bool untilEnd = false) {
 		bool last;
 		do {
+			if (untilEnd && _inPos >= _inLen && _bitCnt < 3)
+				return true;
 			last = bits(1);
 			const int type = bits(2);
 			if (_error)
@@ -253,6 +256,13 @@ std::uint32_t adler32(const std::uint8_t *p, std::size_t n) {
 bool inflateRaw(std::uint8_t *dst, std::size_t *dstLen, const std::uint8_t *src, std::size_t srcLen) {
 	Inflater inf(dst, *dstLen, src, srcLen);
 	const bool ok = inf.run();
+	*dstLen = inf.written();
+	return ok;
+}
+
+bool inflateRawFlushed(std::uint8_t *dst, std::size_t *dstLen, const std::uint8_t *src, std::size_t srcLen) {
+	Inflater inf(dst, *dstLen, src, srcLen);
+	const bool ok = inf.run(true);
 	*dstLen = inf.written();
 	return ok;
 }
