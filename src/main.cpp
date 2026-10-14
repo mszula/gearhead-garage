@@ -162,6 +162,8 @@ int main(int argc, char **argv) {
 	cfg.registerDefault("fullscreen", false);
 	cfg.registerDefault("scaling", "sharp");
 	cfg.registerDefault("volume", 256);
+	cfg.registerDefault("screen_rotate", 0);
+	popt.rotate = cfg.getInt("screen_rotate");
 	if (!windowModeSet)
 		popt.fullscreen = cfg.getBool("fullscreen");
 

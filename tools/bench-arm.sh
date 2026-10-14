@@ -11,7 +11,7 @@ docker run --rm --platform linux/amd64 -v "$ROOT:/src" aemiii91/miyoomini-toolch
 RUN="$ROOT/runs/arm-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$RUN/saves"
 sed "s|@RUN@|/out|g" "$ROOT/tests/scripts/bench.txt" > "$RUN/script.txt"
-docker run --rm --platform linux/arm/v7 -v "$ROOT/build/miyoo-mini:/b:ro" -v "$DATA:/data:ro" -v "$RUN:/out" -w /tmp \
+docker run --rm --platform linux/arm/v7 -v "$ROOT/build/miyoo-mini-null:/b:ro" -v "$DATA:/data:ro" -v "$RUN:/out" -w /tmp \
 	arm32v7/debian:bullseye-slim /b/gearhead-garage --data /data --saves /out/saves --config /out/gearhead.cfg \
 	--script /out/script.txt --set gearhead_carid=4 --set gearhead_seed=1 --virtual-time --mute -d 1 \
 	--debugflags game,script > "$RUN/log.txt" 2>&1

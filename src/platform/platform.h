@@ -30,6 +30,7 @@ struct Options {
 	 * the CPU allows. Sounds are timed by this clock (no audio device).
 	 */
 	bool virtualTime = false;
+	int rotate = 0;            ///< 180: the picture upside down (SDL 1.2 screens mounted that way)
 	std::string title = "Gearhead Garage";
 };
 
