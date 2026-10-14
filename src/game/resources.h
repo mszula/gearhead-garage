@@ -3,20 +3,7 @@
 #ifndef GEARHEAD_RESOURCES_H
 #define GEARHEAD_RESOURCES_H
 
-#include "common/array.h"
-#include "common/hash-str.h"
-#include "common/hashmap.h"
-#include "common/str.h"
-#include "common/str-array.h"
-#include "graphics/pixelformat.h"
-
-namespace Common {
-class SeekableReadStream;
-}
-
-namespace Graphics {
-class ManagedSurface;
-}
+#include "game/base.h"
 
 namespace Gearhead {
 
@@ -34,13 +21,13 @@ public:
 	Resources();
 	~Resources();
 
-	void init(const Graphics::PixelFormat &screenFormat);
+	void init(const PixelFormat &screenFormat);
 
-	Common::SeekableReadStream *open(const Common::String &path);
-	bool exists(const Common::String &path);
+	SeekableReadStream *open(const std::string &path);
+	bool exists(const std::string &path);
 
 	/** Names (without directory) of the files in @p dir matching @p pattern (e.g. "Data\Cars", "*.car"), sorted */
-	Common::StringArray list(const Common::String &dir, const Common::String &pattern);
+	std::vector<std::string> list(const std::string &dir, const std::string &pattern);
 
 	/**
 	 * Resourcer_getImage: cached and reference counted. With @p useGfxDir the
@@ -48,36 +35,36 @@ public:
 	 * mode of the original). The surface is in the screen pixel format.
 	 * Missing images are fatal, like in the original.
 	 */
-	Graphics::ManagedSurface *getImage(const Common::String &name, bool useGfxDir = true);
-	void release(Graphics::ManagedSurface *image);
+	Surface *getImage(const std::string &name, bool useGfxDir = true);
+	void release(Surface *image);
 	/** Resourcer_purge: free every image whose reference count dropped below 1 */
 	void purge();
 
 	/** Uncached load, converted to @p format (default: screen format). Returns nullptr on failure. */
-	Graphics::ManagedSurface *loadImage(const Common::String &path, const Graphics::PixelFormat *format = nullptr);
+	Surface *loadImage(const std::string &path, const PixelFormat *format = nullptr);
 
 	/** Raw bytes of a sound file below "Data\Sound16\" (Resourcer_getSound) */
-	Common::SeekableReadStream *openSound(const Common::String &name);
+	SeekableReadStream *openSound(const std::string &name);
 
-	const Graphics::PixelFormat &screenFormat() const { return _format; }
+	const PixelFormat &screenFormat() const { return _format; }
 
-	static Common::String normalize(const Common::String &path);
+	static std::string normalize(const std::string &path);
 
 private:
-	Common::SeekableReadStream *openRaw(const Common::String &norm);
-	CLibArchive *getArchive(const Common::String &normArchivePath);
+	SeekableReadStream *openRaw(const std::string &norm);
+	CLibArchive *getArchive(const std::string &normArchivePath);
 
 	struct CachedImage {
-		Graphics::ManagedSurface *surface;
+		Surface *surface;
 		int refs;
 	};
 
-	typedef Common::HashMap<Common::String, CLibArchive *, Common::IgnoreCase_Hash, Common::IgnoreCase_EqualTo> ArchiveMap;
-	typedef Common::HashMap<Common::String, CachedImage, Common::IgnoreCase_Hash, Common::IgnoreCase_EqualTo> ImageMap;
+	typedef std::unordered_map<std::string, CLibArchive *, IgnoreCaseHash, IgnoreCaseEqual> ArchiveMap;
+	typedef std::unordered_map<std::string, CachedImage, IgnoreCaseHash, IgnoreCaseEqual> ImageMap;
 
 	ArchiveMap _archives;
 	ImageMap _images;
-	Graphics::PixelFormat _format;
+	PixelFormat _format;
 };
 
 } // End of namespace Gearhead

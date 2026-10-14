@@ -2,16 +2,10 @@
 
 #include <memory>
 
-#include "common/debug.h"
-#include "common/stream.h"
-#include "common/textconsole.h"
 #include "core/config.h"
-#include "graphics/managed_surface.h"
-#include "platform/fs.h"
-#include "platform/platform.h"
-
 #include "game/auction.h"
 #include "game/autoscript.h"
+#include "game/base.h"
 #include "game/carlot.h"
 #include "game/catalog.h"
 #include "game/console.h"
@@ -28,18 +22,19 @@
 #include "game/sound.h"
 #include "game/ui.h"
 #include "game/workshop.h"
+#include "platform/fs.h"
+#include "platform/platform.h"
 
 namespace Gearhead {
 
 GearheadEngine *g_engine;
 
 GearheadEngine::GearheadEngine() : _res(nullptr), _gfx(nullptr), _input(nullptr), _snd(nullptr), _jukebox(nullptr),
-	_script(nullptr), _renderer3d(nullptr), _pointer(nullptr), _mechanic(nullptr), _msgBox(nullptr), _jobEngine(nullptr),
-	_cmdCarId(-1), _cmdSkill(0), _cmdJobId(-1), _signIn(nullptr), _workShop(nullptr),
+	_script(nullptr), _renderer3d(nullptr), _walkBobPhase(0.0f), _walkBobPrev(0.0f), _pointer(nullptr), _mechanic(nullptr),
+	_msgBox(nullptr), _jobEngine(nullptr), _cmdCarId(-1), _cmdSkill(0), _cmdJobId(-1), _signIn(nullptr), _workShop(nullptr),
 	_auction(nullptr), _carLot(nullptr), _catalog(nullptr), _junkYard(nullptr), _credits(nullptr),
 	_console(nullptr), _fixOriginalBugs(false), _quitRequested(false), _saveOnQuit(false), _startTime(0), _realTime(0), _gameTime(0),
-	_prevGameTime(0), _frameDelta(0.1f), _pauseStart(0), _paused(false), _pendingLoad(-1), _pendingJob(-1),
-	_walkBobPhase(0.0f), _walkBobPrev(0.0f) {
+	_prevGameTime(0), _frameDelta(0.1f), _pauseStart(0), _paused(false), _pendingLoad(-1), _pendingJob(-1) {
 	g_engine = this;
 	_console = new Console();
 }
@@ -70,17 +65,17 @@ GearheadEngine::~GearheadEngine() {
 
 // ---------------------------------------------------------------- profiles
 
-Common::String mechanicFileName(int id) {
-	return Common::String::format("mechanic%d.mek", id);
+std::string mechanicFileName(int id) {
+	return format("mechanic%d.mek", id);
 }
 
-Common::String GearheadEngine::mechanicSaveName(int id) const {
+std::string GearheadEngine::mechanicSaveName(int id) const {
 	return mechanicFileName(id);
 }
 
 // ---------------------------------------------------------------- save slots
 
-bool GearheadEngine::canLoadGameStateCurrently(Common::String *msg) {
+bool GearheadEngine::canLoadGameStateCurrently(std::string *msg) {
 	// A dialog open makes the dialog the root; a job is ended by the workshop's Exit only
 	const Widget *root = _input ? _input->root() : nullptr;
 	if (_pendingLoad < 0 && ((root == _workShop && _mechanic && !_mechanic->_job) || (root && root == _signIn)))
@@ -90,7 +85,7 @@ bool GearheadEngine::canLoadGameStateCurrently(Common::String *msg) {
 	return false;
 }
 
-bool GearheadEngine::canSaveGameStateCurrently(Common::String *msg) {
+bool GearheadEngine::canSaveGameStateCurrently(std::string *msg) {
 	const Widget *root = _input ? _input->root() : nullptr;
 	if (_pendingLoad < 0 && root == _workShop && _mechanic && !_mechanic->_job && !_mechanic->isDev())
 		return true;
@@ -123,7 +118,7 @@ bool GearheadEngine::saveGameState(int slot) {
 	// In another slot the copy becomes the mechanic of that slot
 	const int id = _mechanic->_id;
 	_mechanic->_id = slot;
-	Common::WriteStream *ws = createMechanic(slot);
+	WriteStream *ws = createMechanic(slot);
 	bool ok = ws && _mechanic->save(*ws);
 	if (ws) {
 		ws->finalize();
@@ -134,14 +129,14 @@ bool GearheadEngine::saveGameState(int slot) {
 	return ok;
 }
 
-bool GearheadEngine::describeMechanic(int slot, Common::String &desc) {
-	std::unique_ptr<Common::SeekableReadStream> s(openMechanic(slot));
+bool GearheadEngine::describeMechanic(int slot, std::string &desc) {
+	std::unique_ptr<SeekableReadStream> s(openMechanic(slot));
 	MechSummary summary;
 	if (!s || !summary.load(*s))
 		return false;
-	Common::String cash = summary.cash;
-	cash.trim();
-	desc = Common::String::format("%s (%s, $%s)", summary.name.c_str(), summary.skill.c_str(), cash.c_str());
+	std::string cash = summary.cash;
+	trim(cash);
+	desc = format("%s (%s, $%s)", summary.name.c_str(), summary.skill.c_str(), cash.c_str());
 	return true;
 }
 
@@ -156,11 +151,11 @@ void GearheadEngine::setPaused(bool pause) {
 		_startTime += Platform::millis() - _pauseStart;
 }
 
-Common::SeekableReadStream *GearheadEngine::openMechanic(int id) {
+SeekableReadStream *GearheadEngine::openMechanic(int id) {
 	return Platform::openSave(mechanicSaveName(id).c_str());
 }
 
-Common::WriteStream *GearheadEngine::createMechanic(int id) {
+WriteStream *GearheadEngine::createMechanic(int id) {
 	debugC(1, kDebugGame, "Saving Mechanic %d to %s", id, mechanicSaveName(id).c_str());
 	return Platform::createSave(mechanicSaveName(id).c_str());
 }
@@ -170,7 +165,7 @@ void GearheadEngine::deleteMechanic(int id) {
 }
 
 bool GearheadEngine::mechanicExists(int id) {
-	Common::SeekableReadStream *s = openMechanic(id);
+	SeekableReadStream *s = openMechanic(id);
 	delete s;
 	return s != nullptr;
 }
@@ -182,10 +177,10 @@ void GearheadEngine::importOriginalSaves() {
 	for (int id = 0; id < kNumMechanicSlots; id++) {
 		if (mechanicExists(id))
 			continue;
-		Common::SeekableReadStream *in = _res->open(Common::String::format("Data\\Mechanics\\%d.mek", id));
+		SeekableReadStream *in = _res->open(format("Data\\Mechanics\\%d.mek", id));
 		if (!in)
 			continue;
-		Common::WriteStream *out = createMechanic(id);
+		WriteStream *out = createMechanic(id);
 		if (out) {
 			byte buf[4096];
 			while (!in->eos()) {
@@ -284,14 +279,14 @@ void GearheadEngine::waitMs(uint32 ms, bool skippable) {
 void GearheadEngine::runStartup() {
 	// 1. Black screen with the Mekada logo, centred at (320, 240), shown by the pitch detector
 	_gfx->clear(kPageBoth);
-	Graphics::ManagedSurface *logo = _res->getImage("Splash\\Mekada.tga");
+	Surface *logo = _res->getImage("Splash\\Mekada.tga");
 	_gfx->blit(kPageFront, *logo, 320 - logo->w / 2, 240 - logo->h / 2);
 	_res->release(logo);
 	_gfx->present();
 	waitMs(1500, true);
 
 	// 2. Loading screen, start-up sound, music track 1
-	Graphics::ManagedSurface *loading1 = _res->getImage("Splash\\Loading1.tga");
+	Surface *loading1 = _res->getImage("Splash\\Loading1.tga");
 	_gfx->blit(kPageBoth, *loading1, 0, 0);
 	_res->release(loading1);
 	_snd->play("misc\\gamego.wav");
@@ -299,10 +294,10 @@ void GearheadEngine::runStartup() {
 	_gfx->present();
 
 	// 3. 13-step progress bar revealing Splash\Loading2.tga in (71,303)-(268,425)
-	const Common::Rect barRect(71, 303, 268, 425);
-	Graphics::ManagedSurface *loading2 = _res->getImage("Splash\\Loading2.tga");
-	Graphics::ManagedSurface bar(barRect.width(), barRect.height(), loading2->format);
-	bar.simpleBlitFrom(*loading2, barRect, Common::Point(0, 0));
+	const Rect barRect(71, 303, 268, 425);
+	Surface *loading2 = _res->getImage("Splash\\Loading2.tga");
+	Surface bar(barRect.width(), barRect.height(), loading2->format);
+	bar.simpleBlitFrom(*loading2, barRect, Point(0, 0));
 	_res->release(loading2);
 
 	const int kSteps = 13;
@@ -312,7 +307,7 @@ void GearheadEngine::runStartup() {
 		// ProgressBar_draw: columns 0..trunc((w-1)*cur/max), only while cur < 12
 		if (step < 12) {
 			const int cols = (int)((double)(bar.w - 1) * step / kSteps) + 1;
-			_gfx->blitRect(kPageFront, bar, Common::Rect(cols, bar.h), barRect.left, barRect.top);
+			_gfx->blitRect(kPageFront, bar, Rect(cols, bar.h), barRect.left, barRect.top);
 		}
 		_input->poll();
 		_gfx->present();
@@ -369,7 +364,7 @@ void GearheadEngine::startGame() {
 	if (_cmdCarId >= 0) {
 		// "CarDev": $50000, the chosen skill, one random car of the model, no jobs
 		_mechanic = new Mechanic();
-		_mechanic->init("CarDev", kMechanicIdCarDev, 50000.0f, CLIP(_cmdSkill, 0, 4));
+		_mechanic->init("CarDev", kMechanicIdCarDev, 50000.0f, clip(_cmdSkill, 0, 4));
 		_mechanic->addNewCar(_cmdCarId);
 		_mechanic->_car = _mechanic->_cars.empty() ? nullptr : _mechanic->_cars[0];
 		_mechanic->_autoJobRequest = false;
@@ -378,7 +373,7 @@ void GearheadEngine::startGame() {
 	} else if (_cmdJobId >= 0) {
 		// "JobDev": $100 and job n offered at once (0 = the normal choice)
 		_mechanic = new Mechanic();
-		_mechanic->init("JobDev", kMechanicIdJobDev, 100.0f, CLIP(_cmdSkill, 0, 4));
+		_mechanic->init("JobDev", kMechanicIdJobDev, 100.0f, clip(_cmdSkill, 0, 4));
 		_mechanic->_clockTime = gameTimeMs();
 		_workShop->activate();
 		_jobEngine->offerJob();
@@ -390,7 +385,7 @@ void GearheadEngine::startGame() {
 }
 
 bool GearheadEngine::run() {
-	const Graphics::PixelFormat format = Graphics::PixelFormat::createFormatRGB565();
+	const PixelFormat format = PixelFormat::createFormatRGB565();
 	Core::Config &cfg = Core::config();
 	cfg.registerDefault("fix_original_bugs", false);
 	cfg.registerDefault("gearhead_saves_imported", false);
@@ -439,7 +434,7 @@ bool GearheadEngine::run() {
 	// does not check for the dev mechanics (CarDev/JobDev); the Exit button
 	// of the sign-in screen and a normal shutdown save nothing.
 	if (_saveOnQuit && _mechanic && !_mechanic->_job && !(_fixOriginalBugs && _mechanic->isDev())) {
-		Common::WriteStream *ws = createMechanic(_mechanic->_id);
+		WriteStream *ws = createMechanic(_mechanic->_id);
 		if (ws) {
 			_mechanic->save(*ws);
 			ws->finalize();

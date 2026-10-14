@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/array.h"
-#include "common/textconsole.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/font.h"
 #include "game/gfx.h"
 #include "game/resources.h"
@@ -20,10 +17,10 @@ BlitFont::~BlitFont() {
 		delete _glyphs[i];
 }
 
-bool BlitFont::load(Resources &res, const Common::String &path, const Common::String &charset,
+bool BlitFont::load(Resources &res, const std::string &path, const std::string &charset,
                     int spaceWidth, bool invert, bool keyedByDefault, float threshold) {
-	const Graphics::PixelFormat rgb24 = Graphics::PixelFormat::createFormatRGB24();
-	Graphics::ManagedSurface *img = res.loadImage(path, &rgb24);
+	const PixelFormat rgb24 = PixelFormat::createFormatRGB24();
+	Surface *img = res.loadImage(path, &rgb24);
 	if (!img)
 		error("ERROR: Couldn't load font file: %s", path.c_str());
 
@@ -31,7 +28,7 @@ bool BlitFont::load(Resources &res, const Common::String &path, const Common::St
 	_keyedByDefault = keyedByDefault;
 
 	// v(x) = max over rows of the (optionally inverted) brightness
-	Common::Array<float> column(img->w);
+	std::vector<float> column(img->w);
 	for (int x = 0; x < img->w; x++) {
 		float best = 0.0f;
 		for (int y = 0; y < img->h; y++) {
@@ -46,7 +43,7 @@ bool BlitFont::load(Resources &res, const Common::String &path, const Common::St
 	}
 
 	// Glyph runs, in order
-	Common::Array<Common::Rect> runs;
+	std::vector<Rect> runs;
 	bool inside = false;
 	int start = 0;
 	for (int x = 0; x < img->w; x++) {
@@ -55,18 +52,18 @@ bool BlitFont::load(Resources &res, const Common::String &path, const Common::St
 			start = x;
 		} else if (inside && column[x] <= threshold) {
 			inside = false;
-			runs.push_back(Common::Rect(start - 1, 0, x + 1, img->h));
+			runs.push_back(Rect(start - 1, 0, x + 1, img->h));
 		}
 	}
 
 	if (runs.size() < charset.size())
-		error("Font Error: Not enough chars in the font source image. Stopped at char %d (%c)", runs.size(), charset[runs.size()]);
+		error("Font Error: Not enough chars in the font source image. Stopped at char %d (%c)", (int)runs.size(), charset[(int)runs.size()]);
 
 	int sumW = 0, sumH = 0;
 	for (uint i = 0; i < charset.size(); i++) {
-		const Common::Rect &r = runs[i];
+		const Rect &r = runs[i];
 		// Crop; pixels outside the image are black
-		Graphics::ManagedSurface crop(r.width(), r.height(), rgb24);
+		Surface crop(r.width(), r.height(), rgb24);
 		memset(crop.getPixels(), 0, crop.pitch * crop.h); // fillRect does not support 3 bpp
 		for (int y = 0; y < r.height(); y++) {
 			for (int x = 0; x < r.width(); x++) {
@@ -76,11 +73,7 @@ bool BlitFont::load(Resources &res, const Common::String &path, const Common::St
 				memcpy(crop.getBasePtr(x, y), img->getBasePtr(sx, y), 3);
 			}
 		}
-		Graphics::Surface *conv = crop.rawSurface().convertTo(res.screenFormat());
-		Graphics::ManagedSurface *glyph = new Graphics::ManagedSurface();
-		glyph->copyFrom(*conv);
-		conv->free();
-		delete conv;
+		Surface *glyph = new Surface(crop.convertTo(res.screenFormat()));
 
 		const byte c = (byte)charset[i];
 		delete _glyphs[c];
@@ -101,36 +94,36 @@ int BlitFont::charWidth(byte c) const {
 	return _glyphs[c]->w;
 }
 
-int BlitFont::textWidth(const Common::String &text) const {
+int BlitFont::textWidth(const std::string &text) const {
 	int w = 0;
 	for (uint i = 0; i < text.size(); i++)
 		w += charWidth((byte)text[i]);
 	return w;
 }
 
-static Common::String trimmed(Common::String s) {
-	s.trim();
+static std::string trimmed(std::string s) {
+	trim(s);
 	return s;
 }
 
-void BlitFont::drawText(Gfx &gfx, const Common::String &text, const Common::Rect &r,
+void BlitFont::drawText(Gfx &gfx, const std::string &text, const Rect &r,
                         int hAlign, int vAlign, int keyMode, int pages) const {
 	// Word wrap, exactly like the original
-	Common::Array<Common::String> lines;
-	Common::String rest = text;
+	std::vector<std::string> lines;
+	std::string rest = text;
 	const int maxW = r.right - r.left;
 	while (lines.size() < 20) {
 		if (textWidth(rest) <= maxW) {
 			lines.push_back(trimmed(rest));
 			break;
 		}
-		Common::String tmp = rest;
+		std::string tmp = rest;
 		int i = rest.size();
 		for (;;) {
 			i--;
 			if (textWidth(tmp) <= maxW || tmp.empty())
 				break;
-			tmp.deleteLastChar();
+			deleteLastChar(tmp);
 		}
 		if (i < 0)
 			i = 0;
@@ -144,8 +137,8 @@ void BlitFont::drawText(Gfx &gfx, const Common::String &text, const Common::Rect
 				break;
 			}
 		}
-		lines.push_back(trimmed(Common::String(rest.c_str(), i + 1)));
-		rest = Common::String(rest.c_str() + i + 1);
+		lines.push_back(trimmed(std::string(rest.c_str(), i + 1)));
+		rest = std::string(rest.c_str() + i + 1);
 	}
 
 	const int n = lines.size();
@@ -160,7 +153,7 @@ void BlitFont::drawText(Gfx &gfx, const Common::String &text, const Common::Rect
 	const bool keyed = (keyMode == kKeyColor) || (keyMode == kKeyDefault && _keyedByDefault);
 
 	for (int l = 0; l < n; l++) {
-		const Common::String &line = lines[l];
+		const std::string &line = lines[l];
 		const int w = textWidth(line);
 		int x;
 		if (hAlign == kAlignEnd)
@@ -172,10 +165,10 @@ void BlitFont::drawText(Gfx &gfx, const Common::String &text, const Common::Rect
 
 		for (uint i = 0; i < line.size(); i++) {
 			const byte c = (byte)line[i];
-			const Graphics::ManagedSurface *g = (c != ' ' && c < 0x80) ? _glyphs[c] : nullptr;
+			const Surface *g = (c != ' ' && c < 0x80) ? _glyphs[c] : nullptr;
 			if (g) {
 				if (keyed)
-					gfx.blitKeyed(pages, *g, Common::Rect(g->w, g->h), x, y);
+					gfx.blitKeyed(pages, *g, Rect(g->w, g->h), x, y);
 				else
 					gfx.blit(pages, *g, x, y);
 			}
@@ -210,7 +203,7 @@ bool loadGameFonts(Resources &res, BlitFont *fonts) {
 	};
 
 	for (int i = 0; i < kFontCount; i++) {
-		if (!fonts[i].load(res, Common::String("Data\\Gfx24\\Fonts\\") + defs[i].file, defs[i].charset,
+		if (!fonts[i].load(res, std::string("Data\\Gfx24\\Fonts\\") + defs[i].file, defs[i].charset,
 		                   defs[i].space, defs[i].invert, defs[i].keyed, defs[i].threshold))
 			return false;
 	}

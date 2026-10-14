@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/algorithm.h"
-#include "common/textconsole.h"
-
+#include "game/base.h"
 #include "game/gfx.h"
 #include "game/renderer3d.h"
 
@@ -14,19 +12,19 @@ Renderer3D::Renderer3D() : _raster(kScreenWidth, kScreenHeight), _zoom(1.0f), _a
 Renderer3D::~Renderer3D() {
 }
 
-bool Renderer3D::init(const Graphics::PixelFormat &format) {
+bool Renderer3D::init(const PixelFormat &format) {
 	// The rasteriser draws RGB565, the format of the screen
-	return format == Graphics::PixelFormat::createFormatRGB565();
+	return format == PixelFormat::createFormatRGB565();
 }
 
-void Renderer3D::beginFrame(const Common::Rect &viewport, const Vec3 &clearColour) {
+void Renderer3D::beginFrame(const Rect &viewport, const Vec3 &clearColour) {
 	_deferred.clear();
 	_triangles = 0;
 	setViewport(viewport);
 	_raster.clear(clearColour.x, clearColour.y, clearColour.z);
 }
 
-void Renderer3D::setViewport(const Common::Rect &viewport) {
+void Renderer3D::setViewport(const Rect &viewport) {
 	// The deferred polygons belong to the current viewport and camera
 	flushTranslucent();
 	_viewport = viewport;
@@ -46,7 +44,7 @@ void Renderer3D::setCamera(const Mat4 &cameraWorld, float zoom, float nearZ, flo
 	_raster.setProjection(zoom, _aspect, farZ);
 }
 Vec3 Renderer3D::light(const Vec3 &p, const Vec3 &n, const Vec3 &base, bool unlit,
-                       const Common::Array<Light3D> &objLights) const {
+                       const std::vector<Light3D> &objLights) const {
 	Vec3 lit = unlit ? base : base + _ambient;
 	if (!unlit) {
 		for (uint i = 0; i < objLights.size(); i++) {
@@ -67,17 +65,17 @@ Vec3 Renderer3D::light(const Vec3 &p, const Vec3 &n, const Vec3 &base, bool unli
 			}
 		}
 	}
-	return Vec3(MIN(lit.x, 1.0f), MIN(lit.y, 1.0f), MIN(lit.z, 1.0f));
+	return Vec3(std::min(lit.x, 1.0f), std::min(lit.y, 1.0f), std::min(lit.z, 1.0f));
 }
 
-void Renderer3D::drawMesh(const Mesh3D &mesh, const Mat4 &world, const Common::Array<const Material3D *> &materials,
-                          const Common::Array<Vec3> *vertexColours) {
+void Renderer3D::drawMesh(const Mesh3D &mesh, const Mat4 &world, const std::vector<const Material3D *> &materials,
+                          const std::vector<Vec3> *vertexColours) {
 	const Mat4 inv = world.inverse();
 	const Mat4 mv = world * _view;
 	const Vec3 eye = inv.transformPoint(_cameraPos);
 
 	// Lights in object space (directions are not renormalised, like the original)
-	Common::Array<Light3D> objLights = _lights;
+	std::vector<Light3D> objLights = _lights;
 	for (uint i = 0; i < objLights.size(); i++) {
 		objLights[i].position = inv.transformPoint(_lights[i].position);
 		objLights[i].direction = inv.transformDir(_lights[i].direction);
@@ -85,8 +83,8 @@ void Renderer3D::drawMesh(const Mesh3D &mesh, const Mat4 &world, const Common::A
 
 	// Gouraud colours and view-space positions per vertex
 	const uint nv = mesh.vertices.size();
-	Common::Array<Vec3> lit(nv), litUnlit(nv), view(nv);
-	Common::Array<bool> litDone(nv);
+	std::vector<Vec3> lit(nv), litUnlit(nv), view(nv);
+	std::vector<bool> litDone(nv);
 	for (uint i = 0; i < nv; i++) {
 		view[i] = mv.transformPoint(mesh.vertices[i].pos);
 		litDone[i] = false;
@@ -138,7 +136,7 @@ void Renderer3D::drawMesh(const Mesh3D &mesh, const Mat4 &world, const Common::A
 			v.g = c.y;
 			v.b = c.z;
 			v.a = m->shadeAlpha == 1 ? m->alpha : (m->shadeAlpha == 2 ? mesh.vertices[poly.v[j]].alpha : 1.0f);
-			t.depth = MAX(t.depth, v.pos.z);
+			t.depth = std::max(t.depth, v.pos.z);
 		}
 
 		if (m->translucent())
@@ -161,7 +159,7 @@ void Renderer3D::drawBillboard(const Vec3 &pos, float halfSize, float depthBias,
 	if (z < 1.0f)
 		z = 1.0f;
 	// The original's pre-transformed vertices are never clipped; our depth range starts at d
-	z = MAX(z, _zoom * 1.001f);
+	z = std::max(z, _zoom * 1.001f);
 	static const float kCorner[4][2] = { { -1, 1 }, { 1, 1 }, { 1, -1 }, { -1, -1 } };
 	static const float kUV[4][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
 	Tri t[2];
@@ -187,10 +185,10 @@ void Renderer3D::drawBillboard(const Vec3 &pos, float halfSize, float depthBias,
 	}
 }
 
-void Renderer3D::drawScreenQuad(const Common::Rect &r, float u0, float v0, float u1, float v1, const Material3D *mat, float depth) {
+void Renderer3D::drawScreenQuad(const Rect &r, float u0, float v0, float u1, float v1, const Material3D *mat, float depth) {
 	// A sprite at (or near) the far plane is a background: drawn without depth test or write
 	const bool background = depth >= _far * 0.9f;
-	const float z = background ? _zoom * 2.0f : MAX(depth, _zoom * 1.001f);
+	const float z = background ? _zoom * 2.0f : std::max(depth, _zoom * 1.001f);
 	const float vw = (float)_viewport.width(), vh = (float)_viewport.height();
 	const float xs[2] = { (r.left - _viewport.left) / vw * 2.0f - 1.0f, (r.right - _viewport.left) / vw * 2.0f - 1.0f };
 	const float ys[2] = { 1.0f - (r.top - _viewport.top) / vh * 2.0f, 1.0f - (r.bottom - _viewport.top) / vh * 2.0f };
@@ -251,10 +249,10 @@ void Renderer3D::emit(const Tri &t) {
 
 void Renderer3D::flushTranslucent() {
 	// Translucent polygons, back to front
-	Common::Array<Tri *> order;
+	std::vector<Tri *> order;
 	for (uint i = 0; i < _deferred.size(); i++)
 		order.push_back(&_deferred[i]);
-	Common::sort(order.begin(), order.end(), [](const Tri *a, const Tri *b) { return a->depth > b->depth; });
+	std::stable_sort(order.begin(), order.end(), [](const Tri *a, const Tri *b) { return a->depth > b->depth; });
 	for (uint i = 0; i < order.size(); i++)
 		emit(*order[i]);
 	_deferred.clear();
@@ -262,9 +260,9 @@ void Renderer3D::flushTranslucent() {
 
 void Renderer3D::endFrame(Gfx &gfx) {
 	flushTranslucent();
-	Graphics::ManagedSurface &front = gfx.front();
-	Common::Rect r = _viewport;
-	r.clip(Common::Rect(kScreenWidth, kScreenHeight));
+	Surface &front = gfx.front();
+	Rect r = _viewport;
+	r.clip(Rect(kScreenWidth, kScreenHeight));
 	for (int y = r.top; y < r.bottom; y++)
 		memcpy(front.getBasePtr(r.left, y), _raster.pixels() + y * kScreenWidth + r.left, r.width() * 2);
 }

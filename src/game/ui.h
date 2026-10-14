@@ -3,14 +3,7 @@
 #ifndef GEARHEAD_UI_H
 #define GEARHEAD_UI_H
 
-#include "common/array.h"
-#include "common/func.h"
-#include "common/rect.h"
-#include "common/str.h"
-
-namespace Graphics {
-class ManagedSurface;
-}
+#include "game/base.h"
 
 namespace Gearhead {
 
@@ -39,10 +32,10 @@ enum EventType {
 
 struct Event {
 	uint32 type;
-	Common::Point pos;
+	Point pos;
 	int key; ///< DirectInput-style (set 1) scan code for key events
 
-	Event(uint32 t = 0, const Common::Point &p = Common::Point(), int k = 0) : type(t), pos(p), key(k) {}
+	Event(uint32 t = 0, const Point &p = Point(), int k = 0) : type(t), pos(p), key(k) {}
 	uint category() const { return type >> 16; }
 };
 
@@ -62,25 +55,25 @@ public:
 	virtual void setDirty(bool dirty) { _dirty = dirty; }
 	bool isDirty() const { return _dirty; }
 
-	virtual void onLHeld(const Common::Point &p) {}
-	virtual void onLDown(const Common::Point &p) {}
-	virtual void onLUp(const Common::Point &p) {}
-	virtual void onRHeld(const Common::Point &p) {}
-	virtual void onRDown(const Common::Point &p) {}
-	virtual void onMouseMove(const Common::Point &p) {}
-	virtual void onHover(const Common::Point &p) {}
-	virtual void onKeyDown(int key) {}
-	virtual void onKeyUp(int key) {}
+	virtual void onLHeld(const Point &/*p*/) {}
+	virtual void onLDown(const Point &/*p*/) {}
+	virtual void onLUp(const Point &/*p*/) {}
+	virtual void onRHeld(const Point &/*p*/) {}
+	virtual void onRDown(const Point &/*p*/) {}
+	virtual void onMouseMove(const Point &/*p*/) {}
+	virtual void onHover(const Point &/*p*/) {}
+	virtual void onKeyDown(int /*key*/) {}
+	virtual void onKeyUp(int /*key*/) {}
 	virtual void onRefresh() {}
 
 	/** Post the 0x30001 "refresh yourself" event */
 	void refresh() { handleEvent(Event(kEvRefresh)); }
 
-	bool contains(const Common::Point &p) const {
+	bool contains(const Point &p) const {
 		return p.x >= _rect.left && p.x <= _rect.right && p.y >= _rect.top && p.y <= _rect.bottom;
 	}
-	void setRect(int l, int t, int r, int b) { _rect = Common::Rect(l, t, r, b); }
-	const Common::Rect &rect() const { return _rect; }
+	void setRect(int l, int t, int r, int b) { _rect = Rect(l, t, r, b); }
+	const Rect &rect() const { return _rect; }
 
 	enum Kind {
 		kKindWidget = 0,
@@ -90,7 +83,7 @@ public:
 
 protected:
 	bool _dirty;
-	Common::Rect _rect;
+	Rect _rect;
 };
 
 /** Container (Pane). Events reach every child whose rect contains the point; no z-order, no "handled" stop. */
@@ -103,22 +96,23 @@ public:
 	void addChild(Widget *w) { _children.push_back(w); }
 	void removeChild(Widget *w);
 	void clearChildren() { _children.clear(); }
-	const Common::Array<Widget *> &children() const { return _children; }
+	const std::vector<Widget *> &children() const { return _children; }
 
 	/** Pane_radioRelease */
 	void radioRelease(Widget *selected);
 
 protected:
-	Common::Array<Widget *> _children; ///< not owned
+	std::vector<Widget *> _children; ///< not owned
 	bool _propagate;
 };
 
 class Button;
-typedef Common::Functor1<Button *, void> ButtonCallback;
+typedef std::function<void(Button *)> ButtonCallback;
 
+/** A callback to a member function (the button owns it) */
 template<class T>
 ButtonCallback *makeCallback(T *obj, void (T::*fn)(Button *)) {
-	return new Common::Functor1Mem<Button *, void, T>(obj, fn);
+	return new ButtonCallback([obj, fn](Button *b) { (obj->*fn)(b); });
 }
 
 /** Push / radio button (Button) */
@@ -147,10 +141,10 @@ public:
 	void setPressSound(Sound *s) { _pressSound = s; }
 	void setRadio(Pane *parent, uint32 mask, ButtonCallback *onPress);
 
-	void onLDown(const Common::Point &p) override;
-	void onLHeld(const Common::Point &p) override;
-	void onLUp(const Common::Point &p) override;
-	void onMouseMove(const Common::Point &p) override;
+	void onLDown(const Point &p) override;
+	void onLHeld(const Point &p) override;
+	void onLUp(const Point &p) override;
+	void onMouseMove(const Point &p) override;
 
 	int _tag; ///< free for the owner (e.g. the slot index)
 
@@ -180,20 +174,20 @@ public:
 	~ImageButton() override;
 
 	/** ImageButton_setImages: three images (not owned); the rect takes the size of the up image */
-	void setImages(Graphics::ManagedSurface *up, Graphics::ManagedSurface *down, Graphics::ManagedSurface *disabled);
+	void setImages(Surface *up, Surface *down, Surface *disabled);
 	/** ImageButton_setFromSheets: crop the same rect out of three full-screen sheets (owned copies) */
-	void setFromSheets(const Common::Rect &r, const Graphics::ManagedSurface &up, const Graphics::ManagedSurface &down, const Graphics::ManagedSurface &off);
+	void setFromSheets(const Rect &r, const Surface &up, const Surface &down, const Surface &off);
 	void setPos(int x, int y);
-	Graphics::ManagedSurface *image(int i) const { return _images[i]; }
+	Surface *image(int i) const { return _images[i]; }
 	/** Replace one picture (not taken over) */
-	void setImage(int i, Graphics::ManagedSurface *img) { _images[i] = img; }
+	void setImage(int i, Surface *img) { _images[i] = img; }
 
 	void onRefresh() override;
 
 private:
 	void freeOwned();
 
-	Graphics::ManagedSurface *_images[3];
+	Surface *_images[3];
 	bool _owned;
 };
 
@@ -201,13 +195,13 @@ private:
 class TextBox {
 public:
 	TextBox() {}
-	void setRect(const Common::Rect &r) { _rect = r; }
-	const Common::Rect &rect() const { return _rect; }
+	void setRect(const Rect &r) { _rect = r; }
+	const Rect &rect() const { return _rect; }
 	/** Restore the back page under the box, then draw */
-	void draw(const BlitFont &font, const Common::String &text, int hAlign, int vAlign, int keyMode, int pages);
+	void draw(const BlitFont &font, const std::string &text, int hAlign, int vAlign, int keyMode, int pages);
 
 private:
-	Common::Rect _rect;
+	Rect _rect;
 };
 
 /**
@@ -220,16 +214,16 @@ public:
 	Dialog();
 	~Dialog() override;
 
-	void setFrame(const Common::String &image);
+	void setFrame(const std::string &image);
 	/** Dialog_setPos: frame, title, message rects and the three button anchors */
 	void setPos(int x, int y);
 	void setFonts(const BlitFont *message, const BlitFont *title) { _msgFont = message; _titleFont = title; }
-	void setTexts(const Common::String &title, const Common::String &message) { _title = title; _message = message; }
+	void setTexts(const std::string &title, const std::string &message) { _title = title; _message = message; }
 
 	virtual void open();
 	virtual void close();
 	/** Dialog_setButtons: children = the dialog's own buttons + @p extra */
-	void setButtons(const Common::Array<Widget *> &own, const Common::Array<Widget *> &extra);
+	void setButtons(const std::vector<Widget *> &own, const std::vector<Widget *> &extra);
 	/** Take the keyboard focus while open (+0xb4); key events then go nowhere (text hooks still work) */
 	bool _takeFocus;
 	/** Pages the frame is pasted to (JobDialog_show: the visible page only) */
@@ -239,24 +233,24 @@ public:
 	/** +0xc4: dialog\\dialog9.wav on close (the Air Ratchet dialog has none) */
 	bool _closeSound;
 	bool isOpen() const { return _isOpen; }
-	const Common::Rect &frameRect() const { return _frameRect; }
-	const Common::String &title() const { return _title; }
-	const Common::String &text() const { return _message; }
+	const Rect &frameRect() const { return _frameRect; }
+	const std::string &title() const { return _title; }
+	const std::string &text() const { return _message; }
 
-	Common::Point _anchorLeft, _anchorRight, _anchorCenter;
-	Common::Rect _titleRect, _messageRect;
+	Point _anchorLeft, _anchorRight, _anchorCenter;
+	Rect _titleRect, _messageRect;
 	int _msgHAlign, _msgVAlign;
 
 protected:
 	virtual void drawContents();
 
-	Graphics::ManagedSurface *_frame;
-	Graphics::ManagedSurface *_saved[2];
-	Common::Rect _frameRect;
+	Surface *_frame;
+	Surface *_saved[2];
+	Rect _frameRect;
 	const BlitFont *_msgFont;
 	const BlitFont *_titleFont;
-	Common::String _title;
-	Common::String _message;
+	std::string _title;
+	std::string _message;
 	Widget *_savedRoot;
 	Widget *_savedKeyTarget;
 	bool _isOpen;
@@ -269,13 +263,13 @@ public:
 	~PreFabDialog() override;
 
 	/** Image pairs per button type, e.g. 0 = OK, 1 = CANCEL */
-	void addButtonType(const Common::String &up, const Common::String &down);
-	void setButtonPositions(const Common::Point &left, const Common::Point &right, const Common::Point &center);
+	void addButtonType(const std::string &up, const std::string &down);
+	void setButtonPositions(const Point &left, const Point &right, const Point &center);
 
 	/** PreFabDialog_ask: true iff the left button was pressed */
-	bool ask(const Common::String &title, const Common::String &message, int typeLeft, int typeRight);
+	bool ask(const std::string &title, const std::string &message, int typeLeft, int typeRight);
 	/** PreFabDialog_message: one centred button */
-	void message(const Common::String &title, const Common::String &message, int type);
+	void message(const std::string &title, const std::string &message, int type);
 
 private:
 	void onLeft(Button *b);
@@ -283,8 +277,8 @@ private:
 	int run();
 
 	ImageButton _left, _right;
-	Common::Array<Graphics::ManagedSurface *> _up, _down;
-	Common::Point _posLeft, _posRight, _posCenter;
+	std::vector<Surface *> _up, _down;
+	Point _posLeft, _posRight, _posCenter;
 	int _result;
 };
 

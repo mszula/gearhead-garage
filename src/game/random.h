@@ -3,7 +3,7 @@
 #ifndef GEARHEAD_RANDOM_H
 #define GEARHEAD_RANDOM_H
 
-#include "common/scummsys.h"
+#include "game/base.h"
 
 namespace Gearhead {
 

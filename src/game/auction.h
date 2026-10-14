@@ -60,7 +60,7 @@ public:
 	int _lo;          ///< +0xb8 estimate
 	int _hi;          ///< +0xbc maximum
 	bool _sold;       ///< +0xc0 the hammer fell
-	Common::Array<Bidder> _bidders;
+	std::vector<Bidder> _bidders;
 
 private:
 	/** Auctioneer_computeAsking */
@@ -75,10 +75,10 @@ private:
 	void playNextCall();
 
 	TextBox _yourBox, _currentBox, _askingBox;
-	Common::Point _timerPos;
-	Graphics::ManagedSurface *_timer;
+	Point _timerPos;
+	Surface *_timer;
 	int _callIndex;
-	Common::Array<Sound *> _calls, _shuffled;
+	std::vector<Sound *> _calls, _shuffled;
 	uint32 _startTime;
 	int _duration;
 	// Globals in the original: never reset between cars or visits
@@ -123,8 +123,8 @@ private:
 	float _startX, _endX;   ///< +0x7c / +0x80
 	bool _moving;           ///< +0x84
 	bool _resetPosition;    ///< +0x85
-	Common::Array<SceneObject> _objects;
-	Common::Array<Common::Array<const Material3D *> > _materials;
+	std::vector<SceneObject> _objects;
+	std::vector<std::vector<const Material3D *> > _materials;
 };
 
 /** "Sold!" (SoldDialog) and "Winning Bid!" (WinBidDialog) */
@@ -134,7 +134,7 @@ public:
 	/** SoldDialog_loadAssets / WinBidDialog_loadAssets */
 	void init();
 	/** vslot 15: set the message and open */
-	void show(const Common::String &message);
+	void show(const std::string &message);
 
 private:
 	/** SoldDialog_onOk / WinBidDialog_onOk: back to the workshop */
@@ -188,7 +188,7 @@ private:
 	void onBid(Button *b);
 	void onSkip(Button *b);
 
-	Graphics::ManagedSurface *_background;
+	Surface *_background;
 	ImageButton _back, _bid, _skip;
 	AuctionResultDialog _soldDialog, _winDialog;
 	CarInstance *_car;     ///< +0x424 the generated car (owned until bought)

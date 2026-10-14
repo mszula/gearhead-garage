@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/endian.h"
-
+#include "game/base.h"
 #include "game/car.h"
 #include "game/gearhead.h"
 #include "game/random.h"
@@ -16,18 +15,18 @@ float Part::value() const {
 	if (condition == 0)
 		return 0.0f;
 	const double v = (condition / 3.0) * (double)(def->costMax - def->costMin) * (wiggle + 1.0f) + def->costMin;
-	return (float)MAX(0.0, v);
+	return (float)std::max(0.0, v);
 }
 
 float Part::junkPrice() const {
 	const double d = (double)(def->costMax - def->costMin) * 0.6666666666666666 + def->costMin - def->costMin;
 	const double v = (condition / 3.0) * d * (wiggle + 1.0f) + def->costMin;
-	return (float)MAX(0.0, v);
+	return (float)std::max(0.0, v);
 }
 
 float Part::repairCost() const {
 	const double v = ((double)wiggle + 0.5) * (double)(def->costMax - value());
-	return (float)MAX(0.0, v);
+	return (float)std::max(0.0, v);
 }
 
 Part *createPart(const CarModel *model, const PartDef *def, int condition, MsvcRandom &rnd) {
@@ -68,11 +67,11 @@ void savePart(TLVWriter &w, uint tag, const Part &p) {
 
 // ---------------------------------------------------------------- CarInstance
 
-CarInstance::CarInstance(CarModel *model, MsvcRandom &rnd) : _model(model), _rnd(rnd), _repairTimeMs(0),
-	_repairCost(0.0f), _purchaseCost(0.0f), _careerNum(0), _isTop(false), _running(false), _falseStart(false) {
+CarInstance::CarInstance(CarModel *model, MsvcRandom &rnd) : _repairTimeMs(0), _repairCost(0.0f), _purchaseCost(0.0f),
+	_careerNum(0), _isTop(false), _model(model), _rnd(rnd), _running(false), _falseStart(false) {
 	// Auto_createPaintMaterial
 	_paintTexture.create(kMaxTextureSize);
-	_paintTexture.name = Common::String::format("PaintOnTex%d", (int)_rnd.frand(99999.0f));
+	_paintTexture.name = format("PaintOnTex%d", (int)_rnd.frand(99999.0f));
 	_paintMaterial.shadeColor = 2;
 	_paintMaterial.shadeAlpha = 0;
 	_paintMaterial.flags |= Material3D::kFlagTwoSided;
@@ -136,7 +135,7 @@ bool CarInstance::canRemove(const Part *part, AssemblyError &err) const {
 	err.ids.clear();
 	if (!isInstalled(part->def->id))
 		return false;
-	const Common::Array<int> &deps = part->def->removeDep;
+	const std::vector<int> &deps = part->def->removeDep;
 	for (uint i = 0; i < deps.size() && i < 16; i++) {
 		if (deps[i] < 0)
 			break;
@@ -189,8 +188,8 @@ bool CarInstance::canAttachId(int id, AssemblyError *err) const {
 }
 
 bool CarInstance::installRandomPart(int id, float centre, float spread, int maxParts, bool allowCustom) {
-	const float lo = MAX(0.0f, centre - spread);
-	const float hi = MIN(3.99f, centre + spread + 1.0f);
+	const float lo = std::max(0.0f, centre - spread);
+	const float hi = std::min(3.99f, centre + spread + 1.0f);
 	const PartDef *pd = _model->findPart(id);
 	if (!pd)
 		return false;
@@ -213,11 +212,11 @@ bool CarInstance::installRandomPart(int id, float centre, float spread, int maxP
 
 void CarInstance::randomize(float centre, float spread, float fraction) {
 	// Shuffle the PartData list: repeatedly take a random one of the remaining ones
-	Common::Array<PartDef *> remaining = _model->_parts, shuffled;
+	std::vector<PartDef *> remaining = _model->_parts, shuffled;
 	for (uint i = 0; i < _model->_parts.size(); i++) {
 		const int idx = (int)_rnd.frand((float)remaining.size() - 0.001f);
 		shuffled.push_back(remaining[idx]);
-		remaining.remove_at(idx);
+		removeAt(remaining, idx);
 	}
 	int stock = 0;
 	for (uint i = 0; i < _model->_parts.size(); i++)
@@ -293,11 +292,11 @@ void CarInstance::save(TLVWriter &w) const {
 	w.writeInt(kTag_BITMAP_WIDTH, _paintTexture.size);
 	w.writeInt(kTag_BITMAP_HEIGHT, _paintTexture.size);
 	w.writeInt(kTag_BITMAP_FORMAT, 16);
-	Common::Array<byte> data;
+	std::vector<byte> data;
 	data.resize(_paintTexture.size * _paintTexture.size * 2);
 	for (int i = 0; i < _paintTexture.size * _paintTexture.size; i++) {
 		const byte *p = &_paintTexture.rgba[i * 4];
-		WRITE_LE_UINT16(&data[i * 2], (uint16)(((p[0] >> 3) << 11) | ((p[1] >> 2) << 5) | (p[2] >> 3)));
+		writeLE16(&data[i * 2], (uint16)(((p[0] >> 3) << 11) | ((p[1] >> 2) << 5) | (p[2] >> 3)));
 	}
 	w.writeBlob(kTag_BITMAP_DATA, data.data(), data.size());
 	w.end();
@@ -318,7 +317,7 @@ void CarInstance::removePartRecursive(int id) {
 	for (uint i = 0; i < _parts.size(); i++) {
 		if (_parts[i]->def->id == id) {
 			delete _parts[i];
-			_parts.remove_at(i);
+			removeAt(_parts, i);
 			break;
 		}
 	}
@@ -340,7 +339,7 @@ int CarInstance::minCondition(int region) const {
 	for (uint i = 0; i < _parts.size(); i++) {
 		if (region != 0 && _parts[i]->def->region != region)
 			continue;
-		m = MIN(m, _parts[i]->condition);
+		m = std::min(m, _parts[i]->condition);
 	}
 	return m;
 }
@@ -380,13 +379,13 @@ void CarInstance::applyBaseMaterials(const Part *part) {
 	const PartDef *pd = part->def;
 	if (pd->meshIndex < 0 || pd->meshIndex >= (int)_polyMaterials.size())
 		return;
-	Common::Array<const Material3D *> &mats = _polyMaterials[pd->meshIndex];
+	std::vector<const Material3D *> &mats = _polyMaterials[pd->meshIndex];
 	if (part->condition == 3) {
 		if (pd->multiMaterials.empty())
 			return;
 		uint k = 0, j = 0;
 		for (uint c = 0; c < mats.size(); c++) {
-			mats[c] = fileMaterial(pd->multiMaterials[MIN<uint>(k, pd->multiMaterials.size() - 1)]);
+			mats[c] = fileMaterial(pd->multiMaterials[std::min<uint>(k, pd->multiMaterials.size() - 1)]);
 			if (j < pd->switchPolys.size() && (int)c == pd->switchPolys[j] - 1) {
 				k++;
 				j++;
@@ -403,7 +402,7 @@ void CarInstance::applyPartMaterials(const Part *part) {
 	const PartDef *pd = part->def;
 	if (part->condition != 3 || pd->meshIndex < 0 || pd->meshIndex >= (int)_polyMaterials.size())
 		return;
-	Common::Array<const Material3D *> &mats = _polyMaterials[pd->meshIndex];
+	std::vector<const Material3D *> &mats = _polyMaterials[pd->meshIndex];
 	for (uint c = 0; c < pd->paintPolys.size(); c++)
 		if (pd->paintPolys[c] < (int)mats.size())
 			mats[pd->paintPolys[c]] = &_paintMaterial;
@@ -413,13 +412,13 @@ void CarInstance::setPartMaterial(const Part *part, const Material3D *mat) {
 	const int mi = part->def->meshIndex;
 	if (mi < 0 || mi >= (int)_polyMaterials.size())
 		return;
-	Common::Array<const Material3D *> &mats = _polyMaterials[mi];
+	std::vector<const Material3D *> &mats = _polyMaterials[mi];
 	for (uint c = 0; c < mats.size(); c++)
 		mats[c] = mat;
 }
 
 void CarInstance::showRegion(int region, bool showSpec) {
-	const Common::Array<Mesh3D *> &meshes = _model->_meshes;
+	const std::vector<Mesh3D *> &meshes = _model->_meshes;
 	_meshVisible.clear();
 	_meshVisible.resize(meshes.size());
 	_specVisible.clear();

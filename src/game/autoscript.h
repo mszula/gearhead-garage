@@ -3,8 +3,7 @@
 #ifndef GEARHEAD_AUTOSCRIPT_H
 #define GEARHEAD_AUTOSCRIPT_H
 
-#include "common/array.h"
-#include "common/str.h"
+#include "game/base.h"
 
 namespace Gearhead {
 
@@ -25,7 +24,7 @@ class Widget;
  */
 class AutoScript {
 public:
-	bool load(const Common::String &hostPath);
+	bool load(const std::string &hostPath);
 	/** Called once per frame before the events are dispatched */
 	void update();
 	bool finished() const { return _pc >= _lines.size() && _queue.empty(); }
@@ -37,7 +36,7 @@ private:
 		int a, b;
 	};
 
-	void execute(const Common::String &line);
+	void execute(const std::string &line);
 	void pushKey(int scanCode, int ascii);
 	void pushClick(const Widget *w);
 
@@ -49,10 +48,10 @@ private:
 	bool buyPart(Job &job, const PartDef *pd);
 	void campaignEnd(const char *why);
 
-	Common::Array<Common::String> _lines;
+	std::vector<std::string> _lines;
 	uint _pc = 0;
 	uint32 _waitUntil = 0;
-	Common::Array<Action> _queue;
+	std::vector<Action> _queue;
 
 	bool _campaign = false;
 	bool _inStep = false;       ///< a campaign step runs (a modal loop inside it only gets the dialogs answered)
@@ -63,7 +62,7 @@ private:
 	uint32 _completeSince = 0;
 	int _campaignJob = -1;
 	int _campaignOps = 0;
-	Common::String _lastDialog;
+	std::string _lastDialog;
 };
 
 } // End of namespace Gearhead

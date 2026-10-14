@@ -1,34 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Transitional compatibility layer (see common/scummsys.h)
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 
-#include "common/debug.h"
-#include "common/str.h"
-#include "common/textconsole.h"
+#include "core/log.h"
+#include "core/str.h"
 
-namespace Common {
+namespace Core {
 
-static const DebugChannelDef *g_channels = nullptr;
+static const DebugChannel *g_channels = nullptr;
 static uint32 g_enabled = 0;
 static int g_level = -1;
 static void (*g_errorHandler)(const char *) = nullptr;
 
-void setDebugChannels(const DebugChannelDef *defs) {
+void setDebugChannels(const DebugChannel *defs) {
 	g_channels = defs;
 }
 
-const DebugChannelDef *debugChannels() {
+const DebugChannel *debugChannels() {
 	return g_channels;
 }
 
 bool enableDebugChannel(const char *name) {
-	if (!scumm_stricmp(name, "all")) {
+	if (!compareIgnoreCase(name, "all")) {
 		g_enabled = 0xFFFFFFFF;
 		return true;
 	}
-	for (const DebugChannelDef *d = g_channels; d && d->name; d++) {
-		if (!scumm_stricmp(name, d->name)) {
+	for (const DebugChannel *d = g_channels; d && d->name; d++) {
+		if (!compareIgnoreCase(name, d->name)) {
 			g_enabled |= 1u << d->channel;
 			return true;
 		}
@@ -52,10 +51,10 @@ void setErrorHandler(void (*handler)(const char *message)) {
 	g_errorHandler = handler;
 }
 
-} // namespace Common
+} // namespace Core
 
 static void print(FILE *f, const char *prefix, const char *suffix, const char *s, va_list va) {
-	const Common::String msg = Common::String::vformat(s, va);
+	const std::string msg = Core::vformat(s, va);
 	std::fprintf(f, "%s%s%s\n", prefix, msg.c_str(), suffix);
 	std::fflush(f);
 }
@@ -68,7 +67,7 @@ void debug(const char *s, ...) {
 }
 
 void debug(int level, const char *s, ...) {
-	if (level > Common::debugLevel())
+	if (level > Core::debugLevel())
 		return;
 	va_list va;
 	va_start(va, s);
@@ -77,7 +76,7 @@ void debug(int level, const char *s, ...) {
 }
 
 void debugC(int level, uint32 channel, const char *s, ...) {
-	if (!Common::debugChannelSet(level, channel))
+	if (!Core::debugChannelSet(level, channel))
 		return;
 	va_list va;
 	va_start(va, s);
@@ -95,11 +94,11 @@ void warning(const char *s, ...) {
 void error(const char *s, ...) {
 	va_list va;
 	va_start(va, s);
-	const Common::String msg = Common::String::vformat(s, va);
+	const std::string msg = Core::vformat(s, va);
 	va_end(va);
 	std::fprintf(stderr, "ERROR: %s!\n", msg.c_str());
 	std::fflush(stderr);
-	if (Common::g_errorHandler)
-		Common::g_errorHandler(msg.c_str());
+	if (Core::g_errorHandler)
+		Core::g_errorHandler(msg.c_str());
 	std::exit(1);
 }

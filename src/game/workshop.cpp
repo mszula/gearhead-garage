@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "graphics/managed_surface.h"
-
 #include "game/auction.h"
+#include "game/base.h"
 #include "game/car.h"
 #include "game/carlot.h"
 #include "game/catalog.h"
@@ -25,14 +23,14 @@
 namespace Gearhead {
 
 /** Button_initFromScreens with the three workshop sheets */
-static void initFromWorkshopSheets(ImageButton &b, const Common::Rect &r) {
+static void initFromWorkshopSheets(ImageButton &b, const Rect &r) {
 	Resources *res = g_engine->_res;
 	b.setFromSheets(r, *res->getImage("WorkShopUP.tga"), *res->getImage("WorkShopDN.tga"), *res->getImage("WorkShop.tga"));
 }
 
 // ---------------------------------------------------------------- Tool
 
-void Tool::setCursor(const Common::String &image) {
+void Tool::setCursor(const std::string &image) {
 	_cursor = g_engine->_res->getImage(image);
 }
 
@@ -61,8 +59,8 @@ RegionTabs::RegionTabs() {
 }
 
 void RegionTabs::init() {
-	static const Common::Rect kRects[4] = {
-		Common::Rect(3, 46, 124, 76), Common::Rect(139, 46, 229, 76), Common::Rect(244, 46, 315, 76), Common::Rect(330, 46, 504, 76)
+	static const Rect kRects[4] = {
+		Rect(3, 46, 124, 76), Rect(139, 46, 229, 76), Rect(244, 46, 315, 76), Rect(330, 46, 504, 76)
 	};
 	static const char *const kSounds[4] = { "lock\\lock10.wav", "klunk\\klunk14.wav", "button\\button3.wav", "klunk\\klunk13.wav" };
 	for (int i = 0; i < 4; i++) {
@@ -106,11 +104,11 @@ CarActionsPane::CarActionsPane() {
 }
 
 void CarActionsPane::init() {
-	initFromWorkshopSheets(_showCondition, Common::Rect(522, 103, 640, 133));
-	initFromWorkshopSheets(_putInLot, Common::Rect(522, 147, 640, 177));
-	initFromWorkshopSheets(_auctionCar, Common::Rect(522, 235, 640, 265));
-	initFromWorkshopSheets(_catalog, Common::Rect(522, 279, 640, 309));
-	initFromWorkshopSheets(_getJob, Common::Rect(522, 191, 640, 221));
+	initFromWorkshopSheets(_showCondition, Rect(522, 103, 640, 133));
+	initFromWorkshopSheets(_putInLot, Rect(522, 147, 640, 177));
+	initFromWorkshopSheets(_auctionCar, Rect(522, 235, 640, 265));
+	initFromWorkshopSheets(_catalog, Rect(522, 279, 640, 309));
+	initFromWorkshopSheets(_getJob, Rect(522, 191, 640, 221));
 	SoundManager *snd = g_engine->_snd;
 	_catalog.setSounds(snd->get("catalog\\catalog13.wav"), snd->get("button\\button10.wav"), nullptr);
 	_showCondition.setSounds(nullptr, snd->get("misc\\condition1.wav"), snd->get("misc\\condition2.wav"));
@@ -138,7 +136,7 @@ void CarActionsPane::updateStates() {
 	}
 }
 
-void CarActionsPane::onShowConditionPress(Button *b) {
+void CarActionsPane::onShowConditionPress(Button */*b*/) {
 	// CarActions_showConditionPress
 	Mechanic *m = g_engine->_mechanic;
 	CarInstance *car = m->_car;
@@ -147,12 +145,12 @@ void CarActionsPane::onShowConditionPress(Button *b) {
 	for (uint i = 0; i < car->_parts.size(); i++) {
 		const Part *p = car->_parts[i];
 		const int mi = p->def->meshIndex;
-		if (!m->_job || m->_job->legalModes[CLIP(p->def->region, 0, 3)])
+		if (!m->_job || m->_job->legalModes[clip(p->def->region, 0, 3)])
 			car->setPartMaterial(p, conditionHighlight(p->condition));
 		else if (mi >= 0 && mi < (int)car->_meshVisible.size())
 			car->_meshVisible[mi] = false;
 	}
-	const Common::Array<Mesh3D *> &meshes = car->model()->_meshes;
+	const std::vector<Mesh3D *> &meshes = car->model()->_meshes;
 	for (uint i = 0; i < meshes.size(); i++) {
 		if (meshes[i] && meshes[i]->isShell())
 			car->_meshVisible[i] = false;
@@ -164,7 +162,7 @@ void CarActionsPane::onShowConditionPress(Button *b) {
 	ws->_carView.setDirty(true);
 }
 
-void CarActionsPane::onShowConditionRelease(Button *b) {
+void CarActionsPane::onShowConditionRelease(Button */*b*/) {
 	// CarActions_showConditionRelease
 	CarInstance *car = g_engine->_mechanic->_car;
 	if (!car)
@@ -177,7 +175,7 @@ void CarActionsPane::onShowConditionRelease(Button *b) {
 	ws->_carView.setDirty(true);
 }
 
-void CarActionsPane::onPutInLot(Button *b) {
+void CarActionsPane::onPutInLot(Button */*b*/) {
 	// CarActions_onPutCarInLot: the car stays in the lot list
 	Mechanic *m = g_engine->_mechanic;
 	if (!m->_car)
@@ -187,13 +185,13 @@ void CarActionsPane::onPutInLot(Button *b) {
 	g_engine->_carLot->activate();
 }
 
-void CarActionsPane::onGetJob(Button *b) {
+void CarActionsPane::onGetJob(Button */*b*/) {
 	// CarActions_onGetJob
 	if (!g_engine->_mechanic->_job)
 		g_engine->_jobEngine->offerJob();
 }
 
-void CarActionsPane::onAuctionCar(Button *b) {
+void CarActionsPane::onAuctionCar(Button */*b*/) {
 	// CarActions_onAuctionCar
 	Mechanic *m = g_engine->_mechanic;
 	if (!m->_car)
@@ -203,7 +201,7 @@ void CarActionsPane::onAuctionCar(Button *b) {
 		g_engine->_auction->activate(AuctionScreen::kModeSell);
 }
 
-void CarActionsPane::onCatalog(Button *b) {
+void CarActionsPane::onCatalog(Button */*b*/) {
 	// CarActions_onCatalog
 	g_engine->_catalog->activate();
 }
@@ -223,10 +221,10 @@ NavPane::NavPane() {
 }
 
 void NavPane::init() {
-	initFromWorkshopSheets(_carLot, Common::Rect(522, 328, 640, 358));
-	initFromWorkshopSheets(_junkYard, Common::Rect(522, 372, 640, 402));
-	initFromWorkshopSheets(_auction, Common::Rect(522, 416, 640, 446));
-	initFromWorkshopSheets(_exit, Common::Rect(591, 456, 640, 477));
+	initFromWorkshopSheets(_carLot, Rect(522, 328, 640, 358));
+	initFromWorkshopSheets(_junkYard, Rect(522, 372, 640, 402));
+	initFromWorkshopSheets(_auction, Rect(522, 416, 640, 446));
+	initFromWorkshopSheets(_exit, Rect(591, 456, 640, 477));
 }
 
 void NavPane::updateStates() {
@@ -242,7 +240,7 @@ void NavPane::updateStates() {
 	}
 }
 
-void NavPane::onAuction(Button *b) {
+void NavPane::onAuction(Button */*b*/) {
 	// Nav_onAuction
 	Mechanic *m = g_engine->_mechanic;
 	if (m->_job)
@@ -254,16 +252,16 @@ void NavPane::onAuction(Button *b) {
 	g_engine->_auction->activate(AuctionScreen::kModeBuy);
 }
 
-void NavPane::onCarLot(Button *b) {
+void NavPane::onCarLot(Button */*b*/) {
 	if (!g_engine->_mechanic->_job)
 		g_engine->_carLot->activate();
 }
 
-void NavPane::onJunkYard(Button *b) {
+void NavPane::onJunkYard(Button */*b*/) {
 	g_engine->_junkYard->activate();
 }
 
-void NavPane::onExit(Button *b) {
+void NavPane::onExit(Button */*b*/) {
 	// Nav_onExit
 	bool save = true;
 	if (g_engine->_mechanic->_job) {
@@ -356,17 +354,17 @@ ToolPalette::~ToolPalette() {
 
 void ToolPalette::init() {
 	Resources *res = g_engine->_res;
-	initFromWorkshopSheets(_airRatchet, Common::Rect(401, 97, 490, 161));
-	initFromWorkshopSheets(_bodyPaint, Common::Rect(401, 165, 490, 229));
-	initFromWorkshopSheets(_startEngine, Common::Rect(401, 290, 490, 354));
+	initFromWorkshopSheets(_airRatchet, Rect(401, 97, 490, 161));
+	initFromWorkshopSheets(_bodyPaint, Rect(401, 165, 490, 229));
+	initFromWorkshopSheets(_startEngine, Rect(401, 290, 490, 354));
 	_camera.setImages(res->getImage("Overlays\\CameraUP.tga"), res->getImage("Overlays\\CameraDN.tga"),
 	                  res->getImage("Overlays\\CameraUP.tga"));
 	_camera.setPos(401, 165);
-	initFromWorkshopSheets(_modelInPhoto, Common::Rect(400, 236, 496, 273));
+	initFromWorkshopSheets(_modelInPhoto, Rect(400, 236, 496, 273));
 	_modelInPhotoUp = _modelInPhoto.image(0);
-	const Graphics::ManagedSurface *ws = res->getImage("WorkShop.tga");
-	_background = new Graphics::ManagedSurface(_rect.width(), _rect.height(), ws->format);
-	_background->simpleBlitFrom(*ws, _rect, Common::Point(0, 0));
+	const Surface *ws = res->getImage("WorkShop.tga");
+	_background = new Surface(_rect.width(), _rect.height(), ws->format);
+	_background->simpleBlitFrom(*ws, _rect, Point(0, 0));
 	_startEngine.setPressSound(nullptr);
 	Sound *cond2 = g_engine->_snd->get("misc\\condition2.wav");
 	_airRatchet.setPressSound(cond2);
@@ -378,7 +376,7 @@ void ToolPalette::init() {
 
 static bool hasModelMesh(const CarModel *model) {
 	for (uint i = 0; i < model->_meshes.size(); i++)
-		if (model->_meshes[i] && model->_meshes[i]->name.equalsIgnoreCase("model"))
+		if (model->_meshes[i] && equalsIgnoreCase(model->_meshes[i]->name, "model"))
 			return true;
 	return false;
 }
@@ -444,7 +442,7 @@ void ToolPalette::onRefresh() {
 	}
 }
 
-void ToolPalette::onAirRatchet(Button *b) {
+void ToolPalette::onAirRatchet(Button */*b*/) {
 	WorkShopScreen *ws = g_engine->_workShop;
 	if (!g_engine->_mechanic->_car)
 		return;
@@ -459,7 +457,7 @@ void ToolPalette::onAirRatchet(Button *b) {
 	}
 }
 
-void ToolPalette::onBodyPaint(Button *b) {
+void ToolPalette::onBodyPaint(Button */*b*/) {
 	// ToolPalette_onBodyPaint
 	WorkShopScreen *ws = g_engine->_workShop;
 	if (!g_engine->_mechanic->_car)
@@ -471,7 +469,7 @@ void ToolPalette::onBodyPaint(Button *b) {
 	addChild(_paintPane);
 }
 
-void ToolPalette::onCameraTool(Button *b) {
+void ToolPalette::onCameraTool(Button */*b*/) {
 	// ToolPalette_onCamera: Model in Photo is enabled when the model has one
 	WorkShopScreen *ws = g_engine->_workShop;
 	Mechanic *m = g_engine->_mechanic;
@@ -482,30 +480,30 @@ void ToolPalette::onCameraTool(Button *b) {
 		_modelInPhoto.setState(Button::kStateUp);
 }
 
-void ToolPalette::onModelInPhoto(Button *b) {
+void ToolPalette::onModelInPhoto(Button */*b*/) {
 	// ToolPalette_onModelInPhoto: while on, the button shows its down image when up
 	WorkShopScreen *ws = g_engine->_workShop;
 	ws->_modelInPhoto = !ws->_modelInPhoto;
 	_modelInPhoto.setImage(0, ws->_modelInPhoto ? _modelInPhoto.image(1) : _modelInPhotoUp);
 }
 
-void ToolPalette::onEngineDown(Button *b) {
+void ToolPalette::onEngineDown(Button */*b*/) {
 	if (g_engine->_mechanic->_car)
 		_engine.start();
 }
 
-void ToolPalette::onEngineUp(Button *b) {
+void ToolPalette::onEngineUp(Button */*b*/) {
 	if (g_engine->_mechanic->_car)
 		_engine.onButtonRelease();
 }
 
 // ---------------------------------------------------------------- WorkShopScreen
 
-WorkShopScreen::WorkShopScreen() : _region(0), _modelInPhoto(false), _sprayCan(new SprayCan()), _cameraTool(new CameraTool()),
-	_decalBrowser(new DecalBrowser()),
+WorkShopScreen::WorkShopScreen() : _sprayCan(new SprayCan()), _cameraTool(new CameraTool()),
+	_decalBrowser(new DecalBrowser()), _region(0), _modelInPhoto(false),
 	_background(nullptr), _tool(nullptr), _lastJobTick(0), _toolCursor(false) {
 	setRect(0, 0, 640, 480);
-	_partInfo.setRect(Common::Rect(85, 345, 385, 369));
+	_partInfo.setRect(Rect(85, 345, 385, 369));
 	// WorkShop_ctor: child order
 	addChild(&_bin);
 	addChild(&_carView);
@@ -550,12 +548,12 @@ void WorkShopScreen::showToolCursor(bool show) {
 	g_engine->_gfx->setCursor(g_engine->_pointer, 0, 0);
 }
 
-void WorkShopScreen::updateToolCursor(const Common::Point &mouse) {
+void WorkShopScreen::updateToolCursor(const Point &mouse) {
 	if (!_toolCursor)
 		return;
 	// A decal picked in the Decal Browser is dragged with the pointer whatever the tool (Pointer_startDrag)
-	Graphics::ManagedSurface *img;
-	Common::Point hot;
+	Surface *img;
+	Point hot;
 	if (_sprayCan->ghostCursor(mouse, img, hot)) {
 		g_engine->_gfx->setCursor(img, hot.x, hot.y);
 		return;
@@ -570,7 +568,7 @@ void WorkShopScreen::forgetCar() {
 	_bin.clear();
 }
 
-void WorkShopScreen::drawPartInfo(const Common::String &text) {
+void WorkShopScreen::drawPartInfo(const std::string &text) {
 	_partInfo.draw(g_engine->_fonts[kFontStandard], text, kAlignStart, kAlignStart, kKeyDefault, kPageFront);
 }
 
@@ -600,7 +598,7 @@ void WorkShopScreen::activate() {
 
 bool WorkShopScreen::setMode(int region, bool redrawTools) {
 	Mechanic *m = g_engine->_mechanic;
-	if (m->_job && !m->_job->legalModes[CLIP(region, 0, 3)])
+	if (m->_job && !m->_job->legalModes[clip(region, 0, 3)])
 		return false;
 	_region = region;
 	if (!m->_car)
@@ -618,7 +616,7 @@ bool WorkShopScreen::setMode(int region, bool redrawTools) {
 }
 
 void WorkShopScreen::render() {
-	const Common::Point &mouse = g_engine->_input->mouse();
+	const Point &mouse = g_engine->_input->mouse();
 	if (_carView.isDirty() || _bin._list.listDirty()) {
 		_carView.setDirty(false);
 		if (_bin._list.listDirty()) {
@@ -659,7 +657,7 @@ void WorkShopScreen::onRefresh() {
 
 // ---------------------------------------------------------------- test helper
 
-void WorkShopScreen::debugDump(const Common::String &what) {
+void WorkShopScreen::debugDump(const std::string &what) {
 	CarInstance *car = g_engine->_mechanic ? g_engine->_mechanic->_car : nullptr;
 	if (what == "bin") {
 		for (uint i = 0; i < _bin._list.children().size(); i++) {
@@ -687,7 +685,7 @@ void WorkShopScreen::debugDump(const Common::String &what) {
 	}
 	for (uint i = 0; i < car->_parts.size(); i++) {
 		const Part *p = car->_parts[i];
-		Common::Point sp;
+		Point sp;
 		if (debugPartScreenPos(p->def->id, sp))
 			dumpLine("dump part %d '%s' region %d cond %d at %d %d", p->def->id, p->def->name.c_str(), p->def->region,
 			      p->condition, sp.x, sp.y);
@@ -696,12 +694,12 @@ void WorkShopScreen::debugDump(const Common::String &what) {
 	}
 }
 
-bool WorkShopScreen::debugPartScreenPos(int id, Common::Point &out) {
+bool WorkShopScreen::debugPartScreenPos(int id, Point &out) {
 	CarInstance *car = g_engine->_mechanic ? g_engine->_mechanic->_car : nullptr;
 	const Part *p = car ? car->findPart(id) : nullptr;
 	if (!p)
 		return false;
-	const Common::Array<Mesh3D *> &meshes = car->model()->_meshes;
+	const std::vector<Mesh3D *> &meshes = car->model()->_meshes;
 	const int mi = p->def->meshIndex;
 	if (mi < 0 || mi >= (int)meshes.size() || !meshes[mi] || !car->_meshVisible[mi])
 		return false;
@@ -710,7 +708,7 @@ bool WorkShopScreen::debugPartScreenPos(int id, Common::Point &out) {
 		const MeshPoly &poly = m->polys[k];
 		const Vec3 c = (m->local.transformPoint(m->vertices[poly.v[0]].pos) + m->local.transformPoint(m->vertices[poly.v[1]].pos) +
 		                m->local.transformPoint(m->vertices[poly.v[2]].pos)) * (1.0f / 3.0f);
-		Common::Point sp;
+		Point sp;
 		if (!_carView.project(c, sp) || !_carView.contains(sp))
 			continue;
 		Vec3 o, d;

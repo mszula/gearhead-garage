@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "common/textconsole.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/car.h"
 #include "game/carlot.h"
 #include "game/gearhead.h"
@@ -29,7 +26,7 @@ LotPane::~LotPane() {
 void LotPane::init() {
 	Resources *res = g_engine->_res;
 	// Sky: Clouds.jpg over the top 35 % of the view, behind everything
-	Graphics::ManagedSurface *sky = res->loadImage("Data\\Scenes\\Clouds.jpg", nullptr);
+	Surface *sky = res->loadImage("Data\\Scenes\\Clouds.jpg", nullptr);
 	if (sky) {
 		textureFromSurface(*sky, _skyTexture);
 		delete sky;
@@ -47,7 +44,7 @@ void LotPane::init() {
 	// The spot markers car_01, car_02, ... are unlinked and remembered
 	_numSpots = 0;
 	for (int i = 1; _numSpots < kLotSpots; i++) {
-		const Common::String name = Common::String::format("car_%s%d", i < 10 ? "0" : "", i);
+		const std::string name = format("car_%s%d", i < 10 ? "0" : "", i);
 		SceneMesh *m = _scene.findMesh(name);
 		const SceneNode *n = _scene.findNode(name);
 		if (!m || !n)
@@ -118,9 +115,9 @@ void LotPane::addCar(CarInstance *car) {
 			continue;
 		for (uint v = 0; v < m->vertices.size(); v++) {
 			const Vec3 w = m->local.transformPoint(m->vertices[v].pos);
-			minY = MIN(minY, w.y);
-			bmin = Vec3(MIN(bmin.x, w.x), MIN(bmin.y, w.y), MIN(bmin.z, w.z));
-			bmax = Vec3(MAX(bmax.x, w.x), MAX(bmax.y, w.y), MAX(bmax.z, w.z));
+			minY = std::min(minY, w.y);
+			bmin = Vec3(std::min(bmin.x, w.x), std::min(bmin.y, w.y), std::min(bmin.z, w.z));
+			bmax = Vec3(std::max(bmax.x, w.x), std::max(bmax.y, w.y), std::max(bmax.z, w.z));
 		}
 		s.materials.push_back(car->_polyMaterials[i]);
 	}
@@ -161,7 +158,7 @@ void LotPane::updateHover() {
 	for (int i = 0; i < _numSpots; i++) {
 		if (!_slots[i].car)
 			continue;
-		Common::Point sp;
+		Point sp;
 		if (!_walk.project(_rect, _spots[i].pos, sp))
 			continue;
 		if (fabsf(sp.x - cx) < fabsf(best - cx)) {
@@ -182,9 +179,9 @@ void LotPane::render() {
 	r3d->beginFrame(_rect, Vec3(0.4f, 0.4f, 0.5f));
 	r3d->setCamera(_walk._camera, _walk._zoom, 1.0f, _walk._far);
 	// Sky sprite: (83,97)-(548, 97 + 0.35 * 288), depth 10000
-	r3d->drawScreenQuad(Common::Rect(_rect.left, _rect.top, _rect.right, _rect.top + (int)(0.35f * _rect.height())),
+	r3d->drawScreenQuad(Rect(_rect.left, _rect.top, _rect.right, _rect.top + (int)(0.35f * _rect.height())),
 	                    0.0f, 0.0f, 0.99f, 0.99f, &_skyMaterial, 9990.0f);
-	Common::Array<SceneObject> objects;
+	std::vector<SceneObject> objects;
 	for (int i = 0; i < kLotSpots; i++)
 		for (uint k = 0; k < _slots[i].objects.size(); k++)
 			objects.push_back(_slots[i].objects[k]);
@@ -208,20 +205,20 @@ CarLotScreen::CarLotScreen() : _background(nullptr), _field(nullptr), _crow1(nul
 	addChild(&_lot);
 	addChild(&_right);
 	addChild(&_left);
-	_number.setRect(Common::Rect(57, 424, 162, 451));
-	_origCost.setRect(Common::Rect(194, 424, 299, 451));
-	_repairTime.setRect(Common::Rect(332, 424, 437, 451));
-	_repairCost.setRect(Common::Rect(469, 424, 574, 451));
+	_number.setRect(Rect(57, 424, 162, 451));
+	_origCost.setRect(Rect(194, 424, 299, 451));
+	_repairTime.setRect(Rect(332, 424, 437, 451));
+	_repairCost.setRect(Rect(469, 424, 574, 451));
 }
 
 void CarLotScreen::init() {
 	Resources *res = g_engine->_res;
 	_background = res->getImage("CarLot.tga");
-	const Graphics::ManagedSurface &up = *_background;
-	const Graphics::ManagedSurface &dn = *res->getImage("CarLotDN.tga");
-	_back.setFromSheets(Common::Rect(332, 48, 499, 81), up, dn, up);
-	_right.setFromSheets(Common::Rect(566, 352, 600, 385), up, dn, up);
-	_left.setFromSheets(Common::Rect(31, 352, 65, 385), up, dn, up);
+	const Surface &up = *_background;
+	const Surface &dn = *res->getImage("CarLotDN.tga");
+	_back.setFromSheets(Rect(332, 48, 499, 81), up, dn, up);
+	_right.setFromSheets(Rect(566, 352, 600, 385), up, dn, up);
+	_left.setFromSheets(Rect(31, 352, 65, 385), up, dn, up);
 	_lot.init();
 	SoundManager *snd = g_engine->_snd;
 	_field = snd->get("ambient\\field1.wav");
@@ -261,12 +258,12 @@ void CarLotScreen::updateAmbient() {
 	const uint32 now = g_engine->gameTimeMs();
 	if (g_engine->fixOriginalBugs()) {
 		// Delays counted from the previous sound (or from the activation)
-		if (MAX(_activation, _lastDepart) + _departDelay < now) {
+		if (std::max(_activation, _lastDepart) + _departDelay < now) {
 			_lastDepart = now;
 			_departDelay = (uint32)(50000.0f + rnd.frand(40000.0f));
 			_depart->play();
 		}
-		if (MAX(_activation, _lastCrow) + _crowDelay < now) {
+		if (std::max(_activation, _lastCrow) + _crowDelay < now) {
 			_lastCrow = now;
 			_crowDelay = (uint32)(25000.0f + rnd.frand(30000.0f));
 			_crowCount++;
@@ -305,11 +302,11 @@ void CarLotScreen::drawCarInfo() {
 		return;
 	}
 	const BlitFont &cash = g_engine->_fonts[kFontCash];
-	_number.draw(cash, Common::String::format("%i", car->_careerNum), kAlignCenter, kAlignCenter, kKeyDefault, kPageFront);
-	_origCost.draw(cash, "$ " + Common::String::format("%4.2f", car->_purchaseCost), kAlignCenter, kAlignCenter, kKeyDefault, kPageFront);
+	_number.draw(cash, format("%i", car->_careerNum), kAlignCenter, kAlignCenter, kKeyDefault, kPageFront);
+	_origCost.draw(cash, "$ " + format("%4.2f", car->_purchaseCost), kAlignCenter, kAlignCenter, kKeyDefault, kPageFront);
 	_repairTime.draw(g_engine->_fonts[kFontStandard], formatWorkTime(car->_repairTimeMs / 1000), kAlignCenter, kAlignCenter,
 	                 kKeyDefault, kPageFront);
-	_repairCost.draw(cash, "$ " + Common::String::format("%4.2f", car->_repairCost), kAlignCenter, kAlignCenter, kKeyDefault, kPageFront);
+	_repairCost.draw(cash, "$ " + format("%4.2f", car->_repairCost), kAlignCenter, kAlignCenter, kKeyDefault, kPageFront);
 }
 
 void CarLotScreen::onRefresh() {
@@ -329,7 +326,7 @@ void CarLotScreen::onKeyDown(int key) {
 	_lot.setDirty(true);
 }
 
-void CarLotScreen::onLDown(const Common::Point &p) {
+void CarLotScreen::onLDown(const Point &p) {
 	CarInstance *car = _lot.hovered();
 	if (!_lot.contains(p) || !car)
 		return;
@@ -342,17 +339,17 @@ void CarLotScreen::onLDown(const Common::Point &p) {
 	g_engine->_workShop->activate();
 }
 
-void CarLotScreen::onBack(Button *b) {
+void CarLotScreen::onBack(Button */*b*/) {
 	_lot.clear();
 	stopSounds();
 	g_engine->_workShop->activate();
 }
 
-void CarLotScreen::onLeftHeld(Button *b) {
+void CarLotScreen::onLeftHeld(Button */*b*/) {
 	_lot._walk.move(_lot._walk.right() * -1.0f);
 }
 
-void CarLotScreen::onRightHeld(Button *b) {
+void CarLotScreen::onRightHeld(Button */*b*/) {
 	_lot._walk.move(_lot._walk.right());
 }
 

@@ -3,14 +3,8 @@
 #ifndef GEARHEAD_SCENE3DS_H
 #define GEARHEAD_SCENE3DS_H
 
-#include "common/array.h"
-#include "common/str.h"
-
+#include "game/base.h"
 #include "game/cardata.h"
-
-namespace Common {
-class SeekableReadStream;
-}
 
 namespace Gearhead {
 
@@ -23,17 +17,17 @@ class Resources;
  * matrix, minus the keyframer pivot, then the key-0 rotation and position.
  */
 struct SceneMesh {
-	Common::String name;
+	std::string name;
 	Mesh3D mesh;
 	Vec3 objMin, objMax; ///< object-space bounds (MeshData +4, after the pivot)
-	Common::Array<const Material3D *> materials; ///< per polygon
+	std::vector<const Material3D *> materials; ///< per polygon
 	bool visible = true;
 	bool lit = true;  ///< light mask (the car lot's Floor gets none)
 };
 
 /** Keyframer data of one node at t = 0 (Scene3DS_evalKeys) */
 struct SceneNode {
-	Common::String name;
+	std::string name;
 	Vec3 pos;          ///< position key 0 (Node+0x58)
 	Vec3 pivot;
 	Mat4 rotation;     ///< rotation key 0 (Node+0x70)
@@ -45,7 +39,7 @@ struct SceneNode {
  * (default multiplier 2.2)
  */
 struct SceneLight {
-	Common::String name;
+	std::string name;
 	Vec3 pos;
 	Vec3 colour = Vec3(1, 1, 1);
 	float range = 300.0f;
@@ -56,7 +50,7 @@ struct SceneLight {
 struct SceneObject {
 	const Mesh3D *mesh = nullptr;
 	Mat4 world;                                        ///< mesh space -> world
-	const Common::Array<const Material3D *> *materials = nullptr;
+	const std::vector<const Material3D *> *materials = nullptr;
 	bool visible = true;
 	bool lit = true;
 };
@@ -71,17 +65,17 @@ public:
 	~Scene3DS();
 
 	/** @p dir is the resource directory of the file and its textures (e.g. "Data\Scenes\") */
-	bool load(Resources &res, const Common::String &dir, const Common::String &file);
+	bool load(Resources &res, const std::string &dir, const std::string &file);
 
 	/** SceneFile_findMesh: exact, case-sensitive */
-	SceneMesh *findMesh(const Common::String &name) const;
-	const SceneNode *findNode(const Common::String &name) const;
+	SceneMesh *findMesh(const std::string &name) const;
+	const SceneNode *findNode(const std::string &name) const;
 
-	Common::Array<SceneMesh *> _meshes;
-	Common::Array<Material3D *> _materials;
-	Common::Array<Texture3D *> _textures;
-	Common::Array<SceneNode> _nodes;
-	Common::Array<SceneLight> _lights;
+	std::vector<SceneMesh *> _meshes;
+	std::vector<Material3D *> _materials;
+	std::vector<Texture3D *> _textures;
+	std::vector<SceneNode> _nodes;
+	std::vector<SceneLight> _lights;
 
 	struct Camera {
 		bool valid = false;
@@ -91,34 +85,34 @@ public:
 		 * replaced by the keyframer's FOV track (Scene3DS_evalKeys) when there is one
 		 */
 		float zoom = 1.0f;
-		Common::String name;
+		std::string name;
 	} _camera;
-	Common::String _name;
+	std::string _name;
 
 private:
 	struct Chunk {
 		uint16 id;
 		uint32 start, end; ///< payload range
 	};
-	bool readChunk(Common::SeekableReadStream &s, uint32 limit, Chunk &c);
-	void readEditor(Common::SeekableReadStream &s, uint32 end);
-	void readMaterial(Common::SeekableReadStream &s, uint32 end);
-	void readObject(Common::SeekableReadStream &s, uint32 end);
-	void readTriMesh(Common::SeekableReadStream &s, uint32 end, const Common::String &name);
-	void readKeyframer(Common::SeekableReadStream &s, uint32 end);
+	bool readChunk(SeekableReadStream &s, uint32 limit, Chunk &c);
+	void readEditor(SeekableReadStream &s, uint32 end);
+	void readMaterial(SeekableReadStream &s, uint32 end);
+	void readObject(SeekableReadStream &s, uint32 end);
+	void readTriMesh(SeekableReadStream &s, uint32 end, const std::string &name);
+	void readKeyframer(SeekableReadStream &s, uint32 end);
 	/** Face normals, vertex normals (Mesh_computeVertexNormals) and bounds from the vertices */
 	static void computeNormals(SceneMesh &sm);
-	Texture3D *loadTexture(const Common::String &file);
-	Material3D *findMaterial(const Common::String &name) const;
+	Texture3D *loadTexture(const std::string &file);
+	Material3D *findMaterial(const std::string &name) const;
 
 	Resources *_res = nullptr;
-	Common::String _dir;
-	Common::Array<Common::String> _materialNames;
+	std::string _dir;
+	std::vector<std::string> _materialNames;
 	Material3D _defaultMaterial;
 };
 
 /** Convert a 2D image to a square power-of-two RGBA texture (Texture_makePow2) */
-void textureFromSurface(const Graphics::ManagedSurface &img, Texture3D &tex);
+void textureFromSurface(const Surface &img, Texture3D &tex);
 
 /** Nearest triangle of @p mesh (placed by @p world) hit by the ray; t along the ray */
 bool rayHitsMesh(const Mesh3D &mesh, const Mat4 &world, const Vec3 &origin, const Vec3 &dir, float &t);

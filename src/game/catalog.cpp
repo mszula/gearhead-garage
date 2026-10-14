@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/car.h"
 #include "game/catalog.h"
 #include "game/console.h"
@@ -34,13 +32,13 @@ CatalogTabs::CatalogTabs() {
 
 void CatalogTabs::init() {
 	Resources *res = g_engine->_res;
-	const Graphics::ManagedSurface &up = *res->getImage("CatalogUP.tga");
-	const Graphics::ManagedSurface &dn = *res->getImage("CatalogDN.tga");
-	const Graphics::ManagedSurface &off = *res->getImage("Catalog.tga");
-	_engine.setFromSheets(Common::Rect(575, 121, 624, 230), up, dn, off);
-	_body.setFromSheets(Common::Rect(580, 239, 628, 314), up, dn, off);
-	_runningGear.setFromSheets(Common::Rect(584, 322, 634, 425), up, dn, off);
-	_decals.setFromSheets(Common::Rect(14, 122, 64, 232), up, dn, off);
+	const Surface &up = *res->getImage("CatalogUP.tga");
+	const Surface &dn = *res->getImage("CatalogDN.tga");
+	const Surface &off = *res->getImage("Catalog.tga");
+	_engine.setFromSheets(Rect(575, 121, 624, 230), up, dn, off);
+	_body.setFromSheets(Rect(580, 239, 628, 314), up, dn, off);
+	_runningGear.setFromSheets(Rect(584, 322, 634, 425), up, dn, off);
+	_decals.setFromSheets(Rect(14, 122, 64, 232), up, dn, off);
 	Sound *s = g_engine->_snd->get("catalog\\catalog9.wav");
 	_engine.setPressSound(s);
 	_body.setPressSound(s);
@@ -48,19 +46,19 @@ void CatalogTabs::init() {
 	_decals.setPressSound(s);
 }
 
-void CatalogTabs::onEngine(Button *b) {
+void CatalogTabs::onEngine(Button */*b*/) {
 	g_engine->_catalog->setPage(CatalogScreen::kPageEngine);
 }
 
-void CatalogTabs::onBody(Button *b) {
+void CatalogTabs::onBody(Button */*b*/) {
 	g_engine->_catalog->setPage(CatalogScreen::kPageBody);
 }
 
-void CatalogTabs::onRunningGear(Button *b) {
+void CatalogTabs::onRunningGear(Button */*b*/) {
 	g_engine->_catalog->setPage(CatalogScreen::kPageRunningGear);
 }
 
-void CatalogTabs::onDecals(Button *b) {
+void CatalogTabs::onDecals(Button */*b*/) {
 	g_engine->_catalog->setPage(CatalogScreen::kPageDecals);
 }
 
@@ -85,27 +83,27 @@ void CatalogScreen::init() {
 	Resources *res = g_engine->_res;
 	_background = res->getImage("Catalog.tga");
 	_tabs.init();
-	const Graphics::ManagedSurface &up = *res->getImage("CatalogUP.tga");
-	const Graphics::ManagedSurface &dn = *res->getImage("CatalogDN.tga");
-	_back.setFromSheets(Common::Rect(332, 48, 499, 81), up, dn, up);
-	_next.setFromSheets(Common::Rect(512, 436, 597, 449), up, dn, *_background);
-	_prev.setFromSheets(Common::Rect(42, 436, 123, 449), up, dn, *_background);
+	const Surface &up = *res->getImage("CatalogUP.tga");
+	const Surface &dn = *res->getImage("CatalogDN.tga");
+	_back.setFromSheets(Rect(332, 48, 499, 81), up, dn, up);
+	_next.setFromSheets(Rect(512, 436, 597, 449), up, dn, *_background);
+	_prev.setFromSheets(Rect(42, 436, 123, 449), up, dn, *_background);
 	// The page buttons click with catalog19 and have no press sound
 	Sound *page = g_engine->_snd->get("catalog\\catalog19.wav");
 	_next.setSounds(page, nullptr, nullptr);
 	_prev.setSounds(page, nullptr, nullptr);
 
 	// Catalog_layoutLists: the two pages of the book, 2x5 parts or 4x4 decals each
-	const Common::Rect left(58, 105, 308, 436), right(331, 105, 581, 436);
+	const Rect left(58, 105, 308, 436), right(331, 105, 581, 436);
 	_parts.layoutTwoPages(left, right, 2, 5, 15, makeCallback(this, &CatalogScreen::onBuyPart), nullptr);
 	_decalList.layoutTwo(left, right, makeCallback(this, &CatalogScreen::onBuyDecal));
 	_decalList.setCatalog(&g_engine->_decals.all());
 	// The decal pages are dark: CatalogDC.tga cut to the list rect
-	const Graphics::ManagedSurface *dc = res->getImage("CatalogDC.tga");
+	const Surface *dc = res->getImage("CatalogDC.tga");
 	if (dc) {
-		const Common::Rect &r = _decalList.rect();
-		Graphics::ManagedSurface *bg = new Graphics::ManagedSurface(r.width(), r.height(), dc->format);
-		bg->simpleBlitFrom(*dc, r, Common::Point(0, 0));
+		const Rect &r = _decalList.rect();
+		Surface *bg = new Surface(r.width(), r.height(), dc->format);
+		bg->simpleBlitFrom(*dc, r, Point(0, 0));
 		_decalList.setBackground(bg);
 	}
 }
@@ -207,16 +205,16 @@ void CatalogScreen::onRefresh() {
 	_parts.draw();
 }
 
-void CatalogScreen::onBack(Button *b) {
+void CatalogScreen::onBack(Button */*b*/) {
 	g_engine->_workShop->activate();
 }
 
-void CatalogScreen::onNextPage(Button *b) {
+void CatalogScreen::onNextPage(Button */*b*/) {
 	if (_page == kPageDecals ? _decalList.nextPage() : _parts.nextPage())
 		updatePageButtons();
 }
 
-void CatalogScreen::onPrevPage(Button *b) {
+void CatalogScreen::onPrevPage(Button */*b*/) {
 	if (_page == kPageDecals ? _decalList.prevPage() : _parts.prevPage())
 		updatePageButtons();
 }
@@ -225,7 +223,7 @@ void CatalogScreen::onBuyPart(Button *b) {
 	const PartDef *pd = static_cast<PartButton *>(b)->_def;
 	if (!pd)
 		return;
-	const Common::String text = "This " + pd->name + " will cost you $" + Common::String::format("%4.2f", pd->costMax) +
+	const std::string text = "This " + pd->name + " will cost you $" + format("%4.2f", pd->costMax) +
 	                            ". Do you want to buy it?";
 	if (g_engine->_msgBox->ask("Buy Part", text, kDlgButtonOk, kDlgButtonCancel))
 		buyPart(pd);
@@ -245,8 +243,8 @@ void CatalogScreen::onBuyDecal(Button *b) {
 	const DecalData *d = static_cast<DecalCell *>(b)->_data;
 	if (!d)
 		return;
-	const Common::String text = Common::String::format("%i", d->numPerBuy) + " \"" + d->name + "\" decals cost $" +
-	                            Common::String::format("%4.2f", d->cost) + ". Do you want to buy them?";
+	const std::string text = format("%i", d->numPerBuy) + " \"" + d->name + "\" decals cost $" +
+	                            format("%4.2f", d->cost) + ". Do you want to buy them?";
 	if (g_engine->_msgBox->ask("Buy Decal", text, kDlgButtonOk, kDlgButtonCancel))
 		g_engine->_mechanic->buyDecal(d);
 }

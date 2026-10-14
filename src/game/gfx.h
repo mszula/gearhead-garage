@@ -3,9 +3,7 @@
 #ifndef GEARHEAD_GFX_H
 #define GEARHEAD_GFX_H
 
-#include "common/rect.h"
-#include "common/str.h"
-#include "graphics/managed_surface.h"
+#include "game/base.h"
 
 namespace Gearhead {
 
@@ -30,36 +28,36 @@ public:
 	Gfx();
 	~Gfx();
 
-	void init(const Graphics::PixelFormat &format);
-	const Graphics::PixelFormat &format() const { return _format; }
+	void init(const PixelFormat &format);
+	const PixelFormat &format() const { return _format; }
 
-	Graphics::ManagedSurface &front() { return _pages[1]; }
-	Graphics::ManagedSurface &back() { return _pages[0]; }
+	Surface &front() { return _pages[1]; }
+	Surface &back() { return _pages[0]; }
 
 	/** Opaque copy (Screen_blit: no colour key, no alpha) */
-	void blit(int pages, const Graphics::ManagedSurface &src, int x, int y);
-	void blitRect(int pages, const Graphics::ManagedSurface &src, const Common::Rect &srcRect, int x, int y);
+	void blit(int pages, const Surface &src, int x, int y);
+	void blitRect(int pages, const Surface &src, const Rect &srcRect, int x, int y);
 	/** Colour-keyed copy: pixel value 0 (black in RGB565) is transparent */
-	void blitKeyed(int pages, const Graphics::ManagedSurface &src, const Common::Rect &srcRect, int x, int y);
+	void blitKeyed(int pages, const Surface &src, const Rect &srcRect, int x, int y);
 	/** Additive blend (screen sprites with blend ONE/ONE: black is transparent) */
-	void blitAdditive(int pages, const Graphics::ManagedSurface &src, int x, int y);
-	void fill(int pages, const Common::Rect &r, uint32 color);
+	void blitAdditive(int pages, const Surface &src, int x, int y);
+	void fill(int pages, const Rect &r, uint32 color);
 	void clear(int pages);
 	/** Copy a rect of the back page to the front page */
-	void restoreFromBack(const Common::Rect &r);
+	void restoreFromBack(const Rect &r);
 
 	/** Colour from 0..1 floats, like the original's Vec3 colours */
 	uint32 rgb(float r, float g, float b) const;
 
-	void setCursor(const Graphics::ManagedSurface *image, int hotspotX, int hotspotY);
+	void setCursor(const Surface *image, int hotspotX, int hotspotY);
 	void showCursor(bool show);
 
 	void present();
-	bool saveScreenshot(const Common::String &hostPath);
+	bool saveScreenshot(const std::string &hostPath);
 
 private:
-	Graphics::PixelFormat _format;
-	Graphics::ManagedSurface _pages[2];
+	PixelFormat _format;
+	Surface _pages[2];
 };
 
 } // End of namespace Gearhead

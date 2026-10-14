@@ -15,15 +15,15 @@ public:
 	BrushButton();
 	~BrushButton() override;
 	/** BrushButton_init */
-	void init(const Common::Rect &r, const Graphics::ManagedSurface &brush, int radius);
+	void init(const Rect &r, const Surface &brush, int radius);
 
-	Common::Array<byte> _mask; ///< +0x5c: 1 where the brush paints
+	std::vector<byte> _mask; ///< +0x5c: 1 where the brush paints
 	int _maskW, _maskH;
 	int _radius;               ///< +0x60
 	bool _fill;                ///< +0x64 "Part": the whole part
 
 private:
-	Graphics::ManagedSurface *_img[3];
+	Surface *_img[3];
 };
 
 /** A paint colour swatch (ColorButton, 0x68 bytes) */
@@ -32,12 +32,12 @@ public:
 	ColorButton();
 	~ColorButton() override;
 	/** ColorButton_init */
-	void init(const Common::Rect &r, const Vec3 &colour);
+	void init(const Rect &r, const Vec3 &colour);
 
 	Vec3 _colour; ///< +0x5c
 
 private:
-	Graphics::ManagedSurface *_img[3];
+	Surface *_img[3];
 };
 
 /** The decal being edited and stamped (DecalEdit, 0x18 bytes, DecalBrowser+0x604) */
@@ -59,10 +59,10 @@ public:
 
 	OwnedDecal *_owned;  ///< +0x00
 	int _w, _h;          ///< work image (+0x04), RGB
-	Common::Array<byte> _work;
+	std::vector<byte> _work;
 	int _sw, _sh;        ///< scaled image (+0x0c), RGB
-	Common::Array<byte> _scaled;
-	Graphics::ManagedSurface *_ghost; ///< +0x08, screen format, 3 of 4 pixels blank
+	std::vector<byte> _scaled;
+	Surface *_ghost; ///< +0x08, screen format, 3 of 4 pixels blank
 	int _orient;         ///< +0x10
 	float _scale;        ///< +0x14
 
@@ -86,13 +86,13 @@ public:
 	void init();
 
 	/** SprayCan_onHover: shaking the can rattles it */
-	void onHover(const Common::Point &p) override;
+	void onHover(const Point &p) override;
 	/** SprayCan_onLDown: stamp the decal */
-	void onLeftDown(const Common::Point &p) override;
+	void onLeftDown(const Point &p) override;
 	/** SprayCan_onLUp */
-	void onLeftUp(const Common::Point &p) override;
+	void onLeftUp(const Point &p) override;
 	/** SprayCan_onLHeld: spray */
-	void onLeftHeld(const Common::Point &p) override;
+	void onLeftHeld(const Point &p) override;
 
 	/** SprayCan_setDecal */
 	void setDecal(DecalEdit *edit);
@@ -101,9 +101,9 @@ public:
 	/** Test helper: the triangle grid */
 	void debugDump();
 	/** Test helper: the centre of the n-th largest paint triangle on screen */
-	bool debugPaintPos(int n, Common::Point &out);
+	bool debugPaintPos(int n, Point &out);
 	/** The pointer over the view carries the decal's ghost, cut to the view (Pointer_draw) */
-	bool ghostCursor(const Common::Point &mouse, Graphics::ManagedSurface *&img, Common::Point &hotspot);
+	bool ghostCursor(const Point &mouse, Surface *&img, Point &hotspot);
 
 	const BrushButton *_brush; ///< +0xac2c mask (radius +0xac30, fill +0xac34 are copied)
 	int _radius;
@@ -138,15 +138,15 @@ private:
 		kGridSize = 12,
 		kMaxTris = 1000
 	};
-	Common::Array<Tri> _tris;
-	Common::Array<const Tri *> _cells[kGridSize][kGridSize];
+	std::vector<Tri> _tris;
+	std::vector<const Tri *> _cells[kGridSize][kGridSize];
 	float _cellW, _cellH, _originX, _originY;
 	Vec3 _lastAngles, _lastTarget;
 	float _lastDist;
 	bool _gridValid;
 	Sound *_spray, *_bead1, *_bead2;
 	bool _shakeDown;           ///< g_SprayShakeDown
-	Graphics::ManagedSurface *_ghostPart;
+	Surface *_ghostPart;
 };
 
 /** Brushes, colours and the Decals button (PaintPane, rect (387,227)-(506,362)) */
@@ -161,11 +161,11 @@ public:
 	/** PaintPane_disable */
 	void disable();
 	/** PaintPane_onLHeld: holding the button over the pane drops the decal */
-	void onLHeld(const Common::Point &p) override;
+	void onLHeld(const Point &p) override;
 
 	ImageButton _decals;
-	Common::Array<BrushButton *> _brushes;
-	Common::Array<ColorButton *> _colours;
+	std::vector<BrushButton *> _brushes;
+	std::vector<ColorButton *> _colours;
 	BrushButton *_selectedBrush;  ///< +0xf0
 	ColorButton *_selectedColour; ///< +0xf4
 
@@ -213,9 +213,9 @@ private:
 	void onSwatch(Button *b);
 
 	ImageButton _done, _cancel, _up, _down, _mirror, _flip, _turnRight, _turnLeft, _bigger, _normal, _smaller, _lastUsed, _back;
-	Common::Array<ColorButton *> _swatches;
-	Graphics::ManagedSurface *_page2;
-	Common::Rect _preview;
+	std::vector<ColorButton *> _swatches;
+	Surface *_page2;
+	Rect _preview;
 };
 
 } // End of namespace Gearhead

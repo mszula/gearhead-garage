@@ -3,15 +3,8 @@
 #ifndef GEARHEAD_TLV_H
 #define GEARHEAD_TLV_H
 
-#include "common/array.h"
-#include "common/str.h"
-
+#include "game/base.h"
 #include "game/tags.h"
-
-namespace Common {
-class SeekableReadStream;
-class WriteStream;
-}
 
 namespace Gearhead {
 
@@ -39,27 +32,27 @@ public:
 	uint id() const { return _tag & 0x0FFFFFFF; }
 	bool isList() const { return type() == kTypeList; }
 
-	const Common::Array<byte> &data() const { return _data; }
-	const Common::Array<TLVChunk *> &children() const { return _children; }
+	const std::vector<byte> &data() const { return _data; }
+	const std::vector<TLVChunk *> &children() const { return _children; }
 
 	int32 asInt() const;
 	float asFloat() const;
-	Common::String asString() const;
+	std::string asString() const;
 	/** Raw blob interpreted as consecutive little-endian values */
-	Common::Array<int32> asIntArray() const;
-	Common::Array<float> asFloatArray() const;
+	std::vector<int32> asIntArray() const;
+	std::vector<float> asFloatArray() const;
 
 	const TLVChunk *find(uint id) const;
-	Common::Array<const TLVChunk *> findAll(uint id) const;
+	std::vector<const TLVChunk *> findAll(uint id) const;
 	int32 getInt(uint id, int32 def = 0) const;
 	float getFloat(uint id, float def = 0.0f) const;
-	Common::String getString(uint id, const Common::String &def = Common::String()) const;
+	std::string getString(uint id, const std::string &def = std::string()) const;
 
 private:
 	friend class TLVReader;
 	uint32 _tag;
-	Common::Array<byte> _data;
-	Common::Array<TLVChunk *> _children;
+	std::vector<byte> _data;
+	std::vector<TLVChunk *> _children;
 };
 
 class TLVReader {
@@ -68,13 +61,13 @@ public:
 	 * Parse a whole file. Returns the first top-level chunk (the root, e.g.
 	 * CARFILE) or nullptr if the data is malformed. The caller owns the result.
 	 */
-	static TLVChunk *parse(Common::SeekableReadStream &stream);
+	static TLVChunk *parse(SeekableReadStream &stream);
 
 	/** parse() plus a check of the root id and VERSION == 1 */
-	static TLVChunk *parseFile(Common::SeekableReadStream &stream, uint rootId);
+	static TLVChunk *parseFile(SeekableReadStream &stream, uint rootId);
 
 private:
-	static bool parseRange(Common::SeekableReadStream &stream, uint32 end, Common::Array<TLVChunk *> &out, int depth);
+	static bool parseRange(SeekableReadStream &stream, uint32 end, std::vector<TLVChunk *> &out, int depth);
 };
 
 /**
@@ -89,7 +82,7 @@ public:
 	/** Starts the root chunk and writes VERSION = 1, like TagWriter_open */
 	void open(uint rootId);
 	/** Ends the root chunk and writes the buffer */
-	bool close(Common::WriteStream &out);
+	bool close(WriteStream &out);
 
 	void begin(uint id);
 	void end();
@@ -98,12 +91,12 @@ public:
 
 	void writeInt(uint id, int32 v);
 	void writeFloat(uint id, float v);
-	void writeString(uint id, const Common::String &s);
+	void writeString(uint id, const std::string &s);
 	void writeBlob(uint id, const byte *data, uint32 size);
 	/** Re-serialise a parsed chunk tree unchanged */
 	void writeChunk(const TLVChunk &chunk);
 
-	const Common::Array<byte> &buffer() const { return _buf; }
+	const std::vector<byte> &buffer() const { return _buf; }
 
 private:
 	void put32(uint32 v);
@@ -113,8 +106,8 @@ private:
 		uint32 sizeOffset;
 		bool hasChildren;
 	};
-	Common::Array<byte> _buf;
-	Common::Array<Open> _stack;
+	std::vector<byte> _buf;
+	std::vector<Open> _stack;
 };
 
 } // End of namespace Gearhead

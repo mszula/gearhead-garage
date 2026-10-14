@@ -2,12 +2,8 @@
 
 #include <memory>
 
-#include "common/debug.h"
-#include "common/stream.h"
-#include "common/textconsole.h"
-#include "common/tokenizer.h"
-
 #include "game/autoscript.h"
+#include "game/base.h"
 #include "game/car.h"
 #include "game/catalog.h"
 #include "game/console.h"
@@ -26,22 +22,22 @@
 
 namespace Gearhead {
 
-bool AutoScript::load(const Common::String &hostPath) {
-	Common::SeekableReadStream *s = Platform::openFile(hostPath.c_str());
+bool AutoScript::load(const std::string &hostPath) {
+	SeekableReadStream *s = Platform::openFile(hostPath.c_str());
 	if (!s)
 		return false;
 	while (!s->eos() && !s->err()) {
-		Common::String line = s->readLine();
-		line.trim();
+		std::string line = s->readLine();
+		trim(line);
 		if (!line.empty() && line[0] != '#')
 			_lines.push_back(line);
 	}
 	delete s;
-	debugC(1, kDebugScript, "AutoScript: %d commands from %s", _lines.size(), hostPath.c_str());
+	debugC(1, kDebugScript, "AutoScript: %d commands from %s", (int)_lines.size(), hostPath.c_str());
 	return true;
 }
 
-static int namedKey(const Common::String &name, int &ascii) {
+static int namedKey(const std::string &name, int &ascii) {
 	static const struct {
 		const char *name;
 		int scan;
@@ -52,8 +48,8 @@ static int namedKey(const Common::String &name, int &ascii) {
 		{ "home", kScanHome }, { "end", kScanEnd }, { "space", kScanSpace }, { "f4", kScanF4 }, { "alt", kScanAlt }
 	};
 	ascii = 0;
-	for (uint i = 0; i < ARRAYSIZE(keys); i++) {
-		if (name.equalsIgnoreCase(keys[i].name)) {
+	for (int i = 0; i < countOf(keys); i++) {
+		if (equalsIgnoreCase(name, keys[i].name)) {
 			if (keys[i].scan == kScanEnter)
 				ascii = 13;
 			else if (keys[i].scan == kScanEsc)
@@ -90,9 +86,9 @@ void AutoScript::pushKey(int scanCode, int ascii) {
 	_queue.push_back(a);
 }
 
-void AutoScript::execute(const Common::String &line) {
-	Common::StringTokenizer tok(line, " ");
-	const Common::String cmd = tok.nextToken();
+void AutoScript::execute(const std::string &line) {
+	Tokenizer tok(line, " ");
+	const std::string cmd = tok.nextToken();
 	Action a;
 	debugC(2, kDebugScript, "AutoScript: %s", line.c_str());
 
@@ -137,33 +133,33 @@ void AutoScript::execute(const Common::String &line) {
 		const int scan = namedKey(tok.nextToken(), ascii);
 		pushKey(scan, ascii);
 	} else if (cmd == "type") {
-		const Common::String text = line.substr(5);
+		const std::string text = substrOf(line, 5);
 		for (uint i = 0; i < text.size(); i++)
 			pushKey(Input::scanCodeForChar(text[i]), (byte)text[i]);
 	} else if (cmd == "shot") {
-		Common::String path = line.substr(4); // the rest of the line (paths may contain spaces)
-		path.trim();
+		std::string path = substrOf(line, 4); // the rest of the line (paths may contain spaces)
+		trim(path);
 		if (!g_engine->_gfx->saveScreenshot(path))
 			warning("AutoScript: cannot write %s", path.c_str());
 	} else if (cmd == "clickpart" || cmd == "clickbolt") {
 		// Test helpers: click the installed part with PD_ID n / bolt n wherever it is on screen
 		const int n = atoi(tok.nextToken().c_str());
-		Common::Point p;
+		Point p;
 		const bool ok = cmd == "clickpart" ? g_engine->_workShop->debugPartScreenPos(n, p)
 		                                   : g_engine->_workShop->_airRatchet.debugBoltScreenPos(n, p);
 		if (!ok)
 			warning("AutoScript: %s %d not found on screen", cmd.c_str(), n);
 		else
-			execute(Common::String::format("click %d %d", p.x, p.y));
+			execute(format("click %d %d", p.x, p.y));
 	} else if (cmd == "savemech" || cmd == "reloadmech") {
 		// Test helpers: write the mechanic's .mek to a host file / save and load it back
 		Mechanic *m = g_engine->_mechanic;
 		if (!m) {
 			warning("AutoScript: no mechanic");
 		} else if (cmd == "savemech") {
-			Common::String path = line.substr(8);
-			path.trim();
-			std::unique_ptr<Common::WriteStream> f(Platform::createFile(path.c_str()));
+			std::string path = substrOf(line, 8);
+			trim(path);
+			std::unique_ptr<WriteStream> f(Platform::createFile(path.c_str()));
 			if (f) {
 				m->save(*f);
 				f->finalize();
@@ -177,32 +173,32 @@ void AutoScript::execute(const Common::String &line) {
 		}
 	} else if (cmd == "clickitem") {
 		// Test helper for the junkyard: click the n-th part on the shelves of the current area
-		Common::Point p;
-		Common::String name;
+		Point p;
+		std::string name;
 		const int n = atoi(tok.nextToken().c_str());
 		if (g_engine->_junkYard->_yard.debugItemScreenPos(n, p, name))
-			execute(Common::String::format("click %d %d", p.x, p.y));
+			execute(format("click %d %d", p.x, p.y));
 		else
 			warning("AutoScript: shelf item %d not found on screen", n);
 	} else if (cmd == "movepaint") {
 		// Test helper: the pointer to the centre of the n-th largest paint triangle on screen
-		Common::String arg = line.substr(9);
-		arg.trim();
-		Common::Point at;
+		std::string arg = substrOf(line, 9);
+		trim(arg);
+		Point at;
 		if (g_engine->_workShop->_sprayCan->debugPaintPos(atoi(arg.c_str()), at))
-			execute(Common::String::format("move %d %d", at.x, at.y));
+			execute(format("move %d %d", at.x, at.y));
 		else
 			warning("AutoScript: no paint triangle %s", arg.c_str());
 	} else if (cmd == "putmech") {
 		// Test helper: "putmech SLOT HOSTFILE" copies a .mek file into a mechanic slot
-		Common::String rest = line.substr(7);
-		rest.trim();
+		std::string rest = substrOf(line, 7);
+		trim(rest);
 		const int slot = atoi(rest.c_str());
-		const size_t space = rest.findFirstOf(' ');
-		Common::String path = space == Common::String::npos ? Common::String() : rest.substr(space + 1);
-		path.trim();
-		std::unique_ptr<Common::SeekableReadStream> in(Platform::openFile(path.c_str()));
-		Common::WriteStream *out = in ? g_engine->createMechanic(slot) : nullptr;
+		const size_t space = rest.find(' ');
+		std::string path = space == std::string::npos ? std::string() : substrOf(rest, space + 1);
+		trim(path);
+		std::unique_ptr<SeekableReadStream> in(Platform::openFile(path.c_str()));
+		WriteStream *out = in ? g_engine->createMechanic(slot) : nullptr;
 		if (!out) {
 			warning("AutoScript: %s failed", line.c_str());
 		} else {
@@ -216,7 +212,7 @@ void AutoScript::execute(const Common::String &line) {
 	} else if (cmd == "slotsave" || cmd == "slotload") {
 		// Test helpers: what the pause menu does for a slot
 		const int slot = atoi(tok.nextToken().c_str());
-		Common::String msg;
+		std::string msg;
 		const bool save = cmd == "slotsave";
 		const bool can = save ? g_engine->canSaveGameStateCurrently(&msg) : g_engine->canLoadGameStateCurrently(&msg);
 		bool ok = false;
@@ -238,7 +234,7 @@ void AutoScript::execute(const Common::String &line) {
 		_campaign = true;
 		_campaignNext = 0;
 	} else if (cmd == "log") {
-		debug("AutoScript: %s", line.substr(4).c_str());
+		debug("AutoScript: %s", substrOf(line, 4).c_str());
 	} else if (cmd == "quit") {
 		g_engine->requestQuit();
 	} else if (!g_engine->console()->runLine(line)) {
@@ -259,7 +255,7 @@ void AutoScript::update() {
 				return;
 			break;
 		case Action::kMove:
-			input->injectMouse(Common::Point(a.a, a.b));
+			input->injectMouse(Point(a.a, a.b));
 			break;
 		case Action::kDown:
 			input->injectButton(0, true);
@@ -280,7 +276,7 @@ void AutoScript::update() {
 			input->injectKey(a.a, a.b, false);
 			break;
 		}
-		_queue.remove_at(0);
+		removeAt(_queue, 0);
 		if (type != Action::kFrames)
 			return; // one action per frame
 	}
@@ -301,7 +297,7 @@ void AutoScript::update() {
 }
 
 void AutoScript::pushClick(const Widget *w) {
-	const Common::Rect &r = w->rect();
+	const Rect &r = w->rect();
 	Action a;
 	a.type = Action::kMove;
 	a.a = (r.left + r.right) / 2;
@@ -321,7 +317,7 @@ void AutoScript::pushClick(const Widget *w) {
 
 // ---------------------------------------------------------------- campaign
 
-static bool listHas(const Common::Array<int> &a, int v) {
+static bool listHas(const std::vector<int> &a, int v) {
 	for (uint i = 0; i < a.size(); i++)
 		if (a[i] == v)
 			return true;
@@ -356,7 +352,7 @@ bool AutoScript::campaignDialogs() {
 		d = g_engine->_jobEngine;
 	if (!d)
 		return false;
-	const Common::String key = d->title() + "|" + d->text();
+	const std::string key = d->title() + "|" + d->text();
 	if (key != _lastDialog) {
 		_lastDialog = key;
 		debug("campaign: dialog '%s' %s", d->title().c_str(), d->text().c_str());
@@ -473,7 +469,7 @@ bool AutoScript::solveStep(Job &job) {
 		return false;
 	const CarModel *model = car->model();
 	// The parts the job wants installed, with their attach dependencies
-	Common::Array<int> need;
+	std::vector<int> need;
 	for (uint i = 0; i < job.completeStats.size(); i++)
 		if (job.completeStats[i].type == 0 && job.completeStats[i].condition >= 0)
 			need.push_back(job.completeStats[i].subject);
@@ -516,7 +512,7 @@ bool AutoScript::solveStep(Job &job) {
 	};
 
 	// 1. Take off the damaged parts and the parts a needed part replaces, the parts in their way first
-	Common::Array<Part *> goals;
+	std::vector<Part *> goals;
 	for (uint i = 0; i < car->_parts.size(); i++)
 		if (car->_parts[i]->condition < 3)
 			goals.push_back(car->_parts[i]);
@@ -612,8 +608,8 @@ bool AutoScript::solveStep(Job &job) {
 		const JobStat &st = job.completeStats[i];
 		const Part *p = st.type == 0 ? car->findPart(st.subject) : nullptr;
 		debug("campaign:   stat type %d subject %d condition %d: %s", st.type, st.subject, st.condition,
-		      st.type == 0 ? (p ? Common::String::format("installed, condition %d", p->condition).c_str() : "missing")
-		                   : Common::String::format("complete %d, min condition %d", car->isComplete(st.subject), car->minCondition(st.subject)).c_str());
+		      st.type == 0 ? (p ? format("installed, condition %d", p->condition).c_str() : "missing")
+		                   : format("complete %d, min condition %d", car->isComplete(st.subject), car->minCondition(st.subject)).c_str());
 	}
 	return false;
 }

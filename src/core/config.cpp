@@ -3,8 +3,9 @@
 #include <cstdlib>
 #include <memory>
 
-#include "common/stream.h"
 #include "core/config.h"
+#include "core/str.h"
+#include "core/stream.h"
 #include "platform/fs.h"
 
 namespace Core {
@@ -53,21 +54,21 @@ void Config::setOverride(const std::string &key, const std::string &value) {
 
 bool Config::load(const std::string &path) {
 	_path = path;
-	std::unique_ptr<Common::SeekableReadStream> s(Platform::openFile(path));
+	std::unique_ptr<SeekableReadStream> s(Platform::openFile(path));
 	if (!s)
 		return false;
 	while (!s->eos()) {
-		Common::String line = s->readLine();
-		line.trim();
-		if (line.empty() || line.firstChar() == '#' || line.firstChar() == ';' || line.firstChar() == '[')
+		std::string line = s->readLine();
+		trim(line);
+		if (line.empty() || line[0] == '#' || line[0] == ';' || line[0] == '[')
 			continue;
-		const size_t eq = line.findFirstOf('=');
-		if (eq == Common::String::npos)
+		const size_t eq = line.find('=');
+		if (eq == std::string::npos)
 			continue;
-		Common::String key = line.substr(0, eq), value = line.substr(eq + 1);
-		key.trim();
-		value.trim();
-		_file[key.c_str()] = value.c_str();
+		std::string key = line.substr(0, eq), value = line.substr(eq + 1);
+		trim(key);
+		trim(value);
+		_file[key] = value;
 	}
 	return true;
 }
@@ -75,12 +76,12 @@ bool Config::load(const std::string &path) {
 bool Config::save() const {
 	if (_readOnly || _path.empty())
 		return true;
-	std::unique_ptr<Common::WriteStream> w(Platform::createFile(_path));
+	std::unique_ptr<WriteStream> w(Platform::createFile(_path));
 	if (!w)
 		return false;
 	w->writeString("# Gearhead Garage settings\n");
 	for (const auto &kv : _file)
-		w->writeString(Common::String::format("%s=%s\n", kv.first.c_str(), kv.second.c_str()));
+		w->writeString(kv.first + "=" + kv.second + "\n");
 	w->finalize();
 	return !w->err();
 }

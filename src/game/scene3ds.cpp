@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "common/stream.h"
-#include "common/textconsole.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/detection.h"
 #include "game/resources.h"
 #include "game/scene3ds.h"
@@ -16,15 +12,15 @@ static Vec3 convertAxes(float x, float y, float z) {
 	return Vec3(-x, z, -y);
 }
 
-static Vec3 readVec(Common::SeekableReadStream &s) {
+static Vec3 readVec(SeekableReadStream &s) {
 	const float x = s.readFloatLE();
 	const float y = s.readFloatLE();
 	const float z = s.readFloatLE();
 	return convertAxes(x, y, z);
 }
 
-static Common::String readCString(Common::SeekableReadStream &s, uint32 end) {
-	Common::String r;
+static std::string readCString(SeekableReadStream &s, uint32 end) {
+	std::string r;
 	while ((uint32)s.pos() < end) {
 		const char c = s.readByte();
 		if (!c)
@@ -34,8 +30,8 @@ static Common::String readCString(Common::SeekableReadStream &s, uint32 end) {
 	return r;
 }
 
-void textureFromSurface(const Graphics::ManagedSurface &img, Texture3D &tex) {
-	Common::Array<byte> rgba(img.w * img.h * 4);
+void textureFromSurface(const Surface &img, Texture3D &tex) {
+	std::vector<byte> rgba(img.w * img.h * 4);
 	for (int y = 0; y < img.h; y++)
 		for (int x = 0; x < img.w; x++) {
 			byte a, r, g, b;
@@ -70,7 +66,7 @@ static bool rayTriangle(const Vec3 &o, const Vec3 &d, const Vec3 &a, const Vec3 
 
 bool rayHitsMesh(const Mesh3D &mesh, const Mat4 &world, const Vec3 &origin, const Vec3 &dir, float &tBest) {
 	bool hit = false;
-	Common::Array<Vec3> w(mesh.vertices.size());
+	std::vector<Vec3> w(mesh.vertices.size());
 	for (uint i = 0; i < mesh.vertices.size(); i++)
 		w[i] = world.transformPoint(mesh.vertices[i].pos);
 	for (uint k = 0; k < mesh.polys.size(); k++) {
@@ -95,28 +91,28 @@ Scene3DS::~Scene3DS() {
 		delete _textures[i];
 }
 
-SceneMesh *Scene3DS::findMesh(const Common::String &name) const {
+SceneMesh *Scene3DS::findMesh(const std::string &name) const {
 	for (uint i = 0; i < _meshes.size(); i++)
 		if (_meshes[i]->name == name)
 			return _meshes[i];
 	return nullptr;
 }
 
-const SceneNode *Scene3DS::findNode(const Common::String &name) const {
+const SceneNode *Scene3DS::findNode(const std::string &name) const {
 	for (uint i = 0; i < _nodes.size(); i++)
 		if (_nodes[i].name == name)
 			return &_nodes[i];
 	return nullptr;
 }
 
-Material3D *Scene3DS::findMaterial(const Common::String &name) const {
+Material3D *Scene3DS::findMaterial(const std::string &name) const {
 	for (uint i = 0; i < _materialNames.size(); i++)
 		if (_materialNames[i] == name)
 			return _materials[i];
 	return nullptr;
 }
 
-bool Scene3DS::readChunk(Common::SeekableReadStream &s, uint32 limit, Chunk &c) {
+bool Scene3DS::readChunk(SeekableReadStream &s, uint32 limit, Chunk &c) {
 	if ((uint32)s.pos() + 6 > limit)
 		return false;
 	const uint32 start = s.pos();
@@ -129,11 +125,11 @@ bool Scene3DS::readChunk(Common::SeekableReadStream &s, uint32 limit, Chunk &c) 
 	return true;
 }
 
-Texture3D *Scene3DS::loadTexture(const Common::String &file) {
+Texture3D *Scene3DS::loadTexture(const std::string &file) {
 	for (uint i = 0; i < _textures.size(); i++)
-		if (_textures[i]->name.equalsIgnoreCase(file))
+		if (equalsIgnoreCase(_textures[i]->name, file))
 			return _textures[i];
-	Graphics::ManagedSurface *img = _res->loadImage(_dir + file, nullptr);
+	Surface *img = _res->loadImage(_dir + file, nullptr);
 	if (!img) {
 		warning("Scene3DS: cannot load texture %s", file.c_str());
 		return nullptr;
@@ -147,11 +143,11 @@ Texture3D *Scene3DS::loadTexture(const Common::String &file) {
 	return t;
 }
 
-bool Scene3DS::load(Resources &res, const Common::String &dir, const Common::String &file) {
+bool Scene3DS::load(Resources &res, const std::string &dir, const std::string &file) {
 	_res = &res;
 	_dir = dir;
 	_name = file;
-	Common::SeekableReadStream *s = res.open(dir + file);
+	SeekableReadStream *s = res.open(dir + file);
 	if (!s)
 		return false;
 	const uint32 size = s->size();
@@ -170,11 +166,11 @@ bool Scene3DS::load(Resources &res, const Common::String &dir, const Common::Str
 	}
 	delete s;
 	debugC(1, kDebugGraphics, "Scene3DS %s: %d meshes, %d materials, %d textures, %d nodes", file.c_str(),
-	       _meshes.size(), _materials.size(), _textures.size(), _nodes.size());
+	       (int)_meshes.size(), (int)_materials.size(), (int)_textures.size(), (int)_nodes.size());
 	return true;
 }
 
-void Scene3DS::readEditor(Common::SeekableReadStream &s, uint32 end) {
+void Scene3DS::readEditor(SeekableReadStream &s, uint32 end) {
 	Chunk c;
 	while (readChunk(s, end, c)) {
 		if (c.id == 0xafff)
@@ -185,10 +181,10 @@ void Scene3DS::readEditor(Common::SeekableReadStream &s, uint32 end) {
 	}
 }
 
-void Scene3DS::readMaterial(Common::SeekableReadStream &s, uint32 end) {
+void Scene3DS::readMaterial(SeekableReadStream &s, uint32 end) {
 	// Load3DS_material (0xafff): blend from the transparency / additive flags
 	Material3D *m = new Material3D();
-	Common::String name;
+	std::string name;
 	bool additive = false, alpha = false;
 	Chunk c;
 	while (readChunk(s, end, c)) {
@@ -259,8 +255,8 @@ void Scene3DS::readMaterial(Common::SeekableReadStream &s, uint32 end) {
 	_materialNames.push_back(name);
 }
 
-void Scene3DS::readObject(Common::SeekableReadStream &s, uint32 end) {
-	const Common::String name = readCString(s, end);
+void Scene3DS::readObject(SeekableReadStream &s, uint32 end) {
+	const std::string name = readCString(s, end);
 	Chunk c;
 	while (readChunk(s, end, c)) {
 		if (c.id == 0x4100) {
@@ -300,14 +296,14 @@ void Scene3DS::readObject(Common::SeekableReadStream &s, uint32 end) {
 	}
 }
 
-void Scene3DS::readTriMesh(Common::SeekableReadStream &s, uint32 end, const Common::String &name) {
-	Common::Array<Vec3> verts;
+void Scene3DS::readTriMesh(SeekableReadStream &s, uint32 end, const std::string &name) {
+	std::vector<Vec3> verts;
 	struct Face {
 		uint16 a, b, c, flags;
 	};
-	Common::Array<Face> faces;
-	Common::Array<float> uvs;
-	Common::Array<const Material3D *> faceMats;
+	std::vector<Face> faces;
+	std::vector<float> uvs;
+	std::vector<const Material3D *> faceMats;
 	Chunk c;
 	while (readChunk(s, end, c)) {
 		switch (c.id) {
@@ -405,8 +401,8 @@ void Scene3DS::readTriMesh(Common::SeekableReadStream &s, uint32 end, const Comm
 				continue;
 			float lo = p.uv[0][axis], hi = p.uv[0][axis];
 			for (int k = 1; k < 3; k++) {
-				lo = MIN(lo, p.uv[k][axis]);
-				hi = MAX(hi, p.uv[k][axis]);
+				lo = std::min(lo, p.uv[k][axis]);
+				hi = std::max(hi, p.uv[k][axis]);
 			}
 			if (hi - lo > 0.8f) {
 				const float add = ceilf(hi - lo);
@@ -426,8 +422,8 @@ void Scene3DS::readTriMesh(Common::SeekableReadStream &s, uint32 end, const Comm
 }
 
 void Scene3DS::computeNormals(SceneMesh &sm) {
-	Common::Array<MeshVertex> &v = sm.mesh.vertices;
-	Common::Array<Vec3> normalSum(v.size());
+	std::vector<MeshVertex> &v = sm.mesh.vertices;
+	std::vector<Vec3> normalSum(v.size());
 	for (uint i = 0; i < sm.mesh.polys.size(); i++) {
 		MeshPoly &p = sm.mesh.polys[i];
 		const Vec3 &a = v[p.v[0]].pos, &b = v[p.v[1]].pos, &cc = v[p.v[2]].pos;
@@ -442,13 +438,13 @@ void Scene3DS::computeNormals(SceneMesh &sm) {
 		if (i == 0) {
 			sm.mesh.boundsMin = sm.mesh.boundsMax = v[i].pos;
 		} else {
-			sm.mesh.boundsMin = Vec3(MIN(sm.mesh.boundsMin.x, v[i].pos.x), MIN(sm.mesh.boundsMin.y, v[i].pos.y), MIN(sm.mesh.boundsMin.z, v[i].pos.z));
-			sm.mesh.boundsMax = Vec3(MAX(sm.mesh.boundsMax.x, v[i].pos.x), MAX(sm.mesh.boundsMax.y, v[i].pos.y), MAX(sm.mesh.boundsMax.z, v[i].pos.z));
+			sm.mesh.boundsMin = Vec3(std::min(sm.mesh.boundsMin.x, v[i].pos.x), std::min(sm.mesh.boundsMin.y, v[i].pos.y), std::min(sm.mesh.boundsMin.z, v[i].pos.z));
+			sm.mesh.boundsMax = Vec3(std::max(sm.mesh.boundsMax.x, v[i].pos.x), std::max(sm.mesh.boundsMax.y, v[i].pos.y), std::max(sm.mesh.boundsMax.z, v[i].pos.z));
 		}
 	}
 }
 
-void Scene3DS::readKeyframer(Common::SeekableReadStream &s, uint32 end) {
+void Scene3DS::readKeyframer(SeekableReadStream &s, uint32 end) {
 	Chunk c;
 	while (readChunk(s, end, c)) {
 		if (c.id == 0xb002 || c.id == 0xb003 || c.id == 0xb004 || c.id == 0xb005) {

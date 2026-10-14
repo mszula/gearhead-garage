@@ -26,10 +26,10 @@ public:
 	int slot() const { return _slot; }
 
 	bool _highlighted;
-	Common::Rect _clickRect;
+	Rect _clickRect;
 
-	void onLUp(const Common::Point &p) override;
-	void onHover(const Common::Point &p) override;
+	void onLUp(const Point &p) override;
+	void onHover(const Point &p) override;
 	void onRefresh() override;
 
 private:
@@ -39,8 +39,8 @@ private:
 	SignInScreen *_owner;
 	int _slot;
 	int _y;
-	Graphics::ManagedSurface *_strip;
-	Graphics::ManagedSurface *_stripHighlighted;
+	Surface *_strip;
+	Surface *_stripHighlighted;
 	MechSummary *_summary;
 	TextBox _columns[5];
 	ImageButton _delete;
@@ -53,14 +53,14 @@ public:
 	TextInput() { reset(); }
 	void reset();
 	void onKeyHook(int scanCode, bool released, int ascii) override;
-	const Common::String &text() const { return _text; }
+	const std::string &text() const { return _text; }
 
-	Common::Functor0<void> *_onOk;
-	Common::Functor0<void> *_onCancel;
-	Common::Functor0<void> *_onChange;
+	std::function<void()> _onOk;
+	std::function<void()> _onCancel;
+	std::function<void()> _onChange;
 
 private:
-	Common::String _text;
+	std::string _text;
 	bool _keyDown[256];
 };
 
@@ -102,14 +102,14 @@ public:
 	void signIn(ProfileRow *row);
 	/** Signs in the mechanic of a slot and opens the workshop (also a load from the menu and --load) */
 	bool signInSlot(int slot);
-	void createMechanic(const Common::String &name);
+	void createMechanic(const std::string &name);
 	void askDelete(ProfileRow *row);
 
 	void onRefresh() override;
-	void onKeyDown(int key) override {}
+	void onKeyDown(int /*key*/) override {}
 
 	ProfileRow *_currentRow;
-	Graphics::ManagedSurface *_background;
+	Surface *_background;
 	NewMechDialog *_newMechDialog;
 	PreFabDialog *_prefab;
 

@@ -3,14 +3,8 @@
 #ifndef GEARHEAD_DECALS_H
 #define GEARHEAD_DECALS_H
 
-#include "common/array.h"
-#include "common/str.h"
-
+#include "game/base.h"
 #include "game/ui.h"
-
-namespace Graphics {
-class ManagedSurface;
-}
 
 namespace Gearhead {
 
@@ -19,12 +13,12 @@ class Resources;
 /** One decal of a .dpk pack (DecalData, 0x18 bytes, DecalData_load); defaults from the ctor */
 struct DecalData {
 	int id = 0;
-	Common::String name = "Unnamed";
+	std::string name = "Unnamed";
 	int colorType = 0;     ///< DD_COLORTYPE: 1 recolour dark pixels, 2 recolour white pixels
 	int numPerBuy = 5;
 	float cost = 10.0f;
 	int width = 0, height = 0;
-	Common::Array<byte> rgba; ///< DD_IMAGE (24 bpp in the data)
+	std::vector<byte> rgba; ///< DD_IMAGE (24 bpp in the data)
 };
 
 /** Every decal of Data\Decals\*.dpk (g_DecalDatas, GlobDecal_loadAll) */
@@ -34,10 +28,10 @@ public:
 	void loadAll(Resources &res);
 	/** GlobDecal_findById */
 	const DecalData *find(int id) const;
-	const Common::Array<DecalData *> &all() const { return _decals; }
+	const std::vector<DecalData *> &all() const { return _decals; }
 
 private:
-	Common::Array<DecalData *> _decals;
+	std::vector<DecalData *> _decals;
 };
 
 /** A decal the mechanic owns (OwnedDecal, 0xc bytes): MECH_DECAL {DECAL_ID, DECAL_COPIES} */
@@ -53,7 +47,7 @@ public:
 	DecalCell();
 	~DecalCell() override;
 
-	void setRect(const Common::Rect &r);
+	void setRect(const Rect &r);
 	/** DecalCell_setData: catalog mode */
 	void setData(const DecalData *d);
 	/** DecalCell_setRef: owned mode */
@@ -67,8 +61,8 @@ public:
 private:
 	void makeThumbnail(const DecalData *d);
 
-	Graphics::ManagedSurface *_thumb; ///< +0x50
-	Common::Rect _label;              ///< +0x58
+	Surface *_thumb; ///< +0x50
+	Rect _label;              ///< +0x58
 };
 
 /** Paged grid of decals (DecalList, 0x64 bytes): the Catalog's and the Decal Browser's */
@@ -78,13 +72,13 @@ public:
 	~DecalList() override;
 
 	/** DecalList_layout: 48x72 cells, gap 8, centred in @p r */
-	void layout(const Common::Rect &r, ButtonCallback *onClick);
+	void layout(const Rect &r, ButtonCallback *onClick);
 	/** DecalList_layoutTwo: right page, then left page (whose cells come first), rows doubled */
-	void layoutTwo(const Common::Rect &left, const Common::Rect &right, ButtonCallback *onClick);
+	void layoutTwo(const Rect &left, const Rect &right, ButtonCallback *onClick);
 	/** DecalList_setOwned */
-	void setOwned(Common::Array<OwnedDecal *> *list);
+	void setOwned(std::vector<OwnedDecal *> *list);
 	/** DecalList_setCatalog */
-	void setCatalog(const Common::Array<DecalData *> *list);
+	void setCatalog(const std::vector<DecalData *> *list);
 	/** DecalList_fillCells */
 	void fillCells();
 	/** DecalList_nextPage / prevPage */
@@ -93,21 +87,21 @@ public:
 	/** DecalList_pageFlags: bit 0 a next page, bit 1 a previous one */
 	int pageFlags() const;
 	/** The background behind the cells (owned), drawn at the list origin */
-	void setBackground(Graphics::ManagedSurface *bg);
+	void setBackground(Surface *bg);
 
 	/** DecalList_draw (vslot 14) */
 	void onRefresh() override;
 
-	const Common::Array<DecalCell *> &cells() const { return _cells; }
+	const std::vector<DecalCell *> &cells() const { return _cells; }
 
 private:
 	void onCellClick(Button *b);
 	int count() const;
 
-	Graphics::ManagedSurface *_background; ///< +0x34
-	Common::Array<OwnedDecal *> *_owned;   ///< +0x38
-	const Common::Array<DecalData *> *_catalog; ///< +0x3c
-	Common::Array<DecalCell *> _cells;     ///< +0x40 (owned)
+	Surface *_background; ///< +0x34
+	std::vector<OwnedDecal *> *_owned;   ///< +0x38
+	const std::vector<DecalData *> *_catalog; ///< +0x3c
+	std::vector<DecalCell *> _cells;     ///< +0x40 (owned)
 	ButtonCallback *_onClick;
 	int _cols, _rows, _page, _lastPage;
 };

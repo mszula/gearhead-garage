@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "common/textconsole.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/car.h"
 #include "game/gearhead.h"
 #include "game/gfx.h"
@@ -30,7 +27,7 @@ static const Mesh3D *partMesh(const Part *part, const CarModel **modelOut = null
 }
 
 /** Part_applyBaseMaterials applied to a copy of the template's material table */
-static void baseMaterials(const Part *part, const CarModel *model, const Mesh3D &mesh, Common::Array<const Material3D *> &mats) {
+static void baseMaterials(const Part *part, const CarModel *model, const Mesh3D &mesh, std::vector<const Material3D *> &mats) {
 	mats.resize(mesh.polys.size());
 	const CarInstance *car = g_engine->_mechanic->_car;
 	for (uint c = 0; c < mesh.polys.size(); c++) {
@@ -46,7 +43,7 @@ static void baseMaterials(const Part *part, const CarModel *model, const Mesh3D 
 			return;
 		uint k = 0, j = 0;
 		for (uint c = 0; c < mats.size(); c++) {
-			const int mi = pd->multiMaterials[MIN<uint>(k, pd->multiMaterials.size() - 1)];
+			const int mi = pd->multiMaterials[std::min<uint>(k, pd->multiMaterials.size() - 1)];
 			mats[c] = (mi >= 0 && mi < (int)model->_materials.size()) ? model->_materials[mi] : nullptr;
 			if (j < pd->switchPolys.size() && (int)c == pd->switchPolys[j] - 1) {
 				k++;
@@ -65,8 +62,8 @@ void Shelf::init(const SceneMesh &mesh, const SceneNode &node) {
 	Vec3 mn(1000000.0f, 1000000.0f, 1000000.0f), mx(-1000000.0f, -1000000.0f, -1000000.0f);
 	for (uint i = 0; i < mesh.mesh.vertices.size(); i++) {
 		const Vec3 &w = mesh.mesh.vertices[i].pos;
-		mn = Vec3(MIN(mn.x, w.x), MIN(mn.y, w.y), MIN(mn.z, w.z));
-		mx = Vec3(MAX(mx.x, w.x), MAX(mx.y, w.y), MAX(mx.z, w.z));
+		mn = Vec3(std::min(mn.x, w.x), std::min(mn.y, w.y), std::min(mn.z, w.z));
+		mx = Vec3(std::max(mx.x, w.x), std::max(mx.y, w.y), std::max(mx.z, w.z));
 	}
 	mn.y = mx.y = 0.0f;
 	// The shelf runs along its longer horizontal side
@@ -91,13 +88,13 @@ bool Shelf::tryPlace(Part *part) {
 		return false;
 	// The part is turned so that its narrower side lies along the shelf
 	const Vec3 axis = (tmpl->boundsMax.x - tmpl->boundsMin.x <= tmpl->boundsMax.z - tmpl->boundsMin.z) ? Vec3(1, 0, 0) : Vec3(0, 0, 1);
-	const float angle = acosf(CLIP(axis.dot(_dir), -1.0f, 1.0f));
+	const float angle = acosf(clip(axis.dot(_dir), -1.0f, 1.0f));
 	Mat4 m;
 	m.setRow(0, Vec3(cosf(angle), 0.0f, -sinf(angle)), 0.0f);
 	m.setRow(2, Vec3(sinf(angle), 0.0f, cosf(angle)), 0.0f);
 	float radius = 0.0f;
 	for (uint i = 0; i < tmpl->vertices.size(); i++)
-		radius = MAX(radius, tmpl->vertices[i].pos.length());
+		radius = std::max(radius, tmpl->vertices[i].pos.length());
 	// Quirk: consecutive centres are only 10 + r apart (the previous radius is not counted again)
 	Vec3 pos = _start;
 	for (uint i = 0; i < _items.size(); i++)
@@ -113,7 +110,7 @@ bool Shelf::tryPlace(Part *part) {
 	baseMaterials(part, model, *tmpl, item->materials);
 	float minY = 999999.0f;
 	for (uint i = 0; i < tmpl->vertices.size(); i++)
-		minY = MIN(minY, m.transformPoint(tmpl->vertices[i].pos).y);
+		minY = std::min(minY, m.transformPoint(tmpl->vertices[i].pos).y);
 	pos.y -= minY - 2.0f;
 	m.setRow(3, pos, 1.0f);
 	item->object.mesh = tmpl;
@@ -143,7 +140,7 @@ void YardArea::init(Scene3DS *scene, Widget *listener) {
 	_scene = scene;
 	_walk.init(scene, listener);
 	for (int k = 1;; k++) {
-		const Common::String name = Common::String::format("Shelf%s%d", k < 10 ? "0" : "", k);
+		const std::string name = format("Shelf%s%d", k < 10 ? "0" : "", k);
 		const SceneMesh *m = scene->findMesh(name);
 		const SceneNode *n = scene->findNode(name);
 		if (!m || !n)
@@ -156,7 +153,7 @@ void YardArea::init(Scene3DS *scene, Widget *listener) {
 	_walk._eyeHeight = _walk._camera.row(3).y - _walk._floor.y;
 	const Vec3 eye = _walk._camera.row(3), fwd = _walk._camera.row(2);
 	debugC(1, kDebugGame, "Yard %s: eye (%.1f %.1f %.1f) forward (%.3f %.3f %.3f) floor y %.1f zoom %.3f, %d shelves",
-	       scene->_name.c_str(), eye.x, eye.y, eye.z, fwd.x, fwd.y, fwd.z, _walk._floor.y, _walk._zoom, _shelves.size());
+	       scene->_name.c_str(), eye.x, eye.y, eye.z, fwd.x, fwd.y, fwd.z, _walk._floor.y, _walk._zoom, (int)_shelves.size());
 }
 
 void YardArea::addPart(Part *part) {
@@ -181,7 +178,7 @@ void YardArea::clear() {
 YardPane::YardPane() : _area(1), _current(nullptr), _hoverPart(nullptr), _prevPart(nullptr), _hoverItem(nullptr),
 	_prevItem(nullptr) {
 	setRect(51, 95, 469, 348);
-	_label.setRect(Common::Rect(120, 349, 597, 369));
+	_label.setRect(Rect(120, 349, 597, 369));
 }
 
 YardPane::~YardPane() {
@@ -218,7 +215,7 @@ void YardPane::populate() {
 }
 
 void YardPane::setArea(int area) {
-	_area = CLIP(area, 1, 3);
+	_area = clip(area, 1, 3);
 	_current = &_areas[_area - 1];
 	setDirty(true);
 }
@@ -235,7 +232,7 @@ void YardPane::render() {
 	if (!r3d || !_current)
 		return;
 	r3d->beginFrame(_rect, Vec3(0.4f, 0.4f, 0.5f));
-	Common::Array<SceneObject> objects;
+	std::vector<SceneObject> objects;
 	for (uint s = 0; s < _current->_shelves.size(); s++)
 		for (uint i = 0; i < _current->_shelves[s]->_items.size(); i++)
 			objects.push_back(_current->_shelves[s]->_items[i]->object);
@@ -243,7 +240,7 @@ void YardPane::render() {
 	r3d->endFrame(*g_engine->_gfx);
 }
 
-void YardPane::pick(const Common::Point &p, Part *&part, ShelfItem *&item) const {
+void YardPane::pick(const Point &p, Part *&part, ShelfItem *&item) const {
 	part = nullptr;
 	item = nullptr;
 	Vec3 o, d;
@@ -283,7 +280,7 @@ void YardPane::restoreItemMaterials(ShelfItem *item) {
 		baseMaterials(item->part, model, *tmpl, item->materials);
 }
 
-void YardPane::onHover(const Common::Point &p) {
+void YardPane::onHover(const Point &p) {
 	if (!_current)
 		return;
 	pick(p, _hoverPart, _hoverItem);
@@ -292,7 +289,7 @@ void YardPane::onHover(const Common::Point &p) {
 			_hoverItem->materials[i] = conditionHighlight(_hoverPart->condition);
 		setDirty(true);
 		_label.draw(g_engine->_fonts[kFontStandard], _hoverPart->def->name + "  ($" +
-		            Common::String::format("%4.2f", _hoverPart->junkPrice()) + ")",
+		            format("%4.2f", _hoverPart->junkPrice()) + ")",
 		            kAlignStart, kAlignCenter, kKeyDefault, kPageFront);
 	}
 	if (!_hoverPart && _prevPart)
@@ -306,7 +303,7 @@ void YardPane::onHover(const Common::Point &p) {
 	_prevItem = _hoverItem;
 }
 
-void YardPane::onLUp(const Common::Point &p) {
+void YardPane::onLUp(const Point &/*p*/) {
 	if (_hoverPart && g_engine->_junkYard->buyPart(_hoverPart, _hoverItem)) {
 		_hoverItem->object.visible = false;
 		_hoverPart = nullptr;
@@ -314,7 +311,7 @@ void YardPane::onLUp(const Common::Point &p) {
 	}
 }
 
-bool YardPane::debugItemScreenPos(int n, Common::Point &out, Common::String &name) const {
+bool YardPane::debugItemScreenPos(int n, Point &out, std::string &name) const {
 	int k = 0;
 	for (uint s = 0; s < _current->_shelves.size(); s++) {
 		for (uint i = 0; i < _current->_shelves[s]->_items.size(); i++, k++) {
@@ -329,7 +326,7 @@ bool YardPane::debugItemScreenPos(int n, Common::Point &out, Common::String &nam
 				const Vec3 c = (it->object.world.transformPoint(m.vertices[m.polys[p].v[0]].pos) +
 				                it->object.world.transformPoint(m.vertices[m.polys[p].v[1]].pos) +
 				                it->object.world.transformPoint(m.vertices[m.polys[p].v[2]].pos)) * (1.0f / 3.0f);
-				Common::Point sp;
+				Point sp;
 				if (!_current->_walk.project(_rect, c, sp) || !contains(sp))
 					continue;
 				Part *part;
@@ -361,11 +358,11 @@ YardAreaPane::YardAreaPane() {
 
 void YardAreaPane::init() {
 	Resources *res = g_engine->_res;
-	const Graphics::ManagedSurface &up = *res->getImage("JunkYardUP.tga");
-	const Graphics::ManagedSurface &dn = *res->getImage("JunkYardDN.tga");
-	_buttons[0].setFromSheets(Common::Rect(499, 141, 614, 172), up, dn, up);
-	_buttons[1].setFromSheets(Common::Rect(495, 172, 608, 204), up, dn, up);
-	_buttons[2].setFromSheets(Common::Rect(490, 209, 619, 239), up, dn, up);
+	const Surface &up = *res->getImage("JunkYardUP.tga");
+	const Surface &dn = *res->getImage("JunkYardDN.tga");
+	_buttons[0].setFromSheets(Rect(499, 141, 614, 172), up, dn, up);
+	_buttons[1].setFromSheets(Rect(495, 172, 608, 204), up, dn, up);
+	_buttons[2].setFromSheets(Rect(490, 209, 619, 239), up, dn, up);
 }
 
 void YardAreaPane::syncButtons(int area) {
@@ -396,19 +393,19 @@ JunkYardScreen::JunkYardScreen() : _background(nullptr) {
 	addChild(&_up);
 	addChild(&_down);
 	// JunkYard_initCartList
-	_cart.layoutGrid(Common::Rect(11, 369, 600, 474), 6, 2, 2, makeCallback(this, &JunkYardScreen::onCartItem), nullptr);
+	_cart.layoutGrid(Rect(11, 369, 600, 474), 6, 2, 2, makeCallback(this, &JunkYardScreen::onCartItem), nullptr);
 }
 
 void JunkYardScreen::init() {
 	Resources *res = g_engine->_res;
 	_background = res->getImage("JunkYardUP.tga");
-	const Graphics::ManagedSurface &up = *_background;
-	const Graphics::ManagedSurface &dn = *res->getImage("JunkYardDN.tga");
-	_back.setFromSheets(Common::Rect(332, 48, 499, 81), up, dn, up);
-	_right.setFromSheets(Common::Rect(472, 315, 506, 348), up, dn, up);
-	_left.setFromSheets(Common::Rect(12, 315, 46, 348), up, dn, up);
-	_up.setFromSheets(Common::Rect(606, 364, 628, 397), up, dn, up);
-	_down.setFromSheets(Common::Rect(606, 441, 628, 474), up, dn, up);
+	const Surface &up = *_background;
+	const Surface &dn = *res->getImage("JunkYardDN.tga");
+	_back.setFromSheets(Rect(332, 48, 499, 81), up, dn, up);
+	_right.setFromSheets(Rect(472, 315, 506, 348), up, dn, up);
+	_left.setFromSheets(Rect(12, 315, 46, 348), up, dn, up);
+	_up.setFromSheets(Rect(606, 364, 628, 397), up, dn, up);
+	_down.setFromSheets(Rect(606, 441, 628, 474), up, dn, up);
 	_areaPane.init();
 	_yard.init();
 }
@@ -470,7 +467,7 @@ void JunkYardScreen::onCartItem(Button *b) {
 		if (_entries[i].part == part) {
 			if (_entries[i].item)
 				_entries[i].item->object.visible = true;
-			_entries.remove_at(i);
+			removeAt(_entries, i);
 			break;
 		}
 	}
@@ -478,7 +475,7 @@ void JunkYardScreen::onCartItem(Button *b) {
 	_yard.setDirty(true);
 }
 
-void JunkYardScreen::onBack(Button *b) {
+void JunkYardScreen::onBack(Button */*b*/) {
 	_yard.clearAll();
 	if (!_entries.empty())
 		g_engine->_snd->play("misc\\cashreg.wav");
@@ -486,21 +483,21 @@ void JunkYardScreen::onBack(Button *b) {
 	g_engine->_workShop->activate();
 }
 
-void JunkYardScreen::onLeftHeld(Button *b) {
+void JunkYardScreen::onLeftHeld(Button */*b*/) {
 	Walkabout &w = _yard.current()->_walk;
 	w.move(w.right() * -1.0f);
 }
 
-void JunkYardScreen::onRightHeld(Button *b) {
+void JunkYardScreen::onRightHeld(Button */*b*/) {
 	Walkabout &w = _yard.current()->_walk;
 	w.move(w.right());
 }
 
-void JunkYardScreen::onCartUp(Button *b) {
+void JunkYardScreen::onCartUp(Button */*b*/) {
 	_cart.prevPage();
 }
 
-void JunkYardScreen::onCartDown(Button *b) {
+void JunkYardScreen::onCartDown(Button */*b*/) {
 	_cart.nextPage();
 }
 

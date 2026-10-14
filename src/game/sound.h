@@ -5,11 +5,7 @@
 
 #include <memory>
 
-#include "common/array.h"
-#include "common/hash-str.h"
-#include "common/hashmap.h"
-#include "common/str.h"
-#include "common/str-array.h"
+#include "game/base.h"
 #include "platform/mixer.h"
 
 namespace Gearhead {
@@ -45,14 +41,14 @@ public:
 	~SoundManager();
 
 	/** Resourcer_getSound: cached, relative to "Data\Sound16\". Missing sounds are fatal. */
-	Sound *get(const Common::String &name);
+	Sound *get(const std::string &name);
 	/** Uncached (the caller owns it), used for music */
-	Sound *loadUncached(const Common::String &name, Platform::Mixer::Type type);
-	void play(const Common::String &name);
+	Sound *loadUncached(const std::string &name, Platform::Mixer::Type type);
+	void play(const std::string &name);
 
 private:
 	Resources &_res;
-	typedef Common::HashMap<Common::String, Sound *, Common::IgnoreCase_Hash, Common::IgnoreCase_EqualTo> SoundMap;
+	typedef std::unordered_map<std::string, Sound *, IgnoreCaseHash, IgnoreCaseEqual> SoundMap;
 	SoundMap _cache;
 };
 
@@ -68,7 +64,7 @@ public:
 
 private:
 	SoundManager &_snd;
-	Common::StringArray _tracks;
+	std::vector<std::string> _tracks;
 	Sound *_current;
 	int _currentIndex;
 	int _jingle;

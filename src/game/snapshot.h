@@ -19,21 +19,21 @@ public:
 	/** CameraTool_init */
 	void init();
 	/** CameraTool_onLDown */
-	void onLeftDown(const Common::Point &p) override;
+	void onLeftDown(const Point &p) override;
 
 	/** Test helper: the names of the files written by the last picture */
-	Common::StringArray _lastFiles;
+	std::vector<std::string> _lastFiles;
 
 private:
 	/** Snapshot_flashWhite */
 	void flashWhite();
 	/** The car full screen with the logo, then the frame is presented (and returned) */
-	Graphics::ManagedSurface *takePicture(const Vec3 &clearColour);
+	Surface *takePicture(const Vec3 &clearColour);
 	/** Snapshot_save */
-	void save(Graphics::ManagedSurface *img, bool printable);
+	void save(Surface *img, bool printable);
 
 	Sound *_sound;                  ///< +0x28 misc\camera.wav
-	Graphics::ManagedSurface *_logo; ///< the logo sprite (5,5)-(69,111)
+	Surface *_logo; ///< the logo sprite (5,5)-(69,111)
 };
 
 } // End of namespace Gearhead

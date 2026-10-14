@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/car.h"
 #include "game/console.h"
 #include "game/gearhead.h"
@@ -44,14 +43,14 @@ void AirRatchetDialog::init() {
 	// Dialog_setButtons(dialog, &g_WorkShopBackdrop, &workshop->carView, 0): the bolts are
 	// clicked in the car view while the dialog is modal
 	WorkShopScreen *ws = g_engine->_workShop;
-	Common::Array<Widget *> own, extra;
+	std::vector<Widget *> own, extra;
 	own.push_back(&_cancel);
 	extra.push_back(&ws->_backdrop);
 	extra.push_back(&ws->_carView);
 	setButtons(own, extra);
 }
 
-void AirRatchetDialog::onCancel(Button *b) {
+void AirRatchetDialog::onCancel(Button */*b*/) {
 	_owner->cancel();
 }
 
@@ -92,7 +91,7 @@ static void buildCube(Mesh3D &m, float edge) {
 			p.normal = (b - a).cross(c - a).normalized();
 			// Keep the faces pointing outwards
 			if (p.normal.dot(a) < 0.0f) {
-				SWAP(p.v[1], p.v[2]);
+				std::swap(p.v[1], p.v[2]);
 				p.normal = p.normal * -1.0f;
 			}
 			m.polys.push_back(p);
@@ -107,10 +106,10 @@ void AirRatchet::init() {
 	_dialog.init();
 
 	// The "BOLT" arrows: flat, material alpha, additive
-	const Graphics::ManagedSurface *img = g_engine->_res->getImage("Overlays\\BoltArrow.tga");
+	const Surface *img = g_engine->_res->getImage("Overlays\\BoltArrow.tga");
 	_arrowTexture.name = "Bolt Arrow";
 	_arrowTexture.flags = 9;
-	_arrowTexture.create(MIN<int>(kMaxTextureSize, img->w));
+	_arrowTexture.create(std::min<int>(kMaxTextureSize, img->w));
 	for (int y = 0; y < _arrowTexture.size; y++)
 		for (int x = 0; x < _arrowTexture.size; x++) {
 			byte r, g, b;
@@ -143,7 +142,7 @@ void AirRatchet::init() {
 
 // ---------------------------------------------------------------- picking
 
-Part *AirRatchet::pickPart(const Common::Point &p) const {
+Part *AirRatchet::pickPart(const Point &p) const {
 	// Pick_partUnderPointer: the nearest object; fixed body meshes hide what is behind
 	const CarView &view = g_engine->_workShop->_carView;
 	CarInstance *car = g_engine->_mechanic->_car;
@@ -182,9 +181,9 @@ int AirRatchet::pickBoltCube(const Vec3 &origin, const Vec3 &dir, float &tBest) 
 			}
 			float ta = (l[a] - o[a]) / dd[a], tb = (h[a] - o[a]) / dd[a];
 			if (ta > tb)
-				SWAP(ta, tb);
-			t0 = MAX(t0, ta);
-			t1 = MIN(t1, tb);
+				std::swap(ta, tb);
+			t0 = std::max(t0, ta);
+			t1 = std::min(t1, tb);
 			if (t0 > t1)
 				miss = true;
 		}
@@ -199,7 +198,7 @@ int AirRatchet::pickBoltCube(const Vec3 &origin, const Vec3 &dir, float &tBest) 
 	return best;
 }
 
-int AirRatchet::pickBolt(const Common::Point &p) const {
+int AirRatchet::pickBolt(const Point &p) const {
 	const CarView &view = g_engine->_workShop->_carView;
 	Vec3 o, d;
 	view.pickRay(p, o, d);
@@ -221,7 +220,7 @@ int AirRatchet::pickBolt(const Common::Point &p) const {
 	return -1;
 }
 
-int AirRatchet::findBoltUnderCursor(const Common::Point &p) const {
+int AirRatchet::findBoltUnderCursor(const Point &p) const {
 	const int i = pickBolt(p);
 	if (i < 0)
 		return -1;
@@ -260,7 +259,7 @@ void AirRatchet::hideBolts() {
 }
 
 void AirRatchet::render3D(Renderer3D &r3d) const {
-	Common::Array<const Material3D *> mats;
+	std::vector<const Material3D *> mats;
 	mats.resize(_cube.polys.size());
 	for (int i = 0; i < 16; i++) {
 		if (!_bolts[i].visible)
@@ -278,7 +277,7 @@ void AirRatchet::render3D(Renderer3D &r3d) const {
 
 // ---------------------------------------------------------------- events
 
-void AirRatchet::onHoverOverview(const Common::Point &p) {
+void AirRatchet::onHoverOverview(const Point &p) {
 	Mechanic *m = g_engine->_mechanic;
 	CarInstance *car = m->_car;
 	WorkShopScreen *ws = g_engine->_workShop;
@@ -287,7 +286,7 @@ void AirRatchet::onHoverOverview(const Common::Point &p) {
 		_hovered = pickPart(p);
 	if (_hovered && (!_prevHovered || _hovered->def->region != _prevHovered->def->region)) {
 		// A region locked by the job is not highlighted
-		if (m->_job && !m->_job->legalModes[CLIP(_hovered->def->region, 0, 3)])
+		if (m->_job && !m->_job->legalModes[clip(_hovered->def->region, 0, 3)])
 			return;
 		ws->_carView.setDirty(true);
 		for (uint i = 0; i < car->_parts.size(); i++)
@@ -304,7 +303,7 @@ void AirRatchet::onHoverOverview(const Common::Point &p) {
 	_prevHovered = _hovered;
 }
 
-void AirRatchet::onHover(const Common::Point &p) {
+void AirRatchet::onHover(const Point &p) {
 	// AirRatchet_onHover
 	Mechanic *m = g_engine->_mechanic;
 	CarInstance *car = m->_car;
@@ -347,7 +346,7 @@ void AirRatchet::onHover(const Common::Point &p) {
 	}
 }
 
-void AirRatchet::onLeftUp(const Common::Point &p) {
+void AirRatchet::onLeftUp(const Point &/*p*/) {
 	// AirRatchet_onLeftUp: a click in the COMPLETE view opens the part's region
 	if (g_engine->_workShop->_region == 0 && _hovered) {
 		g_engine->_workShop->setMode(_hovered->def->region, true);
@@ -355,7 +354,7 @@ void AirRatchet::onLeftUp(const Common::Point &p) {
 	}
 }
 
-void AirRatchet::onLeftDown(const Common::Point &p) {
+void AirRatchet::onLeftDown(const Point &p) {
 	// AirRatchet_onLeftDown
 	WorkShopScreen *ws = g_engine->_workShop;
 	Mechanic *m = g_engine->_mechanic;
@@ -457,9 +456,9 @@ void AirRatchet::beginAttach(Part *part) {
 		ws->_carView.focusPart(part);
 	// Show the part's mesh (and gloss) where it will go
 	CarInstance *car = m->_car;
-	const Common::Array<Mesh3D *> &meshes = car->model()->_meshes;
+	const std::vector<Mesh3D *> &meshes = car->model()->_meshes;
 	for (uint i = 0; i < meshes.size(); i++) {
-		if (meshes[i] && part->def->meshName.equalsIgnoreCase(meshes[i]->name)) {
+		if (meshes[i] && equalsIgnoreCase(part->def->meshName, meshes[i]->name)) {
 			car->applyPartMaterials(part);
 			car->_meshVisible[i] = true;
 			if (i < car->model()->_specMeshes.size() && car->model()->_specMeshes[i])
@@ -491,19 +490,19 @@ void AirRatchet::cancel() {
 	ws->_carView.setDirty(true);
 }
 
-bool AirRatchet::debugBoltScreenPos(int i, Common::Point &out) const {
+bool AirRatchet::debugBoltScreenPos(int i, Point &out) const {
 	const CarView &view = g_engine->_workShop->_carView;
 	if (i < 0 || i >= 16 || !_bolts[i].visible)
 		return false;
-	Common::Point sp;
+	Point sp;
 	if (!view.project(_bolts[i].pos, sp))
 		return false;
 	// Search a pixel near the projection that really picks this bolt
 	for (int r = 0; r <= 6; r++)
 		for (int dy = -r; dy <= r; dy++)
 			for (int dx = -r; dx <= r; dx++)
-				if (pickBolt(Common::Point(sp.x + dx, sp.y + dy)) == i) {
-					out = Common::Point(sp.x + dx, sp.y + dy);
+				if (pickBolt(Point(sp.x + dx, sp.y + dy)) == i) {
+					out = Point(sp.x + dx, sp.y + dy);
 					return true;
 				}
 	out = sp;
@@ -514,7 +513,7 @@ void AirRatchet::debugDumpBolts() const {
 	for (int i = 0; i < 16; i++) {
 		if (!_bolts[i].visible)
 			continue;
-		Common::Point sp;
+		Point sp;
 		const bool ok = debugBoltScreenPos(i, sp);
 		dumpLine("dump bolt %d at %d %d%s", i, sp.x, sp.y, ok ? "" : " (hidden)");
 	}

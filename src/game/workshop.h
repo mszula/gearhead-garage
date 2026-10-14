@@ -23,15 +23,15 @@ class Tool {
 public:
 	Tool() : _cursor(nullptr) {}
 	virtual ~Tool() {}
-	virtual void onHover(const Common::Point &p) {}
-	virtual void onLeftDown(const Common::Point &p) {}
-	virtual void onLeftUp(const Common::Point &p) {}
-	virtual void onLeftHeld(const Common::Point &p) {}
-	virtual void onRightDown(const Common::Point &p) {}
+	virtual void onHover(const Point &/*p*/) {}
+	virtual void onLeftDown(const Point &/*p*/) {}
+	virtual void onLeftUp(const Point &/*p*/) {}
+	virtual void onLeftHeld(const Point &/*p*/) {}
+	virtual void onRightDown(const Point &/*p*/) {}
 
 	/** Tool_setCursor */
-	void setCursor(const Common::String &image);
-	Graphics::ManagedSurface *_cursor;
+	void setCursor(const std::string &image);
+	Surface *_cursor;
 };
 
 class AirRatchet;
@@ -69,9 +69,9 @@ public:
 	/** AirRatchet_init */
 	void init();
 
-	void onHover(const Common::Point &p) override;
-	void onLeftDown(const Common::Point &p) override;
-	void onLeftUp(const Common::Point &p) override;
+	void onHover(const Point &p) override;
+	void onLeftDown(const Point &p) override;
+	void onLeftUp(const Point &p) override;
 
 	/** AirRatchet_beginRemove */
 	void beginRemove(Part *part);
@@ -88,7 +88,7 @@ public:
 	int pickBoltCube(const Vec3 &origin, const Vec3 &dir, float &t) const;
 	/** Test helper: the screen positions of the clickable bolts */
 	void debugDumpBolts() const;
-	bool debugBoltScreenPos(int i, Common::Point &out) const;
+	bool debugBoltScreenPos(int i, Point &out) const;
 
 	AirRatchetDialog _dialog;
 	int _mode;
@@ -101,17 +101,17 @@ private:
 		Material3D material;
 	};
 
-	Part *pickPart(const Common::Point &p) const;
+	Part *pickPart(const Point &p) const;
 	/** AirRatchet_pickBoltObject */
-	int pickBolt(const Common::Point &p) const;
+	int pickBolt(const Point &p) const;
 	/** AirRatchet_findBoltUnderCursor */
-	int findBoltUnderCursor(const Common::Point &p) const;
+	int findBoltUnderCursor(const Point &p) const;
 	/** AirRatchet_setupBolts */
 	void setupBolts(const Part *part);
 	/** AirRatchet_hideBolts */
 	void hideBolts();
 	/** AirRatchet_onHoverOverview */
-	void onHoverOverview(const Common::Point &p);
+	void onHoverOverview(const Point &p);
 	/** AirRatchet_afterPartChange */
 	void afterPartChange();
 
@@ -130,7 +130,7 @@ private:
 class WorkShopBackdrop : public Widget {
 public:
 	WorkShopBackdrop() { setRect(0, 0, 640, 480); }
-	void onHover(const Common::Point &p) override { onRefresh(); }
+	void onHover(const Point &/*p*/) override { onRefresh(); }
 	void onRefresh() override;
 };
 
@@ -229,8 +229,8 @@ private:
 	void onEngineDown(Button *b);
 	void onEngineUp(Button *b);
 
-	Graphics::ManagedSurface *_background;
-	Graphics::ManagedSurface *_modelInPhotoUp; ///< WorkShop+0x11a4: the button's own up image
+	Surface *_background;
+	Surface *_modelInPhotoUp; ///< WorkShop+0x11a4: the button's own up image
 };
 
 /**
@@ -255,16 +255,16 @@ public:
 	/** The cursor shows the tool while the pointer is over the view */
 	void showToolCursor(bool show);
 	/** The tool cursor for the pointer position (the Spray Can's decal ghost follows the pointer) */
-	void updateToolCursor(const Common::Point &mouse);
+	void updateToolCursor(const Point &mouse);
 	/** The current car is about to be destroyed */
 	void forgetCar();
 	/** g_PartInfoBox: name of the hovered part */
-	void drawPartInfo(const Common::String &text);
+	void drawPartInfo(const std::string &text);
 	void clearPartInfo();
 	/** Test helper (autoscript "dump parts|bolts|bin"): screen positions in the log */
-	void debugDump(const Common::String &what);
+	void debugDump(const std::string &what);
 	/** Test helper: a screen point whose pick ray hits the installed part @p id */
-	bool debugPartScreenPos(int id, Common::Point &out);
+	bool debugPartScreenPos(int id, Point &out);
 
 	/** WorkShop_onKeyHeld */
 	void onKeyDown(int key) override;
@@ -286,7 +286,7 @@ public:
 	bool _modelInPhoto;   ///< +0xc72c
 
 private:
-	Graphics::ManagedSurface *_background;
+	Surface *_background;
 	Tool *_tool;
 	TextBox _partInfo;
 	uint32 _lastJobTick;  ///< g_WorkShopLastJobTick

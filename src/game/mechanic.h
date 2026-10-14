@@ -3,16 +3,9 @@
 #ifndef GEARHEAD_MECHANIC_H
 #define GEARHEAD_MECHANIC_H
 
-#include "common/array.h"
-#include "common/str.h"
-
+#include "game/base.h"
 #include "game/car.h"
 #include "game/decals.h"
-
-namespace Common {
-class SeekableReadStream;
-class WriteStream;
-}
 
 namespace Gearhead {
 
@@ -49,9 +42,9 @@ const SkillLevel &skillLevel(int index);
 void randomizeForSkill(CarInstance *car, int skillIndex, MsvcRandom &rnd);
 
 /** Seconds as "HH:MM:SS" (FormatDuration, compact) */
-Common::String formatWorkTime(int seconds);
+std::string formatWorkTime(int seconds);
 /** Seconds as "1 hour and 2 minutes and 3 seconds" (FormatDuration, long form) */
-Common::String formatDuration(int seconds);
+std::string formatDuration(int seconds);
 
 /**
  * The parts of one car model the player owns (PartsBank, 0x30 bytes): the
@@ -59,8 +52,8 @@ Common::String formatDuration(int seconds);
  */
 struct PartsBank {
 	int modelId = 0;
-	Common::Array<Part *> yard; ///< +0x08, PBANK_INYARDPART
-	Common::Array<Part *> bin;  ///< +0x1c, PBANK_INBINPART
+	std::vector<Part *> yard; ///< +0x08, PBANK_INYARDPART
+	std::vector<Part *> bin;  ///< +0x1c, PBANK_INBINPART
 
 	~PartsBank();
 	bool load(const TLVChunk &c);
@@ -78,12 +71,12 @@ public:
 	~Mechanic();
 
 	/** Mechanic_init */
-	void init(const Common::String &name, int id, float cash, int skillIndex);
+	void init(const std::string &name, int id, float cash, int skillIndex);
 
 	/** Mechanic_readTLV */
-	bool load(Common::SeekableReadStream &stream);
+	bool load(SeekableReadStream &stream);
 	/** Mechanic_saveToDisk + Mechanic_writeBody, same chunk order */
-	bool save(Common::WriteStream &stream) const;
+	bool save(WriteStream &stream) const;
 	/** Mechanic_save: write Mechanics\<id>.mek */
 	void saveToDisk() const;
 	/** Mechanic_saveIfReal: not for dev mechanics or while a job runs */
@@ -157,7 +150,7 @@ public:
 	/** Mechanic_countCompletedJobs */
 	int countCompletedJobs() const;
 
-	Common::String _name;
+	std::string _name;
 	int _id;
 	float _cash;
 	int _skillIndex;
@@ -169,9 +162,9 @@ public:
 	uint32 _clockTime;       ///< +0x18: game time of the last work-time update
 	uint32 _skillCheckTime;  ///< g_LastSkillCheck
 
-	Common::Array<OwnedDecal *> _decals; ///< +0x344 MECH_DECAL (owned)
-	Common::Array<PartsBank *> _banks;  ///< +0x380 (owned)
-	Common::Array<CarInstance *> _cars; ///< +0x360 the car lot (owned)
+	std::vector<OwnedDecal *> _decals; ///< +0x344 MECH_DECAL (owned)
+	std::vector<PartsBank *> _banks;  ///< +0x380 (owned)
+	std::vector<CarInstance *> _cars; ///< +0x360 the car lot (owned)
 	CarInstance *_car;   ///< +0x358 current car (a lot car or the job car; not owned)
 	Job *_job;           ///< +0x374 current job
 	PartsBank *_bank;    ///< +0x37c parts bank of the current car's model
@@ -188,14 +181,14 @@ private:
 
 /** What the sign-in roster shows of a profile (MechSummary, MechInfo_loadHeader) */
 struct MechSummary {
-	Common::String name;
+	std::string name;
 	int id;
-	Common::String skill;
-	Common::String workTime;
-	Common::String cars;
-	Common::String cash;
+	std::string skill;
+	std::string workTime;
+	std::string cars;
+	std::string cash;
 
-	bool load(Common::SeekableReadStream &stream);
+	bool load(SeekableReadStream &stream);
 };
 
 } // End of namespace Gearhead

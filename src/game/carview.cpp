@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/car.h"
 #include "game/carview.h"
 #include "game/gearhead.h"
@@ -58,7 +56,7 @@ void CarView::onArrowKey(int scanCode, float frameDelta) {
 
 // ---------------------------------------------------------------- events (CarView_on*)
 
-void CarView::onHover(const Common::Point &p) {
+void CarView::onHover(const Point &p) {
 	if (!_car || _inputDisabled)
 		return;
 	_mouseOver = true;
@@ -68,29 +66,29 @@ void CarView::onHover(const Common::Point &p) {
 		ws->tool()->onHover(p);
 }
 
-void CarView::onLUp(const Common::Point &p) {
+void CarView::onLUp(const Point &p) {
 	if (!_inputDisabled && g_engine->_workShop->tool())
 		g_engine->_workShop->tool()->onLeftUp(p);
 }
 
-void CarView::onLHeld(const Common::Point &p) {
+void CarView::onLHeld(const Point &p) {
 	if (!_inputDisabled && g_engine->_workShop->tool())
 		g_engine->_workShop->tool()->onLeftHeld(p);
 }
 
-void CarView::onLDown(const Common::Point &p) {
+void CarView::onLDown(const Point &p) {
 	if (!_inputDisabled && g_engine->_workShop->tool())
 		g_engine->_workShop->tool()->onLeftDown(p);
 }
 
-void CarView::onRDown(const Common::Point &p) {
+void CarView::onRDown(const Point &p) {
 	if (!_inputDisabled && g_engine->_workShop->tool())
 		g_engine->_workShop->tool()->onRightDown(p);
 }
 
-void CarView::onRHeld(const Common::Point &p) {
+void CarView::onRHeld(const Point &p) {
 	// CarView_onRHeld: orbit by the mouse movement since the last frame
-	const Common::Point &prev = g_engine->_input->prevMouse();
+	const Point &prev = g_engine->_input->prevMouse();
 	if (_inputDisabled || p == prev)
 		return;
 	_anglesD.y -= (p.x - prev.x) * 0.03f;
@@ -108,7 +106,7 @@ void CarView::updateAssemblyLight() {
 	const int region = g_engine->_workShop->_region;
 	if (_car->isComplete(region)) {
 		_assembled = true;
-		_assembledColour = CLIP((int)((double)_car->minCondition(region) - 0.5), 0, 2);
+		_assembledColour = clip((int)((double)_car->minCondition(region) - 0.5), 0, 2);
 	}
 	if (!_car->_isTop && _car->isComplete(0) && _car->minCondition(0) == 3) {
 		_car->_isTop = true;
@@ -126,7 +124,7 @@ void CarView::autoFrame() {
 	// Bounding box of the visible car meshes
 	bool any = false;
 	Vec3 bmin, bmax;
-	const Common::Array<Mesh3D *> &meshes = _car->model()->_meshes;
+	const std::vector<Mesh3D *> &meshes = _car->model()->_meshes;
 	for (uint i = 0; i < meshes.size(); i++) {
 		if (!meshes[i] || i >= _car->_meshVisible.size() || !_car->_meshVisible[i] || meshes[i]->vertices.empty())
 			continue;
@@ -135,8 +133,8 @@ void CarView::autoFrame() {
 			bmax = meshes[i]->boundsMax;
 			any = true;
 		} else {
-			bmin = Vec3(MIN(bmin.x, meshes[i]->boundsMin.x), MIN(bmin.y, meshes[i]->boundsMin.y), MIN(bmin.z, meshes[i]->boundsMin.z));
-			bmax = Vec3(MAX(bmax.x, meshes[i]->boundsMax.x), MAX(bmax.y, meshes[i]->boundsMax.y), MAX(bmax.z, meshes[i]->boundsMax.z));
+			bmin = Vec3(std::min(bmin.x, meshes[i]->boundsMin.x), std::min(bmin.y, meshes[i]->boundsMin.y), std::min(bmin.z, meshes[i]->boundsMin.z));
+			bmax = Vec3(std::max(bmax.x, meshes[i]->boundsMax.x), std::max(bmax.y, meshes[i]->boundsMax.y), std::max(bmax.z, meshes[i]->boundsMax.z));
 		}
 	}
 	if (!any) {
@@ -155,7 +153,7 @@ void CarView::autoFrame() {
 
 	Vec3 samples[40];
 	for (int i = 0; i < 20; i++) {
-		const float t = i * 2.0f * (float)M_PI / 20.0f;
+		const float t = i * 2.0f * (float)kPi / 20.0f;
 		samples[i] = Vec3(center.x + cosf(t) * r, bmin.y, center.z + sinf(t) * r);
 		samples[i + 20] = Vec3(samples[i].x, bmax.y, samples[i].z);
 	}
@@ -185,7 +183,7 @@ void CarView::autoFrame() {
 	float cz = k * cx + a1;
 	const float cy = ((b1 - b2) * -0.5f) / kv;
 	const float cz2 = kv * cy + b1;
-	cz = MIN(cz, cz2);
+	cz = std::min(cz, cz2);
 
 	const Vec3 pos = side * cx + up * cy + dir * cz + front;
 	_targetD = pos + dir;
@@ -217,7 +215,7 @@ void CarView::focusPart(const Part *part) {
 		if (d > maxSq)
 			maxSq = d;
 	}
-	_distD = sqrtf(MAX(0.0f, maxSq)) / tanf((float)M_PI / 8.0f);
+	_distD = sqrtf(std::max(0.0f, maxSq)) / tanf((float)kPi / 8.0f);
 	updateCamera();
 	setDirty(true);
 }
@@ -237,7 +235,7 @@ void CarView::updateCamera() {
 
 // ---------------------------------------------------------------- picking
 
-void CarView::pickRay(const Common::Point &p, Vec3 &origin, Vec3 &dir) const {
+void CarView::pickRay(const Point &p, Vec3 &origin, Vec3 &dir) const {
 	// Ray_fromScreen: through the pixel, relative to the view rect
 	const float w = (float)_rect.width(), h = (float)_rect.height();
 	const float nx = ((p.x - _rect.left) + 0.5f) / w * 2.0f - 1.0f;
@@ -247,13 +245,13 @@ void CarView::pickRay(const Common::Point &p, Vec3 &origin, Vec3 &dir) const {
 	dir = _cameraWorld.transformDir(d).normalized();
 }
 
-bool CarView::project(const Vec3 &p, Common::Point &out) const {
+bool CarView::project(const Vec3 &p, Point &out) const {
 	const Vec3 v = _cameraWorld.inverse().transformPoint(p);
 	if (v.z <= 0.0f)
 		return false;
 	const float w = (float)_rect.width(), h = (float)_rect.height();
 	const float nx = v.x * kZoom / ((w / h) * v.z), ny = v.y * kZoom / v.z;
-	out = Common::Point(_rect.left + (int)((nx + 1.0f) * 0.5f * w), _rect.top + (int)((1.0f - ny) * 0.5f * h));
+	out = Point(_rect.left + (int)((nx + 1.0f) * 0.5f * w), _rect.top + (int)((1.0f - ny) * 0.5f * h));
 	return true;
 }
 
@@ -281,7 +279,7 @@ PickHit CarView::pick(const Vec3 &origin, const Vec3 &dir, bool withExtras) cons
 	if (!_car)
 		return best;
 	bool found = false;
-	const Common::Array<Mesh3D *> &meshes = _car->model()->_meshes;
+	const std::vector<Mesh3D *> &meshes = _car->model()->_meshes;
 	for (uint i = 0; i < meshes.size(); i++) {
 		const Mesh3D *m = meshes[i];
 		if (!m || i >= _car->_meshVisible.size() || !_car->_meshVisible[i])
@@ -324,7 +322,7 @@ void CarView::render() {
 	drawOverlays();
 }
 
-void CarView::renderScene(const Common::Rect &viewport, const Vec3 &clearColour) {
+void CarView::renderScene(const Rect &viewport, const Vec3 &clearColour) {
 	Renderer3D *r3d = g_engine->_renderer3d;
 	if (!r3d || !_car)
 		return;
@@ -360,8 +358,8 @@ void CarView::renderScene(const Common::Rect &viewport, const Vec3 &clearColour)
 	r3d->setAmbient(Vec3(0, 0, 0));
 	r3d->clearLights();
 	const Vec3 glossLight = _cameraWorld.transformPoint(Vec3(-400.0f, 1000.0f, -600.0f));
-	Common::Array<const Material3D *> mats;
-	Common::Array<Vec3> gloss;
+	std::vector<const Material3D *> mats;
+	std::vector<Vec3> gloss;
 	for (uint i = 0; i < model->_specMeshes.size(); i++) {
 		const Mesh3D *m = model->_specMeshes[i];
 		if (!m || i >= _car->_specVisible.size() || !_car->_specVisible[i])
@@ -372,9 +370,9 @@ void CarView::renderScene(const Common::Rect &viewport, const Vec3 &clearColour)
 			const Vec3 L = lObj - m->vertices[v].pos;
 			const float len = L.length();
 			float g = len > 0.0f ? m->vertices[v].normal.dot(L) / len : 0.0f;
-			g = MAX(0.0f, g);
+			g = std::max(0.0f, g);
 			float value = powf(g, 15.0f) * 0.55f;
-			value = MIN(value, 0.99f);
+			value = std::min(value, 0.99f);
 			gloss[v] = Vec3(value, value, value);
 		}
 		mats.resize(m->polys.size());
@@ -399,7 +397,7 @@ void CarView::drawOverlays() {
 	}
 	gfx->blitAdditive(kPageFront, *_useKeys, _rect.left, _rect.top);
 	if (_assembled) {
-		const Graphics::ManagedSurface *a = _assem[_assembledColour];
+		const Surface *a = _assem[_assembledColour];
 		gfx->blitAdditive(kPageFront, *a, _rect.right - a->w, _rect.top);
 	}
 }
@@ -410,7 +408,7 @@ void CarView::draw() {
 		// CarView_clearRect + the empty workshop message (not while a job request is pending)
 		gfx->fill(kPageFront, _rect, gfx->rgb(0.3f, 0.29f, 0.3f));
 		if (!g_engine->_mechanic || !g_engine->_mechanic->_autoJobRequest) {
-			Common::Rect box(_rect.left + 16, _rect.top + 16 + 64, _rect.right - 16, _rect.bottom - 16 - 64);
+			Rect box(_rect.left + 16, _rect.top + 16 + 64, _rect.right - 16, _rect.bottom - 16 - 64);
 			gfx->fill(kPageFront, box, 0);
 			g_engine->_fonts[kFontStandard].drawText(*gfx,
 				"Your Workshop is empty. Get a car from the Car Lot or buy one from the Auction.",

@@ -3,16 +3,8 @@
 #ifndef GEARHEAD_CARDATA_H
 #define GEARHEAD_CARDATA_H
 
-#include "common/array.h"
-#include "common/noncopyable.h"
-#include "common/str.h"
-
+#include "game/base.h"
 #include "game/math3d.h"
-
-namespace Graphics {
-class ManagedSurface;
-struct PixelFormat;
-}
 
 namespace Gearhead {
 
@@ -27,14 +19,16 @@ enum {
 };
 
 /** Square power-of-two RGBA texture (Texture_makePow2: at most 256) */
-struct Texture3D : Common::NonCopyable {
-	Common::String name;
+struct Texture3D {
+	std::string name;
 	int size = 0;
 	uint32 flags = 1;              ///< TEX_FLAGS: bit0 bilinear, bit2/3 clamp U/V
-	Common::Array<byte> rgba;      ///< size * size * 4, top row first
+	std::vector<byte> rgba;      ///< size * size * 4, top row first
 	uint32 version = 0;            ///< bumped whenever the pixels change (for a renderer that keeps copies)
 
 	Texture3D() {}
+	Texture3D(const Texture3D &) = delete;
+	Texture3D &operator=(const Texture3D &) = delete;
 	void create(int sz);
 	void fill(byte r, byte g, byte b);
 	void setPixel(int x, int y, byte r, byte g, byte b);
@@ -52,7 +46,7 @@ struct Material3D {
 	int shadeAlpha = 0;            ///< 0 opaque, 1 material alpha, 2 vertex alpha
 	int blendSrc = 1;              ///< blend enum: 0 ZERO 1 ONE 2 SRC_COLOR 3 INV_SRC_COLOR 4 SRC_ALPHA 5 INV_SRC_ALPHA ...
 	int blendDst = 0;
-	Common::String name;
+	std::string name;
 	Texture3D *texture = nullptr;  ///< MAT_TEXINDEX1, modulated with the lit colour
 	Vec3 color = Vec3(0.5f, 0.5f, 0.6f);
 	float alpha = 1.0f;
@@ -81,11 +75,11 @@ struct MeshPoly {
 
 /** A mesh of a car model (CD_AUTOMESH / CD_SPECMESH) */
 struct Mesh3D {
-	Common::String name;
+	std::string name;
 	int index = -1;
 	Mat4 local;        ///< rows MESH_MATRIXX/Y/Z, translation MESH_LOC
-	Common::Array<MeshVertex> vertices;
-	Common::Array<MeshPoly> polys;
+	std::vector<MeshVertex> vertices;
+	std::vector<MeshPoly> polys;
 	Vec3 boundsMin, boundsMax;   ///< in world (car) space
 
 	/** Shell meshes ("$01", "^01_"...): second character '0', always shown */
@@ -95,21 +89,21 @@ struct Mesh3D {
 /** CD_PARTDATA (PartData, 0xe4 bytes) */
 struct PartDef {
 	int id = -1;
-	Common::String name;
-	Common::String meshName;
+	std::string name;
+	std::string meshName;
 	int region = -1;                     ///< 1 engine, 2 body, 3 running gear
 	float costMin = 0.0f, costMax = 0.0f;
-	Common::Array<int> attachDep, removeDep;
+	std::vector<int> attachDep, removeDep;
 	uint32 mutexSet = 0;
 	bool custom = false;
 	bool visibleInCar = true;            ///< PD_VIC
 	bool amea = false;
 	int special = 0;
-	Common::Array<Vec3> bolts;
-	Common::Array<int> multiMaterials;   ///< indices into CarModel::materials
-	Common::Array<int> switchPolys;      ///< cumulative poly counts, -1 terminated
+	std::vector<Vec3> bolts;
+	std::vector<int> multiMaterials;   ///< indices into CarModel::materials
+	std::vector<int> switchPolys;      ///< cumulative poly counts, -1 terminated
 	int meshIndex = -1;
-	Common::Array<int> paintPolys;       ///< polys of the mesh drawn with the car paint (region 2 only)
+	std::vector<int> paintPolys;       ///< polys of the mesh drawn with the car paint (region 2 only)
 };
 
 /** CD_SOUND_IGNITION: an ignition sound that replaces misc\\carstart.wav while the part is installed */
@@ -125,7 +119,7 @@ public:
 	~CarModel();
 
 	/** Header only (CD_ID, CD_NAME, CD_MINSKILL), like AutoData_loadHeader */
-	bool loadHeader(Resources &res, const Common::String &path);
+	bool loadHeader(Resources &res, const std::string &path);
 	/** Full load (AutoData_load) */
 	bool load(Resources &res);
 	bool isLoaded() const { return _loaded; }
@@ -133,16 +127,16 @@ public:
 	const PartDef *findPart(int id) const;
 
 	int _id;
-	Common::String _name;
+	std::string _name;
 	int _minSkill;
-	Common::String _path;
+	std::string _path;
 
-	Common::Array<Texture3D *> _textures;
-	Common::Array<Material3D *> _materials;
-	Common::Array<Mesh3D *> _meshes;       ///< indexed by MESH_INDEX (may contain nullptr)
-	Common::Array<Mesh3D *> _specMeshes;   ///< same indexing
-	Common::Array<PartDef *> _parts;       ///< file order
-	Common::Array<IgnitionSound> _ignitionSounds;
+	std::vector<Texture3D *> _textures;
+	std::vector<Material3D *> _materials;
+	std::vector<Mesh3D *> _meshes;       ///< indexed by MESH_INDEX (may contain nullptr)
+	std::vector<Mesh3D *> _specMeshes;   ///< same indexing
+	std::vector<PartDef *> _parts;       ///< file order
+	std::vector<IgnitionSound> _ignitionSounds;
 
 private:
 	Mesh3D *readMesh(const TLVChunk &c);
@@ -157,10 +151,10 @@ public:
 	void loadAll(Resources &res);
 	/** AutoData_find: optionally loads the full model */
 	CarModel *find(int id, bool load);
-	const Common::Array<CarModel *> &models() const { return _models; }
+	const std::vector<CarModel *> &models() const { return _models; }
 
 private:
-	Common::Array<CarModel *> _models;
+	std::vector<CarModel *> _models;
 	Resources *_res = nullptr;
 };
 
@@ -188,14 +182,14 @@ private:
 /** TEX_BITMAP -> square power-of-two RGBA texture (bilinear resample when needed) */
 void decodeTextureBitmap(const TLVChunk &bm, Texture3D &tex);
 /** Texture_makePow2: RGBA pixels -> square power of two, at most 256 */
-void textureFromRGBA(int w, int h, const Common::Array<byte> &rgba, Texture3D &tex);
+void textureFromRGBA(int w, int h, const std::vector<byte> &rgba, Texture3D &tex);
 /** BITMAP_* chunk -> RGBA pixels (formats 8, 0xb, 16, 24, 0x20) */
-bool decodeBitmapPixels(const TLVChunk &bm, int &w, int &h, Common::Array<byte> &rgba);
+bool decodeBitmapPixels(const TLVChunk &bm, int &w, int &h, std::vector<byte> &rgba);
 /** Bitmap_resize of a true-colour bitmap */
-void resizeRGBA(int w, int h, const Common::Array<byte> &src, int dw, int dh, Common::Array<byte> &dst);
+void resizeRGBA(int w, int h, const std::vector<byte> &src, int dw, int dh, std::vector<byte> &dst);
 
 /** TLV bitmap (TEX_BITMAP, JOBPHASEIMAGE, DD_IMAGE) converted to a 2D surface */
-Graphics::ManagedSurface *decodeBitmapSurface(const TLVChunk &bm, const Graphics::PixelFormat &format);
+Surface *decodeBitmapSurface(const TLVChunk &bm, const PixelFormat &format);
 
 /** g_PaintColors from Gfx24\PaintColors.tga (27 colours, divided by 256) */
 void loadPaintColors(Resources &res);

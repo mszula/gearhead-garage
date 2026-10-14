@@ -3,24 +3,13 @@
 #ifndef GEARHEAD_H
 #define GEARHEAD_H
 
-#include "common/scummsys.h"
-#include "common/str.h"
-
+#include "game/base.h"
 #include "game/cardata.h"
 #include "game/decals.h"
 #include "game/detection.h"
 #include "game/font.h"
 #include "game/jobs.h"
 #include "game/random.h"
-
-namespace Common {
-class SeekableReadStream;
-class WriteStream;
-}
-
-namespace Graphics {
-class ManagedSurface;
-}
 
 /**
  * This is the namespace of the Gearhead Garage engine, a reimplementation of
@@ -67,12 +56,12 @@ public:
 	 * (a copy when it is another slot). Only in the workshop with no job running
 	 * (loading also on the sign-in screen); there is no autosave slot.
 	 */
-	bool canLoadGameStateCurrently(Common::String *msg = nullptr);
-	bool canSaveGameStateCurrently(Common::String *msg = nullptr);
+	bool canLoadGameStateCurrently(std::string *msg = nullptr);
+	bool canSaveGameStateCurrently(std::string *msg = nullptr);
 	bool loadGameState(int slot);
 	bool saveGameState(int slot);
 	/** "Name (Skill, $cash)" of the mechanic in @p slot; false when the slot is empty */
-	bool describeMechanic(int slot, Common::String &desc);
+	bool describeMechanic(int slot, std::string &desc);
 	/** The clock stops while the game is paused (pause menu, window in the background) */
 	void setPaused(bool pause);
 	bool shouldQuit() const { return _quitRequested; }
@@ -112,9 +101,9 @@ public:
 	void requestQuit() { _quitRequested = true; }
 
 	// Mechanic profiles, one per sign-in slot (originals: Data\Mechanics\<id>.mek)
-	Common::String mechanicSaveName(int id) const;
-	Common::SeekableReadStream *openMechanic(int id);
-	Common::WriteStream *createMechanic(int id);
+	std::string mechanicSaveName(int id) const;
+	SeekableReadStream *openMechanic(int id);
+	WriteStream *createMechanic(int id);
 	void deleteMechanic(int id);
 	bool mechanicExists(int id);
 
@@ -135,7 +124,7 @@ public:
 	JobList _jobs;
 	MsvcRandom _rnd;
 
-	Graphics::ManagedSurface *_pointer;
+	Surface *_pointer;
 	Mechanic *_mechanic;
 	PreFabDialog *_msgBox;   ///< the standard OK/Cancel message box (Mechanic+0x80)
 	JobEngine *_jobEngine;
@@ -174,7 +163,7 @@ private:
 };
 
 /** The save file of a mechanic: mechanic<id>.mek */
-Common::String mechanicFileName(int id);
+std::string mechanicFileName(int id);
 
 extern GearheadEngine *g_engine;
 

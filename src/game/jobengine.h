@@ -41,8 +41,8 @@ private:
 	void onCancel(Button *b);
 
 	ImageButton _restart, _cancel, _ok;
-	Common::String _feeText, _difficultyText, _hintText;
-	Common::Rect _portraitRect, _hintRect, _difficultyRect, _feeRect;
+	std::string _feeText, _difficultyText, _hintText;
+	Rect _portraitRect, _hintRect, _difficultyRect, _feeRect;
 	const JobPhase *_phase;
 	int _result; ///< g_JobDialogResult
 };
@@ -86,8 +86,8 @@ private:
 	void drawTab(int state);
 
 	ImageButton _tab;
-	Graphics::ManagedSurface *_tabImage;    ///< JobTab.tga with the portrait (up and down image)
-	Graphics::ManagedSurface *_tabErase;    ///< WorkShop.tga under the tab (disabled image)
+	Surface *_tabImage;    ///< JobTab.tga with the portrait (up and down image)
+	Surface *_tabErase;    ///< WorkShop.tga under the tab (disabled image)
 	Job *_current;
 	Sound *_offerSound;
 	Sound *_tabSound;

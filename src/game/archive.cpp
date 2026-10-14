@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "common/endian.h"
-#include "common/memstream.h"
-#include "common/stream.h"
-#include "common/textconsole.h"
-
 #include "formats/inflate.h"
 #include "game/archive.h"
+#include "game/base.h"
 #include "game/detection.h"
 
 namespace Gearhead {
@@ -48,7 +43,7 @@ void CLibArchive::xorKeyStream(byte *buf, uint32 size) const {
 		buf[i] ^= _keyStream[i & 0x3FF];
 }
 
-bool CLibArchive::open(Common::SeekableReadStream *stream, const Common::String &name) {
+bool CLibArchive::open(SeekableReadStream *stream, const std::string &name) {
 	delete _stream;
 	_stream = stream;
 	_name = name;
@@ -86,13 +81,13 @@ bool CLibArchive::open(Common::SeekableReadStream *stream, const Common::String 
 
 		uint32 d[7];
 		for (int i = 0; i < 7; i++)
-			d[i] = READ_LE_UINT32(raw + i * 4) ^ READ_LE_UINT32(raw + 0x120 + i * 4);
+			d[i] = readLE32(raw + i * 4) ^ readLE32(raw + 0x120 + i * 4);
 
 		uint nameLen = 0;
 		while (nameLen < 0x104 && raw[0x1C + nameLen])
 			nameLen++;
-		Common::String member((const char *)raw + 0x1C, nameLen);
-		if (!member.equals("the lstream header")) {
+		std::string member((const char *)raw + 0x1C, nameLen);
+		if (member != "the lstream header") {
 			Entry e;
 			e.flags = d[0];
 			e.offset = d[1];
@@ -108,48 +103,45 @@ bool CLibArchive::open(Common::SeekableReadStream *stream, const Common::String 
 		pos = next;
 	}
 
-	debugC(1, kDebugResources, "CLibArchive: opened %s with %d members", name.c_str(), _entries.size());
+	debugC(1, kDebugResources, "CLibArchive: opened %s with %d members", name.c_str(), (int)_entries.size());
 	return true;
 }
 
-bool CLibArchive::hasFile(const Common::String &path) const {
-	return _entries.contains(path);
+bool CLibArchive::hasFile(const std::string &path) const {
+	return _entries.count(path) != 0;
 }
 
-Common::SeekableReadStream *CLibArchive::createReadStreamForMember(const Common::String &path) const {
+SeekableReadStream *CLibArchive::createReadStreamForMember(const std::string &path) const {
 	EntryMap::const_iterator it = _entries.find(path);
 	if (it == _entries.end())
 		return nullptr;
 
-	const Entry &e = it->_value;
+	const Entry &e = it->second;
 	if (e.flags & kFlagBlockCipher) {
 		// Thin-ICE block cipher: never used by the shipped data
 		warning("CLibArchive: %s in %s uses the unsupported block cipher", path.c_str(), _name.c_str());
 		return nullptr;
 	}
 
-	byte *stored = (byte *)malloc(e.storedSize ? e.storedSize : 1);
+	std::vector<byte> stored(e.storedSize);
 	_stream->seek(e.offset);
-	if (_stream->read(stored, e.storedSize) != e.storedSize) {
-		free(stored);
+	if (_stream->read(stored.data(), e.storedSize) != e.storedSize) {
 		warning("CLibArchive: short read of %s", path.c_str());
 		return nullptr;
 	}
-	xorKeyStream(stored, e.storedSize);
+	xorKeyStream(stored.data(), e.storedSize);
 
 	if (!(e.flags & kFlagCompressed))
-		return new Common::MemoryReadStream(stored, e.storedSize, DisposeAfterUse::YES);
+		return new MemoryReadStream(std::move(stored));
 
-	byte *data = (byte *)malloc(e.size ? e.size : 1);
+	std::vector<byte> data(e.size);
 	size_t outLen = e.size;
-	const bool ok = Formats::inflateZlib(data, &outLen, stored, e.storedSize);
-	free(stored);
+	const bool ok = Formats::inflateZlib(data.data(), &outLen, stored.data(), e.storedSize);
 	if (!ok || outLen != e.size) {
-		free(data);
 		warning("CLibArchive: failed to inflate %s", path.c_str());
 		return nullptr;
 	}
-	return new Common::MemoryReadStream(data, e.size, DisposeAfterUse::YES);
+	return new MemoryReadStream(std::move(data));
 }
 
 } // End of namespace Gearhead

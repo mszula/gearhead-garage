@@ -22,7 +22,7 @@ private:
 	void onBack(Button *b);
 	void back();
 
-	Graphics::ManagedSurface *_background;
+	Surface *_background;
 	ImageButton _back;
 };
 

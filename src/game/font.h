@@ -3,12 +3,7 @@
 #ifndef GEARHEAD_FONT_H
 #define GEARHEAD_FONT_H
 
-#include "common/rect.h"
-#include "common/str.h"
-
-namespace Graphics {
-class ManagedSurface;
-}
+#include "game/base.h"
 
 namespace Gearhead {
 
@@ -37,21 +32,21 @@ public:
 	BlitFont();
 	~BlitFont();
 
-	bool load(Resources &res, const Common::String &path, const Common::String &charset,
+	bool load(Resources &res, const std::string &path, const std::string &charset,
 	          int spaceWidth, bool invert, bool keyedByDefault, float threshold);
 
 	int lineHeight() const { return _lineH; }
 	int averageWidth() const { return _avgW; }
-	int textWidth(const Common::String &text) const;
+	int textWidth(const std::string &text) const;
 
 	/** BlitFont_drawText, including the word-wrap quirks of the original */
-	void drawText(Gfx &gfx, const Common::String &text, const Common::Rect &r,
+	void drawText(Gfx &gfx, const std::string &text, const Rect &r,
 	              int hAlign, int vAlign, int keyMode, int pages) const;
 
 private:
 	int charWidth(byte c) const;
 
-	Graphics::ManagedSurface *_glyphs[256];
+	Surface *_glyphs[256];
 	int _avgW;
 	int _lineH;
 	int _spaceW;

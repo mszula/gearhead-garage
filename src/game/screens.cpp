@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/gearhead.h"
 #include "game/gfx.h"
 #include "game/input.h"
@@ -19,11 +17,11 @@ void drawMechanicHud() {
 	if (!m)
 		return;
 	Gfx *gfx = g_engine->_gfx;
-	g_engine->_fonts[kFontStandard].drawText(*gfx, m->_name, Common::Rect(335, 15, 454, 33),
+	g_engine->_fonts[kFontStandard].drawText(*gfx, m->_name, Rect(335, 15, 454, 33),
 	                                          kAlignCenter, kAlignCenter, kKeyDefault, kPageBoth);
 	TextBox cash;
-	cash.setRect(Common::Rect(515, 49, 635, 82));
-	cash.draw(g_engine->_fonts[kFontCash], Common::String::format("$%4.2f", m->_cash),
+	cash.setRect(Rect(515, 49, 635, 82));
+	cash.draw(g_engine->_fonts[kFontCash], format("$%4.2f", m->_cash),
 	          kAlignEnd, kAlignCenter, kKeyDefault, kPageFront);
 }
 
@@ -36,7 +34,7 @@ void CreditsScreen::init() {
 	Resources *res = g_engine->_res;
 	setRect(0, 0, 640, 480);
 	_background = res->getImage("CreditsUP.tga");
-	_back.setFromSheets(Common::Rect(483, 445, 628, 475), *_background, *res->getImage("CreditsDN.tga"), *_background);
+	_back.setFromSheets(Rect(483, 445, 628, 475), *_background, *res->getImage("CreditsDN.tga"), *_background);
 	_back.setOnClick(makeCallback(this, &CreditsScreen::onBack));
 	addChild(&_back);
 }
@@ -53,7 +51,7 @@ void CreditsScreen::onKeyDown(int key) {
 		back();
 }
 
-void CreditsScreen::onBack(Button *b) {
+void CreditsScreen::onBack(Button */*b*/) {
 	back();
 }
 

@@ -3,14 +3,9 @@
 #include <memory>
 #include <vector>
 
-#include "common/algorithm.h"
-#include "common/debug.h"
-#include "common/hashmap.h"
-#include "common/stream.h"
 #include "core/config.h"
 #include "formats/image.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/car.h"
 #include "game/cardata.h"
 #include "game/gearhead.h"
@@ -25,7 +20,7 @@
 
 namespace Gearhead {
 
-static void surfaceToRGBA(const Graphics::ManagedSurface &s, Common::Array<byte> &out) {
+static void surfaceToRGBA(const Surface &s, std::vector<byte> &out) {
 	out.resize(s.w * s.h * 4);
 	for (int y = 0; y < s.h; y++)
 		for (int x = 0; x < s.w; x++) {
@@ -43,36 +38,36 @@ static void surfaceToRGBA(const Graphics::ManagedSurface &s, Common::Array<byte>
  * Bitmap_convert(8) for the BMP files: an adaptive palette of the 256 most
  * used colours (the original uses NeuQuant), every pixel mapped to the nearest
  */
-static void quantize8(int w, int h, const Common::Array<byte> &rgba, Graphics::Surface &out, byte *palette) {
-	Common::HashMap<uint32, uint32> counts;
+static void quantize8(int w, int h, const std::vector<byte> &rgba, Surface &out, byte *palette) {
+	std::unordered_map<uint32, uint32> counts;
 	for (int i = 0; i < w * h; i++) {
 		const byte *p = &rgba[i * 4];
 		counts[(uint32)(p[0] >> 3) << 10 | (uint32)(p[1] >> 3) << 5 | (p[2] >> 3)]++;
 	}
-	Common::Array<uint32> keys;
-	for (Common::HashMap<uint32, uint32>::const_iterator it = counts.begin(); it != counts.end(); ++it)
-		keys.push_back(it->_key);
+	std::vector<uint32> keys;
+	for (std::unordered_map<uint32, uint32>::const_iterator it = counts.begin(); it != counts.end(); ++it)
+		keys.push_back(it->first);
 	// The most frequent colours first
-	Common::sort(keys.begin(), keys.end(), [&counts](uint32 a, uint32 b) {
+	std::stable_sort(keys.begin(), keys.end(), [&counts](uint32 a, uint32 b) {
 		return counts[a] != counts[b] ? counts[a] > counts[b] : a < b;
 	});
-	const uint n = MIN<uint>(keys.size(), 256);
+	const uint n = std::min<uint>(keys.size(), 256);
 	memset(palette, 0, 256 * 3);
 	for (uint i = 0; i < n; i++) {
 		palette[i * 3] = (byte)(((keys[i] >> 10) & 31) << 3 | 4);
 		palette[i * 3 + 1] = (byte)(((keys[i] >> 5) & 31) << 3 | 4);
 		palette[i * 3 + 2] = (byte)((keys[i] & 31) << 3 | 4);
 	}
-	out.create(w, h, Graphics::PixelFormat::createFormatCLUT8());
-	Common::HashMap<uint32, byte> cache;
+	out.create(w, h, PixelFormat::createFormatCLUT8());
+	std::unordered_map<uint32, byte> cache;
 	for (int y = 0; y < h; y++)
 		for (int x = 0; x < w; x++) {
 			const byte *p = &rgba[(y * w + x) * 4];
 			const uint32 key = (uint32)(p[0] >> 3) << 10 | (uint32)(p[1] >> 3) << 5 | (p[2] >> 3);
-			Common::HashMap<uint32, byte>::const_iterator c = cache.find(key);
+			std::unordered_map<uint32, byte>::const_iterator c = cache.find(key);
 			byte best = 0;
 			if (c != cache.end()) {
-				best = c->_value;
+				best = c->second;
 			} else {
 				int bestD = 0x7fffffff;
 				for (uint i = 0; i < n; i++) {
@@ -100,15 +95,15 @@ void CameraTool::init() {
 	Resources *res = g_engine->_res;
 	setCursor("Pointers\\camera.tga");
 	// Overlays\MekadaLogo.tga (128x213) becomes a 256x256 texture drawn at half size, (5,5)-(69,111)
-	const Graphics::ManagedSurface *img = res->getImage("Overlays\\MekadaLogo.tga");
+	const Surface *img = res->getImage("Overlays\\MekadaLogo.tga");
 	if (img) {
 		const int w = (int)(img->w * 0.5), h = (int)(img->h * 0.5);
-		Common::Array<byte> src, tex, small;
+		std::vector<byte> src, tex, small;
 		surfaceToRGBA(*img, src);
 		resizeRGBA(img->w, img->h, src, 256, 256, tex);
 		resizeRGBA(256, 256, tex, w, h, small);
-		const Graphics::PixelFormat &fmt = g_engine->_gfx->format();
-		_logo = new Graphics::ManagedSurface(w, h, fmt);
+		const PixelFormat &fmt = g_engine->_gfx->format();
+		_logo = new Surface(w, h, fmt);
 		for (int y = 0; y < h; y++)
 			for (int x = 0; x < w; x++) {
 				const byte *p = &small[(y * w + x) * 4];
@@ -120,15 +115,15 @@ void CameraTool::init() {
 
 void CameraTool::flashWhite() {
 	Gfx *gfx = g_engine->_gfx;
-	gfx->fill(kPageFront, Common::Rect(kScreenWidth, kScreenHeight), gfx->rgb(0.99f, 0.99f, 0.99f));
+	gfx->fill(kPageFront, Rect(kScreenWidth, kScreenHeight), gfx->rgb(0.99f, 0.99f, 0.99f));
 	gfx->present();
 }
 
-Graphics::ManagedSurface *CameraTool::takePicture(const Vec3 &clearColour) {
+Surface *CameraTool::takePicture(const Vec3 &clearColour) {
 	Gfx *gfx = g_engine->_gfx;
 	Renderer3D *r3d = g_engine->_renderer3d;
 	// The car over the whole screen with the current camera, the logo in the corner, presented
-	const Common::Rect full(kScreenWidth, kScreenHeight);
+	const Rect full(kScreenWidth, kScreenHeight);
 	g_engine->_workShop->_carView.renderScene(full, clearColour);
 	if (r3d)
 		r3d->endFrame(*gfx);
@@ -136,14 +131,14 @@ Graphics::ManagedSurface *CameraTool::takePicture(const Vec3 &clearColour) {
 		gfx->blit(kPageFront, *_logo, 5, 5);
 	gfx->present();
 	// Snapshot_grabScreen
-	Graphics::ManagedSurface *shot = new Graphics::ManagedSurface(kScreenWidth, kScreenHeight, gfx->front().format);
+	Surface *shot = new Surface(kScreenWidth, kScreenHeight, gfx->front().format);
 	shot->simpleBlitFrom(gfx->front());
 	return shot;
 }
 
 /** Writes @p data to <save dir>/@p name */
-static bool writeSave(const Common::String &name, const std::vector<byte> &data) {
-	std::unique_ptr<Common::WriteStream> f(Platform::createSave(name.c_str()));
+static bool writeSave(const std::string &name, const std::vector<byte> &data) {
+	std::unique_ptr<WriteStream> f(Platform::createSave(name.c_str()));
 	if (!f)
 		return false;
 	f->write(data.data(), (uint32)data.size());
@@ -152,8 +147,8 @@ static bool writeSave(const Common::String &name, const std::vector<byte> &data)
 }
 
 /** An 8-bit BMP of an RGBA picture (Bitmap_convert(8) + Bitmap_save) */
-static bool writeBMP8(const Common::String &name, int w, int h, const Common::Array<byte> &rgba) {
-	Graphics::Surface pal8;
+static bool writeBMP8(const std::string &name, int w, int h, const std::vector<byte> &rgba) {
+	Surface pal8;
 	byte palette[256 * 3];
 	quantize8(w, h, rgba, pal8, palette);
 	std::vector<byte> indices((size_t)w * h);
@@ -164,26 +159,26 @@ static bool writeBMP8(const Common::String &name, int w, int h, const Common::Ar
 	return Formats::encodeBMP8(w, h, indices.data(), palette, bmp) && writeSave(name, bmp);
 }
 
-void CameraTool::save(Graphics::ManagedSurface *img, bool printable) {
+void CameraTool::save(Surface *img, bool printable) {
 	if (!img)
 		return;
 	// <save dir>/SnapShots/Shots_<name>/Shot<N>.jpg (+ the 100x75 thumbnail Shot<N>.bmp) or
 	// Shot<N>p.bmp: the first free N of 0..999 (Shot999 is overwritten when all are taken)
-	Common::String who = g_engine->_mechanic->_name;
+	std::string who = g_engine->_mechanic->_name;
 	for (uint i = 0; i < who.size(); i++)
-		if (!Common::isAlnum(who[i]))
-			who.setChar('_', i);
-	const Common::String dir = "SnapShots/Shots_" + who;
+		if (!std::isalnum((byte)who[i]))
+			who[i] = '_';
+	const std::string dir = "SnapShots/Shots_" + who;
 	Platform::makeDirectories(Platform::joinPath(Platform::saveDir(), dir.c_str()));
-	const Common::String base = dir + "/Shot";
+	const std::string base = dir + "/Shot";
 	const char *ext = printable ? "p.bmp" : ".jpg";
-	Common::String name;
+	std::string name;
 	for (int n = 0; n < 1000; n++) {
-		name = base + Common::String::format("%i", n) + ext;
+		name = base + format("%i", n) + ext;
 		if (!Platform::fileExists(Platform::joinPath(Platform::saveDir(), name.c_str())))
 			break;
 	}
-	Common::Array<byte> rgba;
+	std::vector<byte> rgba;
 	surfaceToRGBA(*img, rgba);
 	if (printable) {
 		// Converted to 8 bits and saved as BMP
@@ -197,9 +192,9 @@ void CameraTool::save(Graphics::ManagedSurface *img, bool printable) {
 		if (Formats::encodeJPEG(img->w, img->h, rgb.data(), 75, jpg) && writeSave(name, jpg))
 			_lastFiles.push_back(name);
 		// The 100x75 thumbnail Shot<N>.bmp, 8 bits
-		Common::Array<byte> thumb;
+		std::vector<byte> thumb;
 		resizeRGBA(img->w, img->h, rgba, 100, 75, thumb);
-		const Common::String tname = name.substr(0, name.size() - 4) + ".bmp";
+		const std::string tname = substrOf(name, 0, name.size() - 4) + ".bmp";
 		if (writeBMP8(tname, 100, 75, thumb))
 			_lastFiles.push_back(tname);
 	}
@@ -207,7 +202,7 @@ void CameraTool::save(Graphics::ManagedSurface *img, bool printable) {
 	delete img;
 }
 
-void CameraTool::onLeftDown(const Common::Point &p) {
+void CameraTool::onLeftDown(const Point &/*p*/) {
 	Mechanic *m = g_engine->_mechanic;
 	WorkShopScreen *ws = g_engine->_workShop;
 	CarInstance *car = m->_car;
@@ -220,7 +215,7 @@ void CameraTool::onLeftDown(const Common::Point &p) {
 	if (ws->_modelInPhoto) {
 		const CarModel *cm = car->model();
 		for (uint i = 0; i < cm->_meshes.size(); i++)
-			if (cm->_meshes[i] && cm->_meshes[i]->name.equalsIgnoreCase("model"))
+			if (cm->_meshes[i] && equalsIgnoreCase(cm->_meshes[i]->name, "model"))
 				model = i;
 		if (model >= 0 && model < (int)car->_meshVisible.size()) {
 			modelWasVisible = car->_meshVisible[model];

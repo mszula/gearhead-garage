@@ -8,7 +8,7 @@
 
 namespace Gearhead {
 
-const Common::DebugChannelDef kDebugChannels[] = {
+const DebugChannel kDebugChannels[] = {
 	{ kDebugResources, "Resources", "Resource and archive loading" },
 	{ kDebugGraphics, "Graphics", "Graphics debug level" },
 	{ kDebugUI, "UI", "Widget events" },

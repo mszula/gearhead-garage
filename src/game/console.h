@@ -6,7 +6,7 @@
 #include <map>
 #include <string>
 
-#include "common/str.h"
+#include "game/base.h"
 
 namespace Gearhead {
 
@@ -20,13 +20,13 @@ public:
 	Console();
 
 	/** Runs one command line; false when the command is unknown */
-	bool runLine(const Common::String &line);
+	bool runLine(const std::string &line);
 
 	/** The output of a command */
-	void print(const char *format, ...) GCC_PRINTF(2, 3);
+	void print(const char *format, ...) GHG_PRINTF(2, 3);
 
 	/** The names of the commands, for "help" */
-	Common::String commandList() const;
+	std::string commandList() const;
 
 	/** Reads command lines from stdin (in a thread) */
 	void startTerminal();
@@ -52,7 +52,7 @@ private:
 };
 
 /** A line of a dump, to the log */
-void dumpLine(const char *format, ...) GCC_PRINTF(1, 2);
+void dumpLine(const char *format, ...) GHG_PRINTF(1, 2);
 
 } // End of namespace Gearhead
 

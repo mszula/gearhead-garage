@@ -3,8 +3,7 @@
 #ifndef GEARHEAD_WALKABOUT_H
 #define GEARHEAD_WALKABOUT_H
 
-#include "common/rect.h"
-
+#include "game/base.h"
 #include "game/scene3ds.h"
 
 namespace Gearhead {
@@ -34,11 +33,11 @@ public:
 	 * Walkabout_render: the scene's meshes plus @p extra objects,
 	 * lit by the sun and the scene ambient. The viewport must already be set up.
 	 */
-	void render(Renderer3D &r3d, const Common::Array<SceneObject> *extra = nullptr);
+	void render(Renderer3D &r3d, const std::vector<SceneObject> *extra = nullptr);
 	/** A pick ray through a point of the viewport @p view */
-	void pickRay(const Common::Rect &view, const Common::Point &p, Vec3 &origin, Vec3 &dir) const;
+	void pickRay(const Rect &view, const Point &p, Vec3 &origin, Vec3 &dir) const;
 	/** Screen position of a world point in the viewport @p view (false when behind) */
-	bool project(const Common::Rect &view, const Vec3 &p, Common::Point &out) const;
+	bool project(const Rect &view, const Vec3 &p, Point &out) const;
 
 	Vec3 right() const { return _camera.row(0); }
 	Vec3 forward() const { return _camera.row(2); }

@@ -16,7 +16,7 @@ struct Part;
 struct ShelfItem {
 	Part *part = nullptr;
 	SceneObject object;
-	Common::Array<const Material3D *> materials;
+	std::vector<const Material3D *> materials;
 	float radius = 0.0f;
 };
 
@@ -33,7 +33,7 @@ public:
 	Vec3 _dir, _start;
 	float _length = 0.0f;
 	bool _full = false;
-	Common::Array<ShelfItem *> _items; ///< owned
+	std::vector<ShelfItem *> _items; ///< owned
 };
 
 /** One yard scene (YardArea, 0x5c bytes): a walkabout and its shelves */
@@ -49,7 +49,7 @@ public:
 
 	Scene3DS *_scene = nullptr; ///< owned
 	Walkabout _walk;
-	Common::Array<Shelf *> _shelves; ///< owned
+	std::vector<Shelf *> _shelves; ///< owned
 };
 
 /** The 3D view of the junkyard (YardPane, rect (51,95)-(469,348)) */
@@ -69,19 +69,19 @@ public:
 	void clearAll();
 
 	/** YardPane_onMouseHover */
-	void onHover(const Common::Point &p) override;
+	void onHover(const Point &p) override;
 	/** YardPane_onLButtonUp: buy */
-	void onLUp(const Common::Point &p) override;
+	void onLUp(const Point &p) override;
 
 	YardArea *current() const { return _current; }
 	/** Test helper: a screen point whose pick hits shelf item @p n of the current area */
-	bool debugItemScreenPos(int n, Common::Point &out, Common::String &name) const;
+	bool debugItemScreenPos(int n, Point &out, std::string &name) const;
 	YardArea _areas[3];
 	int _area;
 
 private:
 	/** YardPane_pick */
-	void pick(const Common::Point &p, Part *&part, ShelfItem *&item) const;
+	void pick(const Point &p, Part *&part, ShelfItem *&item) const;
 	void restoreItemMaterials(ShelfItem *item);
 
 	YardArea *_current;
@@ -138,10 +138,10 @@ private:
 	/** JunkYard_rebuildCartList */
 	void rebuildCart();
 
-	Graphics::ManagedSurface *_background;
+	Surface *_background;
 	ImageButton _back, _left, _right, _up, _down;
 	PartList _cart;
-	Common::Array<CartEntry> _entries;
+	std::vector<CartEntry> _entries;
 };
 
 } // End of namespace Gearhead

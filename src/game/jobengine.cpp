@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/car.h"
 #include "game/gearhead.h"
 #include "game/gfx.h"
@@ -32,7 +30,7 @@ void JobDialog::init() {
 	Resources *res = g_engine->_res;
 	setFrame("Overlays\\Job\\JobFrame.tga");
 	setPos(175, 90);
-	const Common::Point o(_frameRect.left, _frameRect.top);
+	const Point o(_frameRect.left, _frameRect.top);
 	_cancel.setImages(res->getImage("Overlays\\Dialog\\CancelUP.tga"), res->getImage("Overlays\\Dialog\\CancelDN.tga"),
 	                  res->getImage("Overlays\\Dialog\\CancelUP.tga"));
 	_restart.setImages(res->getImage("Overlays\\Dialog\\RestartUP.tga"), res->getImage("Overlays\\Dialog\\RestartDN.tga"),
@@ -42,22 +40,22 @@ void JobDialog::init() {
 	_ok.setImages(res->getImage("Overlays\\Dialog\\OkUP.tga"), res->getImage("Overlays\\Dialog\\OkDN.tga"),
 	              res->getImage("Overlays\\Dialog\\OkUP.tga"));
 	_ok.setPos(o.x + 66, o.y + 262);
-	_messageRect = Common::Rect(o.x + 102, o.y + 54, o.x + 294, o.y + 229);
-	_portraitRect = Common::Rect(o.x + 14, o.y + 34, o.x + 89, o.y + 109);
-	_difficultyRect = Common::Rect(o.x + 14, o.y + 141, o.x + 89, o.y + 166);
-	_feeRect = Common::Rect(o.x + 14, o.y + 199, o.x + 89, o.y + 224);
-	_hintRect = Common::Rect(o.x + 12, o.y + 232, o.x + 288, o.y + 254);
+	_messageRect = Rect(o.x + 102, o.y + 54, o.x + 294, o.y + 229);
+	_portraitRect = Rect(o.x + 14, o.y + 34, o.x + 89, o.y + 109);
+	_difficultyRect = Rect(o.x + 14, o.y + 141, o.x + 89, o.y + 166);
+	_feeRect = Rect(o.x + 14, o.y + 199, o.x + 89, o.y + 224);
+	_hintRect = Rect(o.x + 12, o.y + 232, o.x + 288, o.y + 254);
 	_msgFont = &g_engine->_fonts[kFontStandard];
 	// The frame and the portrait only go to the visible page; no open sound
 	_framePages = kPageFront;
 	_openSound = false;
 }
 
-void JobDialog::onOk(Button *b) {
+void JobDialog::onOk(Button */*b*/) {
 	_result = 1;
 }
 
-void JobDialog::onCancel(Button *b) {
+void JobDialog::onCancel(Button */*b*/) {
 	_result = 0;
 }
 
@@ -96,7 +94,7 @@ bool JobDialog::askRequest(Job &job, bool autoMode) {
 	addChild(&_ok);
 	if (!autoMode)
 		addChild(&_cancel);
-	_feeText = Common::String::format("$%4.2f", job.fee);
+	_feeText = format("$%4.2f", job.fee);
 	if (job.fee < 250.0f)
 		_difficultyText = "Easy";
 	else if (job.fee < 550.0f)
@@ -159,13 +157,13 @@ void JobEngine::init() {
 	Resources *res = g_engine->_res;
 	// Resourcer_getImage caches JobTab.tga: the up and down images are the
 	// same bitmap, and the portrait is pasted into it
-	const Graphics::ManagedSurface *tab = res->getImage("Overlays\\Job\\JobTab.tga");
-	_tabImage = new Graphics::ManagedSurface(tab->w, tab->h, tab->format);
+	const Surface *tab = res->getImage("Overlays\\Job\\JobTab.tga");
+	_tabImage = new Surface(tab->w, tab->h, tab->format);
 	_tabImage->blitFrom(*tab);
-	const Common::Rect r(522, 147, 522 + tab->w, 147 + tab->h);
-	const Graphics::ManagedSurface *ws = res->getImage("WorkShop.tga");
-	_tabErase = new Graphics::ManagedSurface(r.width(), r.height(), ws->format);
-	_tabErase->simpleBlitFrom(*ws, r, Common::Point(0, 0));
+	const Rect r(522, 147, 522 + tab->w, 147 + tab->h);
+	const Surface *ws = res->getImage("WorkShop.tga");
+	_tabErase = new Surface(r.width(), r.height(), ws->format);
+	_tabErase->simpleBlitFrom(*ws, r, Point(0, 0));
 	_tab.setImages(_tabImage, _tabImage, _tabErase);
 	_tab.setPos(r.left, r.top);
 	_offerSound = g_engine->_snd->get("Job\\bepbeep.wav");
@@ -237,7 +235,7 @@ void JobEngine::startJob(Job *job) {
 	ws->activate();
 }
 
-void JobEngine::onTabClick(Button *b) {
+void JobEngine::onTabClick(Button */*b*/) {
 	if (!_current)
 		return;
 	drawTab(Button::kStateDisabled);
@@ -316,7 +314,7 @@ void JobEngine::showTabPortrait(int phaseType) {
 	JobPhase *phase = _current->nextPhase(phaseType);
 	if (!phase || !phase->image)
 		return;
-	_tabImage->simpleBlitFrom(*phase->image, Common::Point(21, 33));
+	_tabImage->simpleBlitFrom(*phase->image, Point(21, 33));
 }
 
 void JobEngine::drawTab(int state) {

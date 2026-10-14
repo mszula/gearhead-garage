@@ -7,8 +7,8 @@
 namespace Gearhead {
 
 // The original clamps the pointer to x 0..624, y 0..464 (Pointer_update)
-static Common::Point clampPointer(const Common::Point &p) {
-	return Common::Point(CLIP<int16>(p.x, 0, 624), CLIP<int16>(p.y, 0, 464));
+static Point clampPointer(const Point &p) {
+	return Point(clip<int16>(p.x, 0, 624), clip<int16>(p.y, 0, 464));
 }
 
 Input::Input() : _root(nullptr), _capture(nullptr), _keyTarget(nullptr), _hook(nullptr),
@@ -54,7 +54,7 @@ void Input::handleKey(int scanCode, int ascii, bool down) {
 	_keys[scanCode] = down;
 }
 
-void Input::injectMouse(const Common::Point &p) {
+void Input::injectMouse(const Point &p) {
 	_mouse = clampPointer(p);
 	Platform::warpMouse(_mouse.x, _mouse.y);
 }
@@ -76,11 +76,11 @@ bool Input::poll() {
 	while (Platform::pollEvent(e)) {
 		switch (e.type) {
 		case Platform::InputEvent::kMouseMove:
-			_mouse = clampPointer(Common::Point(e.x, e.y));
+			_mouse = clampPointer(Point(e.x, e.y));
 			break;
 		case Platform::InputEvent::kMouseDown:
 		case Platform::InputEvent::kMouseUp:
-			_mouse = clampPointer(Common::Point(e.x, e.y));
+			_mouse = clampPointer(Point(e.x, e.y));
 			injectButton(e.button, e.type == Platform::InputEvent::kMouseDown);
 			break;
 		case Platform::InputEvent::kKeyDown:
@@ -108,7 +108,7 @@ bool Input::poll() {
 				_buttons |= (1 << b);
 			else
 				_buttons &= ~(1 << b);
-			_pending.remove_at(i);
+			removeAt(_pending, i);
 			break;
 		}
 	}

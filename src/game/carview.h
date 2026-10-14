@@ -51,15 +51,15 @@ public:
 	 * CarView_clearRect + CarView_render3D: the car (and its gloss
 	 * pass) in @p viewport with the current camera; the caller ends the frame
 	 */
-	void renderScene(const Common::Rect &viewport, const Vec3 &clearColour);
+	void renderScene(const Rect &viewport, const Vec3 &clearColour);
 
 	/** Ray through a screen point (Ray_fromScreen), in car space */
-	void pickRay(const Common::Point &p, Vec3 &origin, Vec3 &dir) const;
+	void pickRay(const Point &p, Vec3 &origin, Vec3 &dir) const;
 	/** Nearest visible car mesh (and extra object) hit by the ray */
 	PickHit pick(const Vec3 &origin, const Vec3 &dir, bool withExtras) const;
 	const Mat4 &cameraWorld() const { return _cameraWorld; }
 	/** Screen position of a car-space point with the current camera (false if behind) */
-	bool project(const Vec3 &p, Common::Point &out) const;
+	bool project(const Vec3 &p, Point &out) const;
 	/** The eased camera state (CarView+0x742 angles, +0x750 distance) */
 	const Vec3 &angles() const { return _angles; }
 	float dist() const { return _dist; }
@@ -67,12 +67,12 @@ public:
 	/** Camera zoom = 1 / tan(pi / 8) */
 	static const float kZoom;
 
-	void onHover(const Common::Point &p) override;
-	void onLDown(const Common::Point &p) override;
-	void onLUp(const Common::Point &p) override;
-	void onLHeld(const Common::Point &p) override;
-	void onRDown(const Common::Point &p) override;
-	void onRHeld(const Common::Point &p) override;
+	void onHover(const Point &p) override;
+	void onLDown(const Point &p) override;
+	void onLUp(const Point &p) override;
+	void onLHeld(const Point &p) override;
+	void onRDown(const Point &p) override;
+	void onRHeld(const Point &p) override;
 	void onRefresh() override { setDirty(true); }
 
 	bool _mouseOver;     ///< +0x734
@@ -92,8 +92,8 @@ private:
 	int _focus;                ///< +0x794 focused mesh, -1 = automatic framing
 	bool _assembled;           ///< +0x784
 	int _assembledColour;      ///< 0 R, 1 Y, 2 G
-	Graphics::ManagedSurface *_useKeys;
-	Graphics::ManagedSurface *_assem[3];
+	Surface *_useKeys;
+	Surface *_assem[3];
 };
 
 } // End of namespace Gearhead

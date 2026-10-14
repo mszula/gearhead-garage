@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "common/stream.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/gearhead.h"
 #include "game/gfx.h"
 #include "game/resources.h"
@@ -20,9 +17,9 @@ namespace Gearhead {
  * and the message covers (x+10, y+10)-(R-10, B-40).
  */
 static void adjustSignInDialogRects(Dialog &d) {
-	const Common::Rect &f = d.frameRect();
+	const Rect &f = d.frameRect();
 	d._titleRect.bottom -= 6;
-	d._messageRect = Common::Rect(f.left + 10, f.top + 10, f.right - 10, f.bottom - 40);
+	d._messageRect = Rect(f.left + 10, f.top + 10, f.right - 10, f.bottom - 40);
 }
 
 // ---------------------------------------------------------------- ProfileRow
@@ -42,7 +39,7 @@ void ProfileRow::init(SignInScreen *owner, int slot, int y) {
 	_slot = slot;
 	_y = y;
 	setRect(0, y, 640, y + 20);
-	_clickRect = Common::Rect(130, y, 629, y + 20);
+	_clickRect = Rect(130, y, 629, y + 20);
 
 	Resources *res = g_engine->_res;
 	_delete.setImages(res->getImage("Overlays\\SignIn\\DeleteUP.tga"), res->getImage("Overlays\\SignIn\\DeleteDN.tga"),
@@ -58,16 +55,16 @@ void ProfileRow::init(SignInScreen *owner, int slot, int y) {
 
 	static const int kColumns[5][2] = { { 130, 303 }, { 308, 399 }, { 403, 478 }, { 483, 536 }, { 541, 629 } };
 	for (int i = 0; i < 5; i++)
-		_columns[i].setRect(Common::Rect(kColumns[i][0], y, kColumns[i][1], y + 20));
+		_columns[i].setRect(Rect(kColumns[i][0], y, kColumns[i][1], y + 20));
 
 	// Row strips: crops of the background at (130, y-2)-(629, y+22); the
 	// highlighted one gets a 2-pixel frame of colour (0.47, 0.50, 0.84)
-	const Common::Rect stripRect(130, y - 2, 629, y + 22);
-	const Graphics::ManagedSurface &bg = *owner->_background;
-	_strip = new Graphics::ManagedSurface(stripRect.width(), stripRect.height(), bg.format);
-	_strip->simpleBlitFrom(bg, stripRect, Common::Point(0, 0));
-	_stripHighlighted = new Graphics::ManagedSurface(stripRect.width(), stripRect.height(), bg.format);
-	_stripHighlighted->simpleBlitFrom(bg, stripRect, Common::Point(0, 0));
+	const Rect stripRect(130, y - 2, 629, y + 22);
+	const Surface &bg = *owner->_background;
+	_strip = new Surface(stripRect.width(), stripRect.height(), bg.format);
+	_strip->simpleBlitFrom(bg, stripRect, Point(0, 0));
+	_stripHighlighted = new Surface(stripRect.width(), stripRect.height(), bg.format);
+	_stripHighlighted->simpleBlitFrom(bg, stripRect, Point(0, 0));
 	const uint32 frame = g_engine->_gfx->rgb(0.47f, 0.50f, 0.84f);
 	const int w = _stripHighlighted->w, h = _stripHighlighted->h;
 	for (int py = 0; py < h; py++)
@@ -92,12 +89,12 @@ void ProfileRow::clearProfile() {
 	_new.setState(Button::kStateUp);
 }
 
-void ProfileRow::onLUp(const Common::Point &p) {
+void ProfileRow::onLUp(const Point &p) {
 	if (_summary && p.x >= _clickRect.left && p.x <= _clickRect.right && p.y >= _clickRect.top && p.y <= _clickRect.bottom)
 		_owner->signIn(this);
 }
 
-void ProfileRow::onHover(const Common::Point &p) {
+void ProfileRow::onHover(const Point &/*p*/) {
 	_owner->_currentRow = this;
 }
 
@@ -106,17 +103,17 @@ void ProfileRow::onRefresh() {
 	gfx->blit(kPageFront, _highlighted ? *_stripHighlighted : *_strip, 130, _y - 2);
 	if (_summary) {
 		const BlitFont &font = g_engine->_fonts[kFontSignIn];
-		const Common::String *texts[5] = { &_summary->name, &_summary->skill, &_summary->workTime, &_summary->cars, &_summary->cash };
+		const std::string *texts[5] = { &_summary->name, &_summary->skill, &_summary->workTime, &_summary->cars, &_summary->cash };
 		for (int i = 0; i < 5; i++)
 			font.drawText(*gfx, *texts[i], _columns[i].rect(), kAlignCenter, kAlignCenter, kKeyDefault, kPageBoth);
 	}
 }
 
-void ProfileRow::onNew(Button *b) {
+void ProfileRow::onNew(Button */*b*/) {
 	_owner->_newMechDialog->open();
 }
 
-void ProfileRow::onDelete(Button *b) {
+void ProfileRow::onDelete(Button */*b*/) {
 	_owner->askDelete(this);
 }
 
@@ -140,38 +137,35 @@ void TextInput::onKeyHook(int scanCode, bool released, int ascii) {
 
 	if (scanCode == kScanEsc) {
 		if (_onCancel)
-			(*_onCancel)();
+			_onCancel();
 		return;
 	}
 	if (scanCode == kScanBackspace) {
-		_text.chop(MIN<uint>(2, _text.size()));
+		_text.erase(_text.size() - std::min<size_t>(2, _text.size()));
 		_text += '-';
 	} else if (scanCode == kScanEnter) {
 		if (_onOk)
-			(*_onOk)();
+			_onOk();
 		return;
 	} else if (a != 0 && _text.size() + 2 < 20) {
-		_text.deleteLastChar();
+		deleteLastChar(_text);
 		_text += (char)a;
 		_text += '-';
 	}
 	if (_onChange)
-		(*_onChange)();
+		_onChange();
 }
 
 // ---------------------------------------------------------------- NewMechDialog
 
 NewMechDialog::NewMechDialog(SignInScreen *owner) : _owner(owner) {
 	_takeFocus = true; // NewMechDlg_ctor
-	_input._onOk = new Common::Functor0Mem<void, NewMechDialog>(this, &NewMechDialog::ok);
-	_input._onCancel = new Common::Functor0Mem<void, NewMechDialog>(this, &NewMechDialog::cancel);
-	_input._onChange = new Common::Functor0Mem<void, NewMechDialog>(this, &NewMechDialog::drawField);
+	_input._onOk = [this]() { ok(); };
+	_input._onCancel = [this]() { cancel(); };
+	_input._onChange = [this]() { drawField(); };
 }
 
 NewMechDialog::~NewMechDialog() {
-	delete _input._onOk;
-	delete _input._onCancel;
-	delete _input._onChange;
 }
 
 void NewMechDialog::init() {
@@ -195,7 +189,7 @@ void NewMechDialog::init() {
 	addChild(&_ok);
 	addChild(&_cancel);
 
-	_field.setRect(Common::Rect(243, 238, 407, 256));
+	_field.setRect(Rect(243, 238, 407, 256));
 }
 
 void NewMechDialog::open() {
@@ -214,11 +208,11 @@ void NewMechDialog::drawField() {
 	_field.draw(g_engine->_fonts[kFontSignIn], _input.text(), kAlignStart, kAlignCenter, kKeyDefault, kPageFront);
 }
 
-void NewMechDialog::onOk(Button *b) {
+void NewMechDialog::onOk(Button */*b*/) {
 	ok();
 }
 
-void NewMechDialog::onCancel(Button *b) {
+void NewMechDialog::onCancel(Button */*b*/) {
 	cancel();
 }
 
@@ -226,9 +220,9 @@ void NewMechDialog::ok() {
 	// NewMechDlg_onOk: at least one character before the cursor
 	if (_input.text().size() <= 1)
 		return;
-	Common::String name = _input.text();
-	name.deleteLastChar();
-	name.trim();
+	std::string name = _input.text();
+	deleteLastChar(name);
+	trim(name);
 	_owner->createMechanic(name);
 	close();
 	_owner->repaint();
@@ -283,7 +277,7 @@ void SignInScreen::init() {
 	_prefab->setFonts(font, font);
 	_prefab->addButtonType("Overlays\\SignIn\\OkUP.tga", "Overlays\\SignIn\\OkDN.tga");
 	_prefab->addButtonType("Overlays\\SignIn\\CancelUP.tga", "Overlays\\SignIn\\CancelDN.tga");
-	_prefab->setButtonPositions(Common::Point(216, 267), Common::Point(345, 267), Common::Point(281, 267));
+	_prefab->setButtonPositions(Point(216, 267), Point(345, 267), Point(281, 267));
 }
 
 void SignInScreen::activate(bool saveFirst) {
@@ -296,7 +290,7 @@ void SignInScreen::activate(bool saveFirst) {
 	}
 	g_engine->_jukebox->playTrack(0);
 	if (saveFirst && m) {
-		Common::WriteStream *ws = g_engine->createMechanic(m->_id);
+		WriteStream *ws = g_engine->createMechanic(m->_id);
 		if (ws) {
 			m->save(*ws);
 			ws->finalize();
@@ -313,7 +307,7 @@ void SignInScreen::activate(bool saveFirst) {
 
 void SignInScreen::refreshRows() {
 	for (int i = 0; i < kNumMechanicSlots; i++) {
-		Common::SeekableReadStream *s = g_engine->openMechanic(i);
+		SeekableReadStream *s = g_engine->openMechanic(i);
 		MechSummary summary;
 		if (s && summary.load(*s))
 			_rows[i].setProfile(summary);
@@ -329,11 +323,11 @@ void SignInScreen::repaint() {
 
 void SignInScreen::onRefresh() {
 	// SignIn_onFrame: pressed-state highlight of the row under the pointer
-	const Common::Point &p = g_engine->_input->mouse();
+	const Point &p = g_engine->_input->mouse();
 	const bool left = g_engine->_input->buttons() & 1;
 	for (int i = 0; i < kNumMechanicSlots; i++) {
 		ProfileRow &row = _rows[i];
-		const Common::Rect &r = row._clickRect;
+		const Rect &r = row._clickRect;
 		const bool hl = left && row.hasProfile() && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
 		if (hl != row._highlighted) {
 			row._highlighted = hl;
@@ -349,7 +343,7 @@ void SignInScreen::signIn(ProfileRow *row) {
 
 bool SignInScreen::signInSlot(int slot) {
 	MechSummary summary;
-	Common::SeekableReadStream *s = g_engine->openMechanic(slot);
+	SeekableReadStream *s = g_engine->openMechanic(slot);
 	const bool listed = s && summary.load(*s);
 	delete s;
 	if (!listed)
@@ -376,7 +370,7 @@ bool SignInScreen::signInSlot(int slot) {
 	return true;
 }
 
-void SignInScreen::createMechanic(const Common::String &name) {
+void SignInScreen::createMechanic(const std::string &name) {
 	// SignIn_createMechanic: slot of the row under the pointer (10 if none)
 	int slot = kNumMechanicSlots;
 	for (int i = 0; i < kNumMechanicSlots; i++)
@@ -384,7 +378,7 @@ void SignInScreen::createMechanic(const Common::String &name) {
 			slot = i;
 	Mechanic m;
 	m.init(name, slot, 5000.0f, 0);
-	Common::WriteStream *ws = g_engine->createMechanic(slot);
+	WriteStream *ws = g_engine->createMechanic(slot);
 	if (ws) {
 		m.save(*ws);
 		ws->finalize();
@@ -405,13 +399,13 @@ void SignInScreen::askDelete(ProfileRow *row) {
 	repaint();
 }
 
-void SignInScreen::onExit(Button *b) {
+void SignInScreen::onExit(Button */*b*/) {
 	if (_prefab->ask("Exit", "Are you sure you want to exit Gearhead Garage?", kDlgButtonOk, kDlgButtonCancel))
 		g_engine->requestQuit();
 	repaint();
 }
 
-void SignInScreen::onCredits(Button *b) {
+void SignInScreen::onCredits(Button */*b*/) {
 	_active = false;
 	g_engine->_credits->show();
 }

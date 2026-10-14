@@ -5,11 +5,10 @@
 #include <cstring>
 #include <string>
 
-#include "common/debug.h"
-#include "common/str.h"
-#include "common/textconsole.h"
 #include "core/config.h"
 #include "core/cxx_check.h"
+#include "core/log.h"
+#include "core/str.h"
 #include "game/console.h"
 #include "game/detection.h"
 #include "game/gearhead.h"
@@ -57,7 +56,7 @@ int main(int argc, char **argv) {
 	std::string dataDir, saveDir, configFile, value;
 	bool hello = false, terminal = false;
 	int smoke = 0;
-	Common::setDebugChannels(Gearhead::kDebugChannels);
+	Core::setDebugChannels(Gearhead::kDebugChannels);
 
 	for (int i = 1; i < argc; i++) {
 		const char *a = argv[i];
@@ -108,7 +107,7 @@ int main(int argc, char **argv) {
 		} else if (!std::strcmp(a, "-d") || !std::strcmp(a, "--debuglevel")) {
 			if (!takeArg(argc, argv, i, value))
 				return 2;
-			Common::setDebugLevel(std::atoi(value.c_str()));
+			Core::setDebugLevel(std::atoi(value.c_str()));
 		} else if (!std::strncmp(a, "--debugflags", 12)) {
 			if (a[12] == '=')
 				value = a + 13;
@@ -118,27 +117,27 @@ int main(int argc, char **argv) {
 			while (start <= value.size()) {
 				const size_t comma = value.find(',', start);
 				const std::string flag = value.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
-				if (!flag.empty() && !Common::enableDebugChannel(flag.c_str()))
+				if (!flag.empty() && !Core::enableDebugChannel(flag.c_str()))
 					std::fprintf(stderr, "Unknown debug flag %s\n", flag.c_str());
 				if (comma == std::string::npos)
 					break;
 				start = comma + 1;
 			}
-			if (Common::debugLevel() < 0)
-				Common::setDebugLevel(1);
+			if (Core::debugLevel() < 0)
+				Core::setDebugLevel(1);
 		} else if (!std::strcmp(a, "--hello")) {
 			hello = true;
 		} else if (!std::strcmp(a, "--smoke")) {
 			if (!takeArg(argc, argv, i, value))
 				return 2;
 			smoke = std::atoi(value.c_str());
-		} else if (!scumm_stricmp(a, "-CarID") || !scumm_stricmp(a, "-JobID") || !scumm_stricmp(a, "-Skill")) {
+		} else if (!Core::compareIgnoreCase(a, "-CarID") || !Core::compareIgnoreCase(a, "-JobID") || !Core::compareIgnoreCase(a, "-Skill")) {
 			// The original's developer starts
 			if (!takeArg(argc, argv, i, value))
 				return 2;
-			const char *key = !scumm_stricmp(a, "-CarID") ? "gearhead_carid" : !scumm_stricmp(a, "-JobID") ? "gearhead_jobid" : "gearhead_skill";
+			const char *key = !Core::compareIgnoreCase(a, "-CarID") ? "gearhead_carid" : !Core::compareIgnoreCase(a, "-JobID") ? "gearhead_jobid" : "gearhead_skill";
 			cfg.setOverride(key, value);
-		} else if (!scumm_stricmp(a, "-PrintableSnaps")) {
+		} else if (!Core::compareIgnoreCase(a, "-PrintableSnaps")) {
 			cfg.setOverride("gearhead_printablesnaps", "true");
 		} else {
 			std::fprintf(stderr, "Unknown option %s\n%s", a, kUsage);
@@ -157,7 +156,7 @@ int main(int argc, char **argv) {
 		Platform::shutdown();
 		return rc;
 	}
-	Common::setErrorHandler(showFatal);
+	Core::setErrorHandler(showFatal);
 
 	const std::string pref = Platform::prefDir();
 	cfg.load(configFile.empty() ? Platform::joinPath(pref, "gearhead.cfg") : configFile);

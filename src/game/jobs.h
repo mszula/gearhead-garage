@@ -3,14 +3,8 @@
 #ifndef GEARHEAD_JOBS_H
 #define GEARHEAD_JOBS_H
 
-#include "common/array.h"
-#include "common/str.h"
-
+#include "game/base.h"
 #include "game/math3d.h"
-
-namespace Graphics {
-class ManagedSurface;
-}
 
 namespace Gearhead {
 
@@ -29,9 +23,9 @@ struct JobStat {
 
 struct JobPhase {
 	int type = 0;        ///< 0 request, 1 hint/update, 2 thank-you
-	Common::String text;
+	std::string text;
 	int imageIndex = 0;
-	Graphics::ManagedSurface *image = nullptr; ///< portrait, loaded by Job_loadPhaseImages (pool of JobList)
+	Surface *image = nullptr; ///< portrait, loaded by Job_loadPhaseImages (pool of JobList)
 };
 
 /** Job (0x70 bytes, job file record JOBDATA) */
@@ -43,9 +37,9 @@ struct Job {
 	Vec3 carColor;
 	bool legalModes[4] = { true, true, true, true };
 	bool allowCustomParts = true;
-	Common::Array<JobPhase> phases;
-	Common::Array<JobStat> startStats;
-	Common::Array<JobStat> completeStats;
+	std::vector<JobPhase> phases;
+	std::vector<JobStat> startStats;
+	std::vector<JobStat> completeStats;
 
 	int phaseCursor = 0;          ///< +0x30
 	CarInstance *car = nullptr;   ///< +0x0c, owned while the job runs
@@ -73,11 +67,11 @@ public:
 	/** Job_loadPhaseImages: portraits from the job's .jpk into the shared pool */
 	void loadPhaseImages(Job &job, Resources &res);
 
-	Common::Array<Job> _jobs;
-	Common::Array<Common::String> _fileNames;
+	std::vector<Job> _jobs;
+	std::vector<std::string> _fileNames;
 
 private:
-	Common::Array<Graphics::ManagedSurface *> _phaseImages; ///< g_JobPhaseImages, slot = phase number
+	std::vector<Surface *> _phaseImages; ///< g_JobPhaseImages, slot = phase number
 };
 
 /** Mechanic::hasCompletedJob (bit test of MECH_COMPLETEDJOBS) */

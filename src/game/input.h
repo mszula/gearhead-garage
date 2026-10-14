@@ -3,8 +3,7 @@
 #ifndef GEARHEAD_INPUT_H
 #define GEARHEAD_INPUT_H
 
-#include "common/array.h"
-#include "common/rect.h"
+#include "game/base.h"
 
 namespace Gearhead {
 
@@ -75,15 +74,15 @@ public:
 	void setKeyHook(KeyHook *hook) { _hook = hook; }
 	KeyHook *keyHook() const { return _hook; }
 
-	const Common::Point &mouse() const { return _mouse; }
+	const Point &mouse() const { return _mouse; }
 	/** g_MousePrev: the position at the end of the previous frame */
-	const Common::Point &prevMouse() const { return _prevMouse; }
+	const Point &prevMouse() const { return _prevMouse; }
 	/** bit 0 = left, bit 1 = right */
 	uint buttons() const { return _buttons; }
 	bool isKeyDown(int scanCode) const { return scanCode >= 0 && scanCode < 256 && _keys[scanCode]; }
 
 	// Injection (automation scripts)
-	void injectMouse(const Common::Point &p);
+	void injectMouse(const Point &p);
 	void injectButton(int button, bool down);
 	void injectKey(int scanCode, int ascii, bool down);
 
@@ -103,9 +102,9 @@ private:
 	Widget *_capture;
 	Widget *_keyTarget;
 	KeyHook *_hook;
-	Common::Point _mouse, _prevMouse;
+	Point _mouse, _prevMouse;
 	uint _buttons, _prevButtons;
-	Common::Array<ButtonChange> _pending;
+	std::vector<ButtonChange> _pending;
 	bool _keys[256];
 	int _prevKeys[8];  ///< keys reported down last frame (g_Input+0x64)
 };

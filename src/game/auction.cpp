@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "common/textconsole.h"
-#include "common/util.h"
-#include "graphics/managed_surface.h"
-
 #include "game/auction.h"
+#include "game/base.h"
 #include "game/car.h"
 #include "game/console.h"
 #include "game/font.h"
@@ -67,9 +63,9 @@ bool Bidder::wantsToBid(MsvcRandom &rnd) const {
 Auctioneer::Auctioneer() : _currentBid(0), _askingPrice(0), _yourBid(0), _timeLeft(0.0f), _partsValue(0), _lo(0), _hi(0),
 	_sold(false), _timerPos(266, 294), _timer(nullptr), _callIndex(0), _startTime(0), _duration(20),
 	_timerLastFrame(0), _lastPriceDrop(0), _lastBidderTick(0) {
-	_currentBox.setRect(Common::Rect(519, 125, 623, 153));
-	_askingBox.setRect(Common::Rect(519, 205, 623, 233));
-	_yourBox.setRect(Common::Rect(519, 283, 623, 311));
+	_currentBox.setRect(Rect(519, 125, 623, 153));
+	_askingBox.setRect(Rect(519, 205, 623, 233));
+	_yourBox.setRect(Rect(519, 283, 623, 311));
 }
 
 void Auctioneer::createBidders(MsvcRandom &rnd) {
@@ -81,8 +77,8 @@ void Auctioneer::createBidders(MsvcRandom &rnd) {
 void Auctioneer::init() {
 	_timer = g_engine->_res->getImage("Overlays\\Timer.tga");
 	static const char *const kCalls[] = { "1", "4", "6", "7", "8", "9", "a", "d", "e" };
-	for (uint i = 0; i < ARRAYSIZE(kCalls); i++)
-		_calls.push_back(g_engine->_snd->get(Common::String::format("auction\\bid%s.wav", kCalls[i])));
+	for (int i = 0; i < countOf(kCalls); i++)
+		_calls.push_back(g_engine->_snd->get(format("auction\\bid%s.wav", kCalls[i])));
 }
 
 void Auctioneer::startCar(const CarInstance *car) {
@@ -159,11 +155,11 @@ void Auctioneer::refreshDisplay() {
 	for (uint i = 0; i < _bidders.size(); i++)
 		_bidders[i].updateInterest(_askingPrice);
 	const BlitFont &cash = g_engine->_fonts[kFontCash];
-	_currentBox.draw(cash, "$ " + Common::String::format("%i", auctionRoundDown5((float)_currentBid)), kAlignEnd, kAlignCenter,
+	_currentBox.draw(cash, "$ " + format("%i", auctionRoundDown5((float)_currentBid)), kAlignEnd, kAlignCenter,
 	                 kKeyDefault, kPageFront);
-	_askingBox.draw(cash, "$ " + Common::String::format("%i", auctionRoundDown5((float)_askingPrice)), kAlignEnd, kAlignCenter,
+	_askingBox.draw(cash, "$ " + format("%i", auctionRoundDown5((float)_askingPrice)), kAlignEnd, kAlignCenter,
 	                kKeyDefault, kPageFront);
-	_yourBox.draw(cash, "$ " + Common::String::format("%i", auctionRoundDown5((float)_yourBid)), kAlignEnd, kAlignCenter,
+	_yourBox.draw(cash, "$ " + format("%i", auctionRoundDown5((float)_yourBid)), kAlignEnd, kAlignCenter,
 	              kKeyDefault, kPageFront);
 	if (playerLeads())
 		g_engine->_fonts[kFontStandard].drawText(*g_engine->_gfx, ">>", _currentBox.rect(), kAlignStart, kAlignCenter, kKeyColor,
@@ -178,14 +174,14 @@ void Auctioneer::updateTimer() {
 	// Timer.tga: 16 frames of 23x23, blitted only when the frame changes
 	const int x = ftol(15.0 - (double)(_timeLeft / (float)_duration) * 15.0) * 23;
 	if (x != _timerLastFrame && _timer)
-		g_engine->_gfx->blitRect(kPageBoth, *_timer, Common::Rect(x, 0, x + 23, 23), _timerPos.x, _timerPos.y);
+		g_engine->_gfx->blitRect(kPageBoth, *_timer, Rect(x, 0, x + 23, 23), _timerPos.x, _timerPos.y);
 	_timerLastFrame = x;
 }
 
 void Auctioneer::shuffleCalls() {
 	MsvcRandom &rnd = g_engine->_rnd;
 	_shuffled.clear();
-	Common::Array<Sound *> left = _calls;
+	std::vector<Sound *> left = _calls;
 	for (uint i = 0; i < _calls.size(); i++) {
 		const int k = ftol(rnd.frand((float)left.size()));
 		if (k >= (int)left.size()) {
@@ -194,7 +190,7 @@ void Auctioneer::shuffleCalls() {
 			continue;
 		}
 		_shuffled.push_back(left[k]);
-		left.remove_at(k);
+		removeAt(left, k);
 	}
 }
 
@@ -226,7 +222,7 @@ void Auctioneer::update() {
 		for (uint i = 0; i < _bidders.size(); i++) {
 			if (_bidders[i].wantsToBid(rnd)) {
 				_bidders[i].leader = true;
-				minAggr = MIN(minAggr, _bidders[i].aggressiveness);
+				minAggr = std::min(minAggr, _bidders[i].aggressiveness);
 				any = true;
 			}
 		}
@@ -254,7 +250,7 @@ BidPane::BidPane() : _zoom(1.0f), _car(nullptr), _startX(0.0f), _endX(0.0f), _mo
 
 void BidPane::init() {
 	Resources *res = g_engine->_res;
-	Graphics::ManagedSurface *sky = res->loadImage("Data\\Scenes\\Clouds.jpg", nullptr);
+	Surface *sky = res->loadImage("Data\\Scenes\\Clouds.jpg", nullptr);
 	if (sky) {
 		textureFromSurface(*sky, _skyTexture);
 		delete sky;
@@ -292,7 +288,7 @@ void BidPane::init() {
 		_boxMax = box->objMax;
 	}
 	debugC(1, kDebugGame, "Auction block: floor (%.1f %.1f %.1f), box x %.1f..%.1f, zoom %.3f, %d light(s)", _floor.x, _floor.y,
-	       _floor.z, _boxMin.x, _boxMax.x, _zoom, _scene._lights.size());
+	       _floor.z, _boxMin.x, _boxMax.x, _zoom, (int)_scene._lights.size());
 	for (uint i = 0; i < _scene._lights.size(); i++)
 		debugC(1, kDebugGame, "  light %s at (%.1f %.1f %.1f) range %.0f intensity %.2f", _scene._lights[i].name.c_str(),
 		       _scene._lights[i].pos.x, _scene._lights[i].pos.y, _scene._lights[i].pos.z, _scene._lights[i].range,
@@ -313,7 +309,7 @@ void BidPane::setCar(CarInstance *car) {
 			continue;
 		const Mesh3D *m = model->_meshes[mi];
 		for (uint v = 0; v < m->vertices.size(); v++)
-			minY = MIN(minY, m->local.transformPoint(m->vertices[v].pos).y);
+			minY = std::min(minY, m->local.transformPoint(m->vertices[v].pos).y);
 	}
 	_carPos = _floor;
 	_carPos.y -= minY;
@@ -326,8 +322,8 @@ void BidPane::setCar(CarInstance *car) {
 			continue;
 		for (uint v = 0; v < m->vertices.size(); v++) {
 			const Vec3 w = m->local.transformPoint(m->vertices[v].pos);
-			bmin = Vec3(MIN(bmin.x, w.x), MIN(bmin.y, w.y), MIN(bmin.z, w.z));
-			bmax = Vec3(MAX(bmax.x, w.x), MAX(bmax.y, w.y), MAX(bmax.z, w.z));
+			bmin = Vec3(std::min(bmin.x, w.x), std::min(bmin.y, w.y), std::min(bmin.z, w.z));
+			bmax = Vec3(std::max(bmax.x, w.x), std::max(bmax.y, w.y), std::max(bmax.z, w.z));
 		}
 	}
 	// Quirk: the half length uses min.z instead of min.x
@@ -411,7 +407,7 @@ void BidPane::render() {
 	r3d->beginFrame(_rect, Vec3(0.2f, 0.2f, 0.4f));
 	r3d->setCamera(_camera, _zoom, 1.0f, 5000.0f);
 	// Sky sprite (12,95)-(512,275), mirrored, depth 10000
-	r3d->drawScreenQuad(Common::Rect(_rect.left, _rect.top, _rect.right, _rect.bottom - 10), 0.99f, 0.0f, 0.0f, 0.99f,
+	r3d->drawScreenQuad(Rect(_rect.left, _rect.top, _rect.right, _rect.bottom - 10), 0.99f, 0.0f, 0.0f, 0.99f,
 	                    &_skyMaterial, 10000.0f);
 	// Scene_render replaces the ambient (0.25) set just before with the scene's own (0.1)
 	r3d->setAmbient(Vec3(0.1f, 0.1f, 0.1f));
@@ -453,18 +449,18 @@ void AuctionResultDialog::init() {
 	_ok.setImages(res->getImage("Overlays\\Dialog\\OkUP.tga"), res->getImage("Overlays\\Dialog\\OkDN.tga"),
 	              res->getImage("Overlays\\Dialog\\OkUP.tga"));
 	_ok.setPos(_anchorCenter.x, _anchorCenter.y);
-	Common::Array<Widget *> own, extra;
+	std::vector<Widget *> own, extra;
 	own.push_back(&_ok);
 	setButtons(own, extra);
 }
 
-void AuctionResultDialog::show(const Common::String &message) {
+void AuctionResultDialog::show(const std::string &message) {
 	_message = message;
 	_ok.setStateSilently(Button::kStateUp);
 	open();
 }
 
-void AuctionResultDialog::onOk(Button *b) {
+void AuctionResultDialog::onOk(Button */*b*/) {
 	// The dialog is never closed: the workshop takes over the input and repaints the screen
 	_isOpen = false;
 	g_engine->_auction->stopChatter();
@@ -494,12 +490,12 @@ void AuctionScreen::init() {
 	_auctioneer.createBidders(g_engine->_rnd);
 	_background = res->getImage("Auction.tga");
 	// Button frames: up AuctionUP, pressed AuctionDN, disabled = the plain background (invisible)
-	const Graphics::ManagedSurface &up = *res->getImage("AuctionUP.tga");
-	const Graphics::ManagedSurface &dn = *res->getImage("AuctionDN.tga");
-	const Graphics::ManagedSurface &off = *_background;
-	_back.setFromSheets(Common::Rect(332, 48, 499, 81), up, dn, off);
-	_bid.setFromSheets(Common::Rect(516, 330, 633, 382), up, dn, off);
-	_skip.setFromSheets(Common::Rect(516, 403, 633, 434), up, dn, off);
+	const Surface &up = *res->getImage("AuctionUP.tga");
+	const Surface &dn = *res->getImage("AuctionDN.tga");
+	const Surface &off = *_background;
+	_back.setFromSheets(Rect(332, 48, 499, 81), up, dn, off);
+	_bid.setFromSheets(Rect(516, 330, 633, 382), up, dn, off);
+	_skip.setFromSheets(Rect(516, 403, 633, 434), up, dn, off);
 	_bidPane.init();
 	_auctioneer.init();
 	_soldDialog.init();
@@ -561,7 +557,7 @@ void AuctionScreen::activate(int mode) {
 void AuctionScreen::generateCar() {
 	Mechanic *m = g_engine->_mechanic;
 	MsvcRandom &rnd = g_engine->_rnd;
-	const Common::Array<CarModel *> &models = g_engine->_cars.models();
+	const std::vector<CarModel *> &models = g_engine->_cars.models();
 	if (models.empty())
 		error("Auction: no car models");
 	// A random model the mechanic's skill allows (any model for the dev mechanics), at most 1000 tries
@@ -636,16 +632,16 @@ void AuctionScreen::onRefresh() {
 			// The text uses the car's costs before it is gone
 			CarInstance *car = m->_car;
 			const float profit = (float)_auctioneer._currentBid - car->_repairCost - car->_purchaseCost;
-			Common::String text = "Congratulations. Somebody just shelled out $" + Common::String::format("%i", _auctioneer._currentBid) +
+			std::string text = "Congratulations. Somebody just shelled out $" + format("%i", _auctioneer._currentBid) +
 			                      " for your car.";
 			if (profit >= 0.0f) {
-				text += " You made a profit of $" + Common::String::format("%4.2f", profit) + ".";
+				text += " You made a profit of $" + format("%4.2f", profit) + ".";
 				if (profit > 5000.0f)
 					text += " Man alive!";
 				else if (profit > 1000.0f)
 					text += " Wow!";
 			} else {
-				text += " You lost $" + Common::String::format("%4.2f", -profit) + ".";
+				text += " You lost $" + format("%4.2f", -profit) + ".";
 				if (profit < -5000.0f)
 					text += " Pick another hobby.";
 				else if (profit < -1000.0f)
@@ -678,17 +674,17 @@ void AuctionScreen::stopChatter() {
 	_chatter->stop();
 }
 
-void AuctionScreen::onBack(Button *b) {
+void AuctionScreen::onBack(Button */*b*/) {
 	_bidPane.detachCar();
 	_chatter->stop();
 	g_engine->_workShop->activate();
 }
 
-void AuctionScreen::onBid(Button *b) {
+void AuctionScreen::onBid(Button */*b*/) {
 	_auctioneer.playerBid();
 }
 
-void AuctionScreen::onSkip(Button *b) {
+void AuctionScreen::onSkip(Button */*b*/) {
 	skipCar();
 }
 

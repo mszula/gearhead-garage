@@ -8,11 +8,8 @@
 #include <string>
 #include <thread>
 
-#include "common/debug.h"
-#include "common/str-array.h"
-#include "common/tokenizer.h"
-
 #include "game/auction.h"
+#include "game/base.h"
 #include "game/car.h"
 #include "game/catalog.h"
 #include "game/console.h"
@@ -29,7 +26,7 @@ namespace Gearhead {
 void dumpLine(const char *format, ...) {
 	va_list va;
 	va_start(va, format);
-	const Common::String s = Common::String::vformat(format, va);
+	const std::string s = vformat(format, va);
 	va_end(va);
 	debug("%s", s.c_str());
 }
@@ -47,14 +44,14 @@ Console::Console() {
 	registerCmd("dump", &Console::cmdDump);
 }
 
-bool Console::runLine(const Common::String &line) {
-	Common::StringTokenizer tok(line, " ");
-	Common::StringArray words;
+bool Console::runLine(const std::string &line) {
+	Tokenizer tok(line, " ");
+	std::vector<std::string> words;
 	while (!tok.empty())
 		words.push_back(tok.nextToken());
 	if (words.empty())
 		return false;
-	Common::Array<const char *> argv;
+	std::vector<const char *> argv;
 	for (uint i = 0; i < words.size(); i++)
 		argv.push_back(words[i].c_str());
 	std::map<std::string, Command>::const_iterator it = _commands.find(words[0].c_str());
@@ -96,15 +93,15 @@ void Console::pollTerminal() {
 			line = g_termLines.front();
 			g_termLines.pop_front();
 		}
-		Common::String cmd(line.c_str());
-		cmd.trim();
+		std::string cmd(line.c_str());
+		trim(cmd);
 		if (!cmd.empty() && !runLine(cmd))
 			print("Unknown command %s (help lists them)\n", cmd.c_str());
 	}
 }
 
-Common::String Console::commandList() const {
-	Common::String s;
+std::string Console::commandList() const {
+	std::string s;
 	for (const auto &c : _commands) {
 		if (!s.empty())
 			s += ' ';
@@ -121,9 +118,9 @@ bool Console::cmdHelp(int, const char **) {
 void Console::print(const char *format, ...) {
 	va_list va;
 	va_start(va, format);
-	Common::String s = Common::String::vformat(format, va);
+	std::string s = vformat(format, va);
 	va_end(va);
-	s.trim();
+	trim(s);
 	debug("console: %s", s.c_str());
 }
 
@@ -150,12 +147,12 @@ bool Console::cmdSkill(int argc, const char **argv) {
 	if (!m)
 		return true;
 	if (argc > 1)
-		m->_skillIndex = CLIP(atoi(argv[1]), 0, 4);
+		m->_skillIndex = clip(atoi(argv[1]), 0, 4);
 	print("Skill: %d (%s)\n", m->_skillIndex, skillLevel(m->_skillIndex).name);
 	return true;
 }
 
-bool Console::cmdJobs(int argc, const char **argv) {
+bool Console::cmdJobs(int /*argc*/, const char **/*argv*/) {
 	const Mechanic *m = g_engine->_mechanic;
 	const Job *current = g_engine->_jobEngine ? g_engine->_jobEngine->current() : nullptr;
 	for (uint i = 0; i < g_engine->_jobs._jobs.size(); i++) {
@@ -190,7 +187,7 @@ bool Console::cmdJob(int argc, const char **argv) {
 	return true;
 }
 
-bool Console::cmdCompleteJob(int argc, const char **argv) {
+bool Console::cmdCompleteJob(int /*argc*/, const char **/*argv*/) {
 	if (!g_engine->_jobEngine || !g_engine->_jobEngine->current()) {
 		print("No job is running\n");
 		return true;
@@ -229,9 +226,9 @@ bool Console::cmdBuyPart(int argc, const char **argv) {
 	return true;
 }
 
-bool Console::cmdMechanics(int argc, const char **argv) {
+bool Console::cmdMechanics(int /*argc*/, const char **/*argv*/) {
 	for (int slot = 0; slot < kNumMechanicSlots; slot++) {
-		Common::String desc;
+		std::string desc;
 		if (g_engine->describeMechanic(slot, desc))
 			dumpLine("slot %d: %s", slot, desc.c_str());
 	}
@@ -239,11 +236,11 @@ bool Console::cmdMechanics(int argc, const char **argv) {
 }
 
 bool Console::cmdDump(int argc, const char **argv) {
-	const Common::String what = argc > 1 ? argv[1] : "";
+	const std::string what = argc > 1 ? argv[1] : "";
 	if (what == "yard") {
 		// The parts on the shelves of the current JunkYard area
-		Common::Point p;
-		Common::String name;
+		Point p;
+		std::string name;
 		for (int i = 0; i < 64; i++) {
 			const bool ok = g_engine->_junkYard->_yard.debugItemScreenPos(i, p, name);
 			if (name.empty())

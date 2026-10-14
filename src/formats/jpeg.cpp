@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Baseline / extended sequential JPEG decoder. Chroma upsampling ("fancy",
 // triangle filter) and the YCbCr conversion follow libjpeg's defaults, which
-// the original game and ScummVM decode with.
+// the original game was decoded with.
 #include <cmath>
 #include <cstring>
 

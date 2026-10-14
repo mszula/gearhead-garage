@@ -39,10 +39,10 @@ public:
 private:
 	struct Slot {
 		CarInstance *car = nullptr;
-		Common::Array<SceneObject> objects;          ///< car mesh clones + shadow
-		Common::Array<Common::Array<const Material3D *> > materials;
+		std::vector<SceneObject> objects;          ///< car mesh clones + shadow
+		std::vector<std::vector<const Material3D *> > materials;
 		Mesh3D shadow;
-		Common::Array<const Material3D *> shadowMats;
+		std::vector<const Material3D *> shadowMats;
 	};
 	/** LotPane_updateHover: the car nearest to the horizontal centre */
 	void updateHover();
@@ -57,7 +57,7 @@ private:
 	Texture3D _skyTexture;
 	Material3D _skyMaterial;
 	Material3D _shadowMaterial;
-	Graphics::ManagedSurface *_arrow;
+	Surface *_arrow;
 };
 
 /** The car lot (CarLot): pick one of up to 12 owned cars for the workshop */
@@ -70,7 +70,7 @@ public:
 	void activate();
 
 	/** CarLot_onLeftPress: take the centred car */
-	void onLDown(const Common::Point &p) override;
+	void onLDown(const Point &p) override;
 	/** CarLot_onKeyHeld */
 	void onKeyDown(int key) override;
 	/** CarLot_update */
@@ -86,7 +86,7 @@ private:
 	/** CarLot_drawCarInfo */
 	void drawCarInfo();
 
-	Graphics::ManagedSurface *_background;
+	Surface *_background;
 	LotPane _lot;
 	ImageButton _back, _left, _right;
 	TextBox _number, _origCost, _repairTime, _repairCost;

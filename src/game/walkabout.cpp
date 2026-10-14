@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/textconsole.h"
-
+#include "game/base.h"
 #include "game/gearhead.h"
 #include "game/input.h"
 #include "game/renderer3d.h"
@@ -110,11 +109,11 @@ void Walkabout::updateBob() {
 			phase += twoPi;
 		if (fabsf(phase - pi) > 0.0001f && fabsf(phase) > 0.0001f) {
 			if (phase < 1.5707964f) {
-				phase = MAX(0.0f, phase - rate);
+				phase = std::max(0.0f, phase - rate);
 			} else if (phase < pi) {
-				phase = MIN(pi, phase + rate);
+				phase = std::min(pi, phase + rate);
 			} else if (phase < 4.712389f) {
-				phase = MAX(pi, phase - rate);
+				phase = std::max(pi, phase - rate);
 			} else {
 				phase += rate;
 				if (phase > twoPi)
@@ -139,7 +138,7 @@ void Walkabout::updateBob() {
 	_moving = false;
 }
 
-void Walkabout::render(Renderer3D &r3d, const Common::Array<SceneObject> *extra) {
+void Walkabout::render(Renderer3D &r3d, const std::vector<SceneObject> *extra) {
 	r3d.setCamera(_camera, _zoom, 1.0f, _far);
 	r3d.setAmbient(_ambient);
 	// The sun: directional, colour (1, 1, 0.8), Euler (0, -45, 0) then (0, 0, 45) degrees
@@ -171,7 +170,7 @@ void Walkabout::render(Renderer3D &r3d, const Common::Array<SceneObject> *extra)
 	r3d.flushTranslucent();
 }
 
-void Walkabout::pickRay(const Common::Rect &view, const Common::Point &p, Vec3 &origin, Vec3 &dir) const {
+void Walkabout::pickRay(const Rect &view, const Point &p, Vec3 &origin, Vec3 &dir) const {
 	const float w = (float)view.width(), h = (float)view.height();
 	const float nx = ((p.x - view.left) + 0.5f) / w * 2.0f - 1.0f;
 	const float ny = 1.0f - ((p.y - view.top) + 0.5f) / h * 2.0f;
@@ -179,13 +178,13 @@ void Walkabout::pickRay(const Common::Rect &view, const Common::Point &p, Vec3 &
 	dir = _camera.transformDir(Vec3(nx * (w / h) / _zoom, ny / _zoom, 1.0f)).normalized();
 }
 
-bool Walkabout::project(const Common::Rect &view, const Vec3 &p, Common::Point &out) const {
+bool Walkabout::project(const Rect &view, const Vec3 &p, Point &out) const {
 	const Vec3 v = _camera.inverse().transformPoint(p);
 	if (v.z <= 0.0f)
 		return false;
 	const float w = (float)view.width(), h = (float)view.height();
 	const float nx = v.x * _zoom / ((w / h) * v.z), ny = v.y * _zoom / v.z;
-	out = Common::Point(view.left + (int)((nx + 1.0f) * 0.5f * w), view.top + (int)((1.0f - ny) * 0.5f * h));
+	out = Point(view.left + (int)((nx + 1.0f) * 0.5f * w), view.top + (int)((1.0f - ny) * 0.5f * h));
 	return true;
 }
 

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/endian.h"
-#include "common/stream.h"
-#include "common/textconsole.h"
-
+#include "game/base.h"
 #include "game/tlv.h"
 
 namespace Gearhead {
@@ -14,33 +11,33 @@ TLVChunk::~TLVChunk() {
 }
 
 int32 TLVChunk::asInt() const {
-	return _data.size() >= 4 ? (int32)READ_LE_UINT32(_data.data()) : 0;
+	return _data.size() >= 4 ? (int32)readLE32(_data.data()) : 0;
 }
 
 float TLVChunk::asFloat() const {
 	if (_data.size() < 4)
 		return 0.0f;
-	const uint32 bits = READ_LE_UINT32(_data.data());
+	const uint32 bits = readLE32(_data.data());
 	float f;
 	memcpy(&f, &bits, 4);
 	return f;
 }
 
-Common::String TLVChunk::asString() const {
-	return _data.empty() ? Common::String() : Common::String((const char *)_data.data(), _data.size());
+std::string TLVChunk::asString() const {
+	return _data.empty() ? std::string() : std::string((const char *)_data.data(), _data.size());
 }
 
-Common::Array<int32> TLVChunk::asIntArray() const {
-	Common::Array<int32> out;
+std::vector<int32> TLVChunk::asIntArray() const {
+	std::vector<int32> out;
 	for (uint i = 0; i + 4 <= _data.size(); i += 4)
-		out.push_back((int32)READ_LE_UINT32(_data.data() + i));
+		out.push_back((int32)readLE32(_data.data() + i));
 	return out;
 }
 
-Common::Array<float> TLVChunk::asFloatArray() const {
-	Common::Array<float> out;
+std::vector<float> TLVChunk::asFloatArray() const {
+	std::vector<float> out;
 	for (uint i = 0; i + 4 <= _data.size(); i += 4) {
-		const uint32 bits = READ_LE_UINT32(_data.data() + i);
+		const uint32 bits = readLE32(_data.data() + i);
 		float f;
 		memcpy(&f, &bits, 4);
 		out.push_back(f);
@@ -55,8 +52,8 @@ const TLVChunk *TLVChunk::find(uint id) const {
 	return nullptr;
 }
 
-Common::Array<const TLVChunk *> TLVChunk::findAll(uint id) const {
-	Common::Array<const TLVChunk *> out;
+std::vector<const TLVChunk *> TLVChunk::findAll(uint id) const {
+	std::vector<const TLVChunk *> out;
 	for (uint i = 0; i < _children.size(); i++)
 		if (_children[i]->id() == id)
 			out.push_back(_children[i]);
@@ -73,12 +70,12 @@ float TLVChunk::getFloat(uint id, float def) const {
 	return c ? c->asFloat() : def;
 }
 
-Common::String TLVChunk::getString(uint id, const Common::String &def) const {
+std::string TLVChunk::getString(uint id, const std::string &def) const {
 	const TLVChunk *c = find(id);
 	return c ? c->asString() : def;
 }
 
-bool TLVReader::parseRange(Common::SeekableReadStream &stream, uint32 end, Common::Array<TLVChunk *> &out, int depth) {
+bool TLVReader::parseRange(SeekableReadStream &stream, uint32 end, std::vector<TLVChunk *> &out, int depth) {
 	if (depth > 32)
 		return false;
 	while ((uint32)stream.pos() + 8 <= end) {
@@ -102,8 +99,8 @@ bool TLVReader::parseRange(Common::SeekableReadStream &stream, uint32 end, Commo
 	return true;
 }
 
-TLVChunk *TLVReader::parse(Common::SeekableReadStream &stream) {
-	Common::Array<TLVChunk *> top;
+TLVChunk *TLVReader::parse(SeekableReadStream &stream) {
+	std::vector<TLVChunk *> top;
 	const bool ok = parseRange(stream, stream.size(), top, 0);
 	TLVChunk *root = nullptr;
 	for (uint i = 0; i < top.size(); i++) {
@@ -115,7 +112,7 @@ TLVChunk *TLVReader::parse(Common::SeekableReadStream &stream) {
 	return root;
 }
 
-TLVChunk *TLVReader::parseFile(Common::SeekableReadStream &stream, uint rootId) {
+TLVChunk *TLVReader::parseFile(SeekableReadStream &stream, uint rootId) {
 	TLVChunk *root = parse(stream);
 	if (root && (root->id() != rootId || !root->isList() || root->getInt(kTag_VERSION, -1) != 1)) {
 		delete root;
@@ -126,7 +123,7 @@ TLVChunk *TLVReader::parseFile(Common::SeekableReadStream &stream, uint rootId) 
 
 void TLVWriter::put32(uint32 v) {
 	byte b[4];
-	WRITE_LE_UINT32(b, v);
+	writeLE32(b, v);
 	for (int i = 0; i < 4; i++)
 		_buf.push_back(b[i]);
 }
@@ -143,7 +140,7 @@ void TLVWriter::open(uint rootId) {
 	writeInt(kTag_VERSION, 1);
 }
 
-bool TLVWriter::close(Common::WriteStream &out) {
+bool TLVWriter::close(WriteStream &out) {
 	while (!_stack.empty())
 		end();
 	return out.write(_buf.data(), _buf.size()) == _buf.size();
@@ -164,10 +161,10 @@ void TLVWriter::end() {
 	const Open o = _stack.back();
 	_stack.pop_back();
 	const uint32 size = _buf.size() - o.sizeOffset - 4;
-	WRITE_LE_UINT32(_buf.data() + o.sizeOffset, size);
+	writeLE32(_buf.data() + o.sizeOffset, size);
 	if (o.hasChildren) {
-		uint32 tag = READ_LE_UINT32(_buf.data() + o.sizeOffset - 4);
-		WRITE_LE_UINT32(_buf.data() + o.sizeOffset - 4, tag | 0x80000000);
+		uint32 tag = readLE32(_buf.data() + o.sizeOffset - 4);
+		writeLE32(_buf.data() + o.sizeOffset - 4, tag | 0x80000000);
 	}
 }
 
@@ -195,7 +192,7 @@ void TLVWriter::writeFloat(uint id, float v) {
 	appendFloat(v);
 }
 
-void TLVWriter::writeString(uint id, const Common::String &s) {
+void TLVWriter::writeString(uint id, const std::string &s) {
 	markParent();
 	put32((id & 0x0FFFFFFF) | 0x60000000);
 	put32(s.size());

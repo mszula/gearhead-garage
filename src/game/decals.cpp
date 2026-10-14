@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "common/stream.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/cardata.h"
 #include "game/decals.h"
 #include "game/font.h"
@@ -23,16 +20,16 @@ DecalLibrary::~DecalLibrary() {
 }
 
 void DecalLibrary::loadAll(Resources &res) {
-	const Common::StringArray files = res.list("Data\\Decals", "*.dpk");
+	const std::vector<std::string> files = res.list("Data\\Decals", "*.dpk");
 	for (uint f = 0; f < files.size(); f++) {
-		Common::SeekableReadStream *s = res.open("Data\\Decals\\" + files[f]);
+		SeekableReadStream *s = res.open("Data\\Decals\\" + files[f]);
 		if (!s)
 			continue;
 		TLVChunk *root = TLVReader::parseFile(*s, kTag_DECALFILE);
 		delete s;
 		if (!root)
 			continue;
-		const Common::Array<const TLVChunk *> list = root->findAll(kTag_DECALDATA);
+		const std::vector<const TLVChunk *> list = root->findAll(kTag_DECALDATA);
 		for (uint i = 0; i < list.size(); i++) {
 			const TLVChunk &c = *list[i];
 			DecalData *d = new DecalData();
@@ -46,7 +43,7 @@ void DecalLibrary::loadAll(Resources &res) {
 			_decals.push_back(d);
 		}
 		delete root;
-		debugC(1, kDebugGame, "Decals: %s, %d so far", files[f].c_str(), _decals.size());
+		debugC(1, kDebugGame, "Decals: %s, %d so far", files[f].c_str(), (int)_decals.size());
 	}
 }
 
@@ -66,10 +63,10 @@ DecalCell::~DecalCell() {
 	delete _thumb;
 }
 
-void DecalCell::setRect(const Common::Rect &r) {
+void DecalCell::setRect(const Rect &r) {
 	// DecalCell_setRect: the label is the 48x24 strip under the thumbnail
 	_rect = r;
-	_label = Common::Rect(r.left, r.top + 48, r.left + 48, r.top + 72);
+	_label = Rect(r.left, r.top + 48, r.left + 48, r.top + 72);
 }
 
 void DecalCell::makeThumbnail(const DecalData *d) {
@@ -78,10 +75,10 @@ void DecalCell::makeThumbnail(const DecalData *d) {
 	if (!d || d->rgba.empty())
 		return;
 	// clone, resize to 48x48 (whatever the aspect), convert to the screen format
-	Common::Array<byte> px;
+	std::vector<byte> px;
 	resizeRGBA(d->width, d->height, d->rgba, 48, 48, px);
-	const Graphics::PixelFormat &fmt = g_engine->_gfx->format();
-	_thumb = new Graphics::ManagedSurface(48, 48, fmt);
+	const PixelFormat &fmt = g_engine->_gfx->format();
+	_thumb = new Surface(48, 48, fmt);
 	for (int y = 0; y < 48; y++)
 		for (int x = 0; x < 48; x++) {
 			const byte *p = &px[(y * 48 + x) * 4];
@@ -108,14 +105,14 @@ void DecalCell::draw() {
 	const BlitFont &font = g_engine->_fonts[kFontTinyWhite];
 	if (_owned) {
 		// copies in the top-left corner, the name under the thumbnail
-		font.drawText(*gfx, Common::String::format("%i", _owned->copies), _rect, kAlignStart, kAlignStart, kKeyDefault, kPageFront);
+		font.drawText(*gfx, format("%i", _owned->copies), _rect, kAlignStart, kAlignStart, kKeyDefault, kPageFront);
 		if (_owned->data)
 			font.drawText(*gfx, _owned->data->name, _label, kAlignCenter, kAlignCenter, kKeyDefault, kPageFront);
 	} else {
 		font.drawText(*gfx, _data->name, _label, kAlignCenter, kAlignCenter, kKeyDefault, kPageFront);
 	}
 	if (_thumb)
-		gfx->blitKeyed(kPageFront, *_thumb, Common::Rect(48, 48), _rect.left, _rect.top);
+		gfx->blitKeyed(kPageFront, *_thumb, Rect(48, 48), _rect.left, _rect.top);
 }
 
 // ---------------------------------------------------------------- DecalList
@@ -136,7 +133,7 @@ void DecalList::onCellClick(Button *b) {
 		(*_onClick)(b);
 }
 
-void DecalList::layout(const Common::Rect &r, ButtonCallback *onClick) {
+void DecalList::layout(const Rect &r, ButtonCallback *onClick) {
 	if (onClick != _onClick) {
 		delete _onClick;
 		_onClick = onClick;
@@ -150,7 +147,7 @@ void DecalList::layout(const Common::Rect &r, ButtonCallback *onClick) {
 	int x = x0 + 8, y = y0 + 8;
 	for (int i = 0; i < _cols * _rows; i++) {
 		DecalCell *c = new DecalCell();
-		c->setRect(Common::Rect(x, y, x + 48, y + 72));
+		c->setRect(Rect(x, y, x + 48, y + 72));
 		c->setOnClick(makeCallback(this, &DecalList::onCellClick));
 		// CellVec_setAt: the new cell takes slot i, a cell already there moves to the end
 		if (i < (int)_cells.size()) {
@@ -170,12 +167,12 @@ void DecalList::layout(const Common::Rect &r, ButtonCallback *onClick) {
 	_page = 0;
 }
 
-void DecalList::layoutTwo(const Common::Rect &left, const Common::Rect &right, ButtonCallback *onClick) {
+void DecalList::layoutTwo(const Rect &left, const Rect &right, ButtonCallback *onClick) {
 	layout(right, onClick);
 	layout(left, onClick);
 	_rows *= 2;
-	_rect = Common::Rect(MIN(left.left, right.left), MIN(left.top, right.top), MAX(left.right, right.right),
-	                     MAX(left.bottom, right.bottom));
+	_rect = Rect(std::min(left.left, right.left), std::min(left.top, right.top), std::max(left.right, right.right),
+	                     std::max(left.bottom, right.bottom));
 }
 
 int DecalList::count() const {
@@ -184,7 +181,7 @@ int DecalList::count() const {
 	return _owned ? _owned->size() : 0;
 }
 
-void DecalList::setOwned(Common::Array<OwnedDecal *> *list) {
+void DecalList::setOwned(std::vector<OwnedDecal *> *list) {
 	_owned = list;
 	_catalog = nullptr;
 	_page = 0;
@@ -192,7 +189,7 @@ void DecalList::setOwned(Common::Array<OwnedDecal *> *list) {
 	fillCells();
 }
 
-void DecalList::setCatalog(const Common::Array<DecalData *> *list) {
+void DecalList::setCatalog(const std::vector<DecalData *> *list) {
 	_catalog = list;
 	_owned = nullptr;
 	_page = 0;
@@ -233,7 +230,7 @@ int DecalList::pageFlags() const {
 	return (_page < _lastPage ? 1 : 0) | (_page > 0 ? 2 : 0);
 }
 
-void DecalList::setBackground(Graphics::ManagedSurface *bg) {
+void DecalList::setBackground(Surface *bg) {
 	delete _background;
 	_background = bg;
 }

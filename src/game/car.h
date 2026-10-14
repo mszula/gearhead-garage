@@ -3,8 +3,7 @@
 #ifndef GEARHEAD_CAR_H
 #define GEARHEAD_CAR_H
 
-#include "common/array.h"
-
+#include "game/base.h"
 #include "game/cardata.h"
 
 namespace Gearhead {
@@ -49,7 +48,7 @@ struct AssemblyError {
 		kReplaces = 5
 	};
 	int code = 0;
-	Common::Array<int> ids;
+	std::vector<int> ids;
 };
 
 /** Image_setPixelColor's RGB565 quantisation, expanded back to 8 bits per channel */
@@ -123,7 +122,7 @@ public:
 	bool isRunning() const { return _running; }
 	bool isFalseStarting() const { return _falseStart; }
 
-	Common::Array<Part *> _parts;   ///< installed parts (owned)
+	std::vector<Part *> _parts;   ///< installed parts (owned)
 	Texture3D _paintTexture;
 	Material3D _paintMaterial;
 
@@ -133,9 +132,9 @@ public:
 	int _careerNum;       ///< CAR_CAREERNUM
 	bool _isTop;          ///< CAR_ISTOP: fully restored, the ledger stops
 
-	Common::Array<bool> _meshVisible;
-	Common::Array<bool> _specVisible;
-	Common::Array<Common::Array<const Material3D *> > _polyMaterials;
+	std::vector<bool> _meshVisible;
+	std::vector<bool> _specVisible;
+	std::vector<std::vector<const Material3D *> > _polyMaterials;
 
 private:
 	const Material3D *fileMaterial(int index) const;

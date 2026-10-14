@@ -3,13 +3,7 @@
 #ifndef GEARHEAD_ARCHIVE_H
 #define GEARHEAD_ARCHIVE_H
 
-#include "common/hash-str.h"
-#include "common/hashmap.h"
-#include "common/str.h"
-
-namespace Common {
-class SeekableReadStream;
-}
+#include "game/base.h"
 
 namespace Gearhead {
 
@@ -29,14 +23,14 @@ public:
 	~CLibArchive();
 
 	/** Takes ownership of the stream. */
-	bool open(Common::SeekableReadStream *stream, const Common::String &name);
+	bool open(SeekableReadStream *stream, const std::string &name);
 
 	/** @p path: '/'-separated, case-insensitive */
-	bool hasFile(const Common::String &path) const;
+	bool hasFile(const std::string &path) const;
 	/** The decrypted (and inflated) member, or nullptr */
-	Common::SeekableReadStream *createReadStreamForMember(const Common::String &path) const;
+	SeekableReadStream *createReadStreamForMember(const std::string &path) const;
 
-	const Common::String &getName() const { return _name; }
+	const std::string &getName() const { return _name; }
 
 private:
 	enum {
@@ -52,13 +46,13 @@ private:
 		uint32 size;
 	};
 
-	typedef Common::HashMap<Common::String, Entry, Common::IgnoreCase_Hash, Common::IgnoreCase_EqualTo> EntryMap;
+	typedef std::unordered_map<std::string, Entry, IgnoreCaseHash, IgnoreCaseEqual> EntryMap;
 
 	void xorKeyStream(byte *buf, uint32 size) const;
 
 	EntryMap _entries;
-	Common::SeekableReadStream *_stream;
-	Common::String _name;
+	SeekableReadStream *_stream;
+	std::string _name;
 	byte _keyStream[1024];
 };
 

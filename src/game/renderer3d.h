@@ -3,10 +3,7 @@
 #ifndef GEARHEAD_RENDERER3D_H
 #define GEARHEAD_RENDERER3D_H
 
-#include "common/array.h"
-#include "common/rect.h"
-#include "graphics/pixelformat.h"
-
+#include "game/base.h"
 #include "game/cardata.h"
 #include "game/math3d.h"
 #include "render/rasterizer.h"
@@ -40,11 +37,11 @@ public:
 	Renderer3D();
 	~Renderer3D();
 
-	bool init(const Graphics::PixelFormat &format);
+	bool init(const PixelFormat &format);
 
-	void beginFrame(const Common::Rect &viewport, const Vec3 &clearColour);
+	void beginFrame(const Rect &viewport, const Vec3 &clearColour);
 	/** Device_setViewport without clearing (part list cells) */
-	void setViewport(const Common::Rect &viewport);
+	void setViewport(const Rect &viewport);
 	/**
 	 * Camera world matrix (rows right, up, forward, position); zoom = cot(fovY / 2).
 	 * SetPerspective uses aspect = (viewport w / h) * aspectMul.
@@ -58,8 +55,8 @@ public:
 	 * DrawMesh: @p materials holds one material per polygon (nullptr = skip);
 	 * @p vertexColours optionally replaces the vertex colours (the gloss pass writes them)
 	 */
-	void drawMesh(const Mesh3D &mesh, const Mat4 &world, const Common::Array<const Material3D *> &materials,
-	              const Common::Array<Vec3> *vertexColours = nullptr);
+	void drawMesh(const Mesh3D &mesh, const Mat4 &world, const std::vector<const Material3D *> &materials,
+	              const std::vector<Vec3> *vertexColours = nullptr);
 	/**
 	 * SpriteGroup render + Billboard_draw: a screen-aligned
 	 * quad around the projected @p pos whose half size is @p halfSize world units
@@ -72,7 +69,7 @@ public:
 	 * DrawSprite (device slot 42): a textured screen rectangle @p r (screen pixels)
 	 * at view depth @p depth, white vertex colour
 	 */
-	void drawScreenQuad(const Common::Rect &r, float u0, float v0, float u1, float v1, const Material3D *mat, float depth);
+	void drawScreenQuad(const Rect &r, float u0, float v0, float u1, float v1, const Material3D *mat, float depth);
 	/** Scene(1): draw the deferred translucent polygons now (next layer) */
 	void flushTranslucent();
 	/** Draw the deferred translucent polygons and copy the viewport to the front page */
@@ -93,19 +90,19 @@ private:
 	};
 
 	Vec3 light(const Vec3 &p, const Vec3 &n, const Vec3 &base, bool unlit,
-	           const Common::Array<Light3D> &objLights) const;
+	           const std::vector<Light3D> &objLights) const;
 	/** Draws an opaque triangle (or a deferred one when its turn comes) */
 	void emit(const Tri &t);
 	void draw(const Tri &t, bool depthTest);
 
 	Render::Rasterizer _raster;
-	Common::Rect _viewport;
+	Rect _viewport;
 	Mat4 _view;
 	Vec3 _cameraPos;
 	float _zoom, _aspect, _far;
 	Vec3 _ambient;
-	Common::Array<Light3D> _lights;
-	Common::Array<Tri> _deferred;
+	std::vector<Light3D> _lights;
+	std::vector<Tri> _deferred;
 	int _triangles;
 };
 

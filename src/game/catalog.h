@@ -72,7 +72,7 @@ private:
 	/** Catalog_onBuyDecal */
 	void onBuyDecal(Button *b);
 
-	Graphics::ManagedSurface *_background;
+	Surface *_background;
 	ImageButton _back, _next, _prev;
 };
 

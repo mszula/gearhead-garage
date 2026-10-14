@@ -3,7 +3,7 @@
 #ifndef GEARHEAD_MATH3D_H
 #define GEARHEAD_MATH3D_H
 
-#include "common/scummsys.h"
+#include "game/base.h"
 
 namespace Gearhead {
 

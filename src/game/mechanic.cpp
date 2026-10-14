@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "common/stream.h"
-
+#include "game/base.h"
 #include "game/gearhead.h"
 #include "game/gfx.h"
 #include "game/mechanic.h"
@@ -21,30 +19,30 @@ static const SkillLevel kSkillTable[5] = {
 };
 
 const SkillLevel &skillLevel(int index) {
-	return kSkillTable[CLIP(index, 0, 4)];
+	return kSkillTable[clip(index, 0, 4)];
 }
 
 const char *skillName(int index) {
 	return skillLevel(index).name;
 }
 
-Common::String formatWorkTime(int seconds) {
+std::string formatWorkTime(int seconds) {
 	const int h = seconds / 3600;
 	const int m = (seconds - 3600 * h) / 60;
 	const int s = seconds - 3600 * h - 60 * m;
-	return Common::String::format("%02i:%02i:%02i", h, m, s);
+	return format("%02i:%02i:%02i", h, m, s);
 }
 
-Common::String formatDuration(int seconds) {
+std::string formatDuration(int seconds) {
 	const int h = seconds / 3600;
 	const int m = (seconds - 3600 * h) / 60;
 	const int s = seconds - 3600 * h - 60 * m;
-	Common::String r;
+	std::string r;
 	if (h != 0)
-		r += Common::String::format("%i", h) + (h < 2 ? " hour and " : " hours and ");
+		r += format("%i", h) + (h < 2 ? " hour and " : " hours and ");
 	if (m != 0)
-		r += Common::String::format("%i", m) + (m < 2 ? " minute and " : " minutes and ");
-	r += Common::String::format("%i", s) + (s < 2 ? " second" : " seconds");
+		r += format("%i", m) + (m < 2 ? " minute and " : " minutes and ");
+	r += format("%i", s) + (s < 2 ? " second" : " seconds");
 	return r;
 }
 
@@ -90,10 +88,10 @@ void PartsBank::save(TLVWriter &w) const {
 	w.end();
 }
 
-static void removeFrom(Common::Array<Part *> &list, Part *p) {
+static void removeFrom(std::vector<Part *> &list, Part *p) {
 	for (uint i = 0; i < list.size(); i++) {
 		if (list[i] == p) {
-			list.remove_at(i);
+			removeAt(list, i);
 			return;
 		}
 	}
@@ -101,7 +99,7 @@ static void removeFrom(Common::Array<Part *> &list, Part *p) {
 
 // ---------------------------------------------------------------- Mechanic
 
-Mechanic::Mechanic() : _root(nullptr), _car(nullptr), _job(nullptr), _bank(nullptr) {
+Mechanic::Mechanic() : _car(nullptr), _job(nullptr), _bank(nullptr), _root(nullptr) {
 	init("Mechanic", 0, 0.0f, 0);
 }
 
@@ -124,7 +122,7 @@ void Mechanic::clear() {
 	_root = nullptr;
 }
 
-void Mechanic::init(const Common::String &name, int id, float cash, int skillIndex) {
+void Mechanic::init(const std::string &name, int id, float cash, int skillIndex) {
 	clear();
 	_name = name;
 	_id = id;
@@ -142,7 +140,7 @@ void Mechanic::init(const Common::String &name, int id, float cash, int skillInd
 	_job = nullptr;
 }
 
-bool Mechanic::load(Common::SeekableReadStream &stream) {
+bool Mechanic::load(SeekableReadStream &stream) {
 	TLVChunk *root = TLVReader::parseFile(stream, kTag_MECHANICFILE);
 	if (!root)
 		return false;
@@ -206,7 +204,7 @@ bool Mechanic::load(Common::SeekableReadStream &stream) {
 			break;
 		}
 		case kTag_MECH_COMPLETEDJOBS: {
-			const Common::Array<int32> words = c->asIntArray();
+			const std::vector<int32> words = c->asIntArray();
 			for (uint w = 0; w < words.size() && w < kCompletedJobWords; w++)
 				_completedJobs[w] = words[w];
 			break;
@@ -233,7 +231,7 @@ bool Mechanic::load(Common::SeekableReadStream &stream) {
 	return true;
 }
 
-bool Mechanic::save(Common::WriteStream &stream) const {
+bool Mechanic::save(WriteStream &stream) const {
 	TLVWriter w;
 	w.open(kTag_MECHANICFILE);
 	w.begin(kTag_MECHANIC);
@@ -268,7 +266,7 @@ bool Mechanic::save(Common::WriteStream &stream) const {
 }
 
 void Mechanic::saveToDisk() const {
-	Common::WriteStream *ws = g_engine->createMechanic(_id);
+	WriteStream *ws = g_engine->createMechanic(_id);
 	if (!ws)
 		return;
 	save(*ws);
@@ -285,7 +283,7 @@ bool Mechanic::reloadFromDisk() {
 	debugC(1, kDebugGame, "Loading Mechanic from Disk: %d", _id);
 	const int id = _id;
 	const uint32 clock = _clockTime, skill = _skillCheckTime;
-	Common::SeekableReadStream *s = g_engine->openMechanic(id);
+	SeekableReadStream *s = g_engine->openMechanic(id);
 	bool ok = s && load(*s);
 	delete s;
 	if (!ok)
@@ -317,14 +315,14 @@ void Mechanic::addRepairCost(int amount) {
 
 void Mechanic::drawName() const {
 	// Mechanic_drawName
-	g_engine->_fonts[kFontStandard].drawText(*g_engine->_gfx, _name, Common::Rect(335, 15, 454, 33),
+	g_engine->_fonts[kFontStandard].drawText(*g_engine->_gfx, _name, Rect(335, 15, 454, 33),
 	                                          kAlignCenter, kAlignCenter, kKeyDefault, kPageBoth);
 }
 
 void Mechanic::drawCash() const {
 	TextBox cash;
-	cash.setRect(Common::Rect(515, 49, 635, 82));
-	cash.draw(g_engine->_fonts[kFontCash], "$" + Common::String::format("%4.2f", _cash),
+	cash.setRect(Rect(515, 49, 635, 82));
+	cash.draw(g_engine->_fonts[kFontCash], "$" + format("%4.2f", _cash),
 	          kAlignEnd, kAlignCenter, kKeyDefault, kPageFront);
 }
 
@@ -366,7 +364,7 @@ void Mechanic::buyCar(CarInstance *car, float price) {
 void Mechanic::sellCurrentCar(float price) {
 	for (uint i = 0; i < _cars.size(); i++) {
 		if (_cars[i] == _car) {
-			_cars.remove_at(i);
+			removeAt(_cars, i);
 			break;
 		}
 	}
@@ -403,7 +401,7 @@ void Mechanic::seedBank(CarInstance *car, PartsBank *bank) {
 	// missing, then 0..7 random extra parts, all in random condition
 	MsvcRandom &rnd = g_engine->_rnd;
 	const CarModel *model = car->model();
-	const Common::Array<PartDef *> &defs = model->_parts;
+	const std::vector<PartDef *> &defs = model->_parts;
 	for (uint i = 0; i < defs.size(); i++) {
 		if (car->findPart(defs[i]->id) || defs[i]->special == 4)
 			continue;
@@ -414,7 +412,7 @@ void Mechanic::seedBank(CarInstance *car, PartsBank *bank) {
 	for (int i = 0; i < extra && !defs.empty(); i++) {
 		// Rand_float includes its upper bound: index == count reads past the
 		// end of the list in the original (1 in 32768); clamped here
-		const int idx = MIN<int>((int)rnd.frand((float)defs.size()), defs.size() - 1);
+		const int idx = std::min<int>((int)rnd.frand((float)defs.size()), defs.size() - 1);
 		if (defs[idx]->special == 4)
 			continue;
 		const int cond = (int)rnd.frand(3.999f);
@@ -435,7 +433,7 @@ void Mechanic::restockYard() {
 		if (coin == 0) {
 			const int idx = (int)rnd.frand((float)_bank->yard.size() - 0.01f);
 			delete _bank->yard[idx];
-			_bank->yard.remove_at(idx);
+			removeAt(_bank->yard, idx);
 		} else {
 			for (int t = 0; t < 100; t++) {
 				const int idx = (int)rnd.frand((float)model->_parts.size() - 0.01f);
@@ -541,7 +539,7 @@ bool Mechanic::useDecal(OwnedDecal *od) {
 		return true;
 	for (uint i = 0; i < _decals.size(); i++) {
 		if (_decals[i] == od) {
-			_decals.remove_at(i);
+			removeAt(_decals, i);
 			delete od;
 			break;
 		}
@@ -570,10 +568,10 @@ void Mechanic::msgAssemblyError(const AssemblyError &err) {
 	if (!_car || err.ids.empty())
 		return;
 	const PartDef *pd = _car->model()->findPart(err.ids[0]);
-	const Common::String name = pd ? pd->name : Common::String();
-	const bool plural = !name.empty() && (name.lastChar() == 's' || name.lastChar() == 'S');
+	const std::string name = pd ? pd->name : std::string();
+	const bool plural = !name.empty() && (lastChar(name) == 's' || lastChar(name) == 'S');
 	const char *verb = plural ? " are " : " is ";
-	Common::String text;
+	std::string text;
 	switch (err.code) {
 	case AssemblyError::kAlreadyInstalled:
 		if (!plural) {
@@ -608,9 +606,9 @@ void Mechanic::msgCarComplete() {
 	if (!_car || _id >= kMechanicIdCarDev || _job)
 		return;
 	g_engine->_jukebox->playJingle();
-	const Common::String text = "Congratulations! You've fixed this baby up to Top Condition. And it only took you " +
+	const std::string text = "Congratulations! You've fixed this baby up to Top Condition. And it only took you " +
 	                            formatDuration(_car->_repairTimeMs / 1000) + ". You spent a total of $" +
-	                            Common::String::format("%4.2f", _car->_repairCost) + ".";
+	                            format("%4.2f", _car->_repairCost) + ".";
 	g_engine->_msgBox->message("Car Complete", text, kDlgButtonOk);
 }
 
@@ -653,8 +651,8 @@ void Mechanic::checkSkill() {
 void Mechanic::advanceSkill(int level) {
 	if (level <= _skillIndex || level > _skillIndex + 1)
 		return;
-	const Common::String oldName = skillName(_skillIndex);
-	_skillIndex = MIN(_skillIndex + 1, 4);
+	const std::string oldName = skillName(_skillIndex);
+	_skillIndex = std::min(_skillIndex + 1, 4);
 	g_engine->_msgBox->message("Skill Advance", "Congratulations! You just moved up from " + oldName +
 	                           " skill to the " + skillName(_skillIndex) + " skill level!", kDlgButtonOk);
 	if (_skillIndex != 1)
@@ -694,7 +692,7 @@ int Mechanic::countCompletedJobs() const {
 
 // ---------------------------------------------------------------- MechSummary
 
-bool MechSummary::load(Common::SeekableReadStream &stream) {
+bool MechSummary::load(SeekableReadStream &stream) {
 	TLVChunk *root = TLVReader::parseFile(stream, kTag_MECHANICFILE);
 	if (!root)
 		return false;
@@ -707,8 +705,8 @@ bool MechSummary::load(Common::SeekableReadStream &stream) {
 	id = body->getInt(kTag_MECH_ID);
 	skill = skillName(body->getInt(kTag_MECH_SKILLINDEX));
 	workTime = formatWorkTime(body->getInt(kTag_MECH_TOTALWORKTIME));
-	cars = Common::String::format("%i", body->getInt(kTag_MECH_NUMCURAUTOS));
-	cash = Common::String::format("%6.2f", body->getFloat(kTag_MECH_CASH));
+	cars = format("%i", body->getInt(kTag_MECH_NUMCURAUTOS));
+	cash = format("%6.2f", body->getFloat(kTag_MECH_CASH));
 	delete root;
 	return true;
 }

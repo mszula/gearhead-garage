@@ -21,7 +21,7 @@ public:
 	PartButton();
 
 	/** PartButton_update: hovered cells spin at 4 rad/s */
-	void onHover(const Common::Point &p) override;
+	void onHover(const Point &p) override;
 	/** PartButton_onClick (vslot 14): the list redraws */
 	void onRefresh() override;
 
@@ -49,9 +49,9 @@ public:
 	~PartList() override;
 
 	/** PartList_layoutGrid: cell callbacks cbA (click) and cbB (press) */
-	void layoutGrid(const Common::Rect &r, int cols, int rows, int gap, ButtonCallback *onClick, ButtonCallback *onPress);
+	void layoutGrid(const Rect &r, int cols, int rows, int gap, ButtonCallback *onClick, ButtonCallback *onPress);
 	/** PartList_layoutTwoPages: right page, then the left one (whose cells come first), rows doubled */
-	void layoutTwoPages(const Common::Rect &left, const Common::Rect &right, int cols, int rows, int gap, ButtonCallback *onClick,
+	void layoutTwoPages(const Rect &left, const Rect &right, int cols, int rows, int gap, ButtonCallback *onClick,
 	                    ButtonCallback *onPress);
 	void clearItems() { _items.clear(); _defs.clear(); }
 	void addPart(Part *p) { _items.push_back(p); }
@@ -79,7 +79,7 @@ public:
 	ButtonCallback *_onPress;
 
 	/** PartList_vslot11: the pointer is over the list */
-	void onHover(const Common::Point &p) override { _hover = true; }
+	void onHover(const Point &/*p*/) override { _hover = true; }
 
 	bool _hover;              ///< +0x90
 	bool _showPageNumber;     ///< +0x91
@@ -95,9 +95,9 @@ private:
 
 	int itemCount() const { return _dataMode ? (int)_defs.size() : (int)_items.size(); }
 
-	Common::Array<PartButton *> _buttons;
-	Common::Array<Part *> _items;
-	Common::Array<const PartDef *> _defs;
+	std::vector<PartButton *> _buttons;
+	std::vector<Part *> _items;
+	std::vector<const PartDef *> _defs;
 	const CarModel *_model;
 	int _cols, _rows, _page, _lastPage;
 };
@@ -125,10 +125,10 @@ private:
 	void onRepairClick(Button *b);
 	void onScrapClick(Button *b);
 	/** Screen_dragImage: drag a screen area while the left button is held */
-	Common::Point dragImage(const Common::Rect &r);
+	Point dragImage(const Rect &r);
 
 	Sound *_pageSound;
-	Common::Rect _repairRect, _scrapRect;
+	Rect _repairRect, _scrapRect;
 };
 
 } // End of namespace Gearhead

@@ -12,9 +12,7 @@
 #include <unistd.h>
 #endif
 
-#include "common/memstream.h"
-#include "common/stream.h"
-#include "common/str.h"
+#include "core/stream.h"
 #include "platform/fs.h"
 
 namespace Platform {
@@ -48,7 +46,7 @@ FILE *openFileRaw(const std::string &path, const char *mode) {
 #endif
 }
 
-class StdioReadStream : public Common::SeekableReadStream {
+class StdioReadStream : public Core::SeekableReadStream {
 public:
 	explicit StdioReadStream(FILE *f) : _f(f), _eos(false) {
 		std::fseek(_f, 0, SEEK_END);
@@ -82,7 +80,7 @@ private:
 };
 
 /** Writes to <path>.tmp, renamed over <path> when finalized */
-class StdioWriteStream : public Common::WriteStream {
+class StdioWriteStream : public Core::WriteStream {
 public:
 	StdioWriteStream(FILE *f, const std::string &tmp, const std::string &path)
 		: _f(f), _tmp(tmp), _path(path), _err(false) {}
@@ -296,12 +294,12 @@ bool makeDirectories(const std::string &path) {
 	return true;
 }
 
-Common::SeekableReadStream *openFile(const std::string &path) {
+Core::SeekableReadStream *openFile(const std::string &path) {
 	FILE *f = openFileRaw(path, "rb");
 	return f ? new StdioReadStream(f) : nullptr;
 }
 
-Common::WriteStream *createFile(const std::string &path) {
+Core::WriteStream *createFile(const std::string &path) {
 	const std::string tmp = path + ".tmp";
 	FILE *f = openFileRaw(tmp, "wb");
 	return f ? new StdioWriteStream(f, tmp, path) : nullptr;
@@ -317,7 +315,7 @@ const std::string &dataDir() {
 	return g_dataDir;
 }
 
-Common::SeekableReadStream *openData(const std::string &relPath) {
+Core::SeekableReadStream *openData(const std::string &relPath) {
 	const std::string path = resolveData(relPath, false);
 	return path.empty() ? nullptr : openFile(path);
 }
@@ -346,11 +344,11 @@ const std::string &saveDir() {
 	return g_saveDir;
 }
 
-Common::SeekableReadStream *openSave(const std::string &name) {
+Core::SeekableReadStream *openSave(const std::string &name) {
 	return openFile(joinPath(g_saveDir, name));
 }
 
-Common::WriteStream *createSave(const std::string &name) {
+Core::WriteStream *createSave(const std::string &name) {
 	return createFile(joinPath(g_saveDir, name));
 }
 

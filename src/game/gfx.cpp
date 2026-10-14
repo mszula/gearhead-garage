@@ -3,8 +3,8 @@
 #include <memory>
 #include <vector>
 
-#include "common/stream.h"
 #include "formats/image.h"
+#include "game/base.h"
 #include "game/gfx.h"
 #include "platform/fs.h"
 #include "platform/platform.h"
@@ -19,7 +19,7 @@ Gfx::~Gfx() {
 		_pages[i].free();
 }
 
-void Gfx::init(const Graphics::PixelFormat &format) {
+void Gfx::init(const PixelFormat &format) {
 	_format = format;
 	for (int i = 0; i < 2; i++) {
 		_pages[i].create(kScreenWidth, kScreenHeight, format);
@@ -27,8 +27,8 @@ void Gfx::init(const Graphics::PixelFormat &format) {
 	}
 }
 
-static bool clipBlit(const Graphics::ManagedSurface &dst, const Graphics::ManagedSurface &src, Common::Rect &srcRect, int &x, int &y) {
-	srcRect.clip(Common::Rect(src.w, src.h));
+static bool clipBlit(const Surface &dst, const Surface &src, Rect &srcRect, int &x, int &y) {
+	srcRect.clip(Rect(src.w, src.h));
 	if (x < 0) {
 		srcRect.left -= x;
 		x = 0;
@@ -44,37 +44,37 @@ static bool clipBlit(const Graphics::ManagedSurface &dst, const Graphics::Manage
 	return srcRect.isValidRect() && !srcRect.isEmpty();
 }
 
-void Gfx::blit(int pages, const Graphics::ManagedSurface &src, int x, int y) {
-	blitRect(pages, src, Common::Rect(src.w, src.h), x, y);
+void Gfx::blit(int pages, const Surface &src, int x, int y) {
+	blitRect(pages, src, Rect(src.w, src.h), x, y);
 }
 
-void Gfx::blitRect(int pages, const Graphics::ManagedSurface &src, const Common::Rect &srcRect, int x, int y) {
+void Gfx::blitRect(int pages, const Surface &src, const Rect &srcRect, int x, int y) {
 	for (int i = 0; i < 2; i++) {
 		if (!(pages & (1 << i)))
 			continue;
-		Common::Rect r = srcRect;
+		Rect r = srcRect;
 		int dx = x, dy = y;
 		if (clipBlit(_pages[i], src, r, dx, dy))
-			_pages[i].simpleBlitFrom(src, r, Common::Point(dx, dy));
+			_pages[i].simpleBlitFrom(src, r, Point(dx, dy));
 	}
 }
 
-void Gfx::blitKeyed(int pages, const Graphics::ManagedSurface &src, const Common::Rect &srcRect, int x, int y) {
+void Gfx::blitKeyed(int pages, const Surface &src, const Rect &srcRect, int x, int y) {
 	for (int i = 0; i < 2; i++) {
 		if (!(pages & (1 << i)))
 			continue;
-		Common::Rect r = srcRect;
+		Rect r = srcRect;
 		int dx = x, dy = y;
 		if (clipBlit(_pages[i], src, r, dx, dy))
-			_pages[i].transBlitFrom(src, r, Common::Point(dx, dy), 0);
+			_pages[i].transBlitFrom(src, r, Point(dx, dy), 0);
 	}
 }
 
-void Gfx::blitAdditive(int pages, const Graphics::ManagedSurface &src, int x, int y) {
+void Gfx::blitAdditive(int pages, const Surface &src, int x, int y) {
 	for (int i = 0; i < 2; i++) {
 		if (!(pages & (1 << i)))
 			continue;
-		Common::Rect r(src.w, src.h);
+		Rect r(src.w, src.h);
 		int dx = x, dy = y;
 		if (!clipBlit(_pages[i], src, r, dx, dy))
 			continue;
@@ -85,41 +85,41 @@ void Gfx::blitAdditive(int pages, const Graphics::ManagedSurface &src, int x, in
 				if (!(sr | sg | sb))
 					continue;
 				_pages[i].format.colorToRGB(_pages[i].getPixel(dx + xx, dy + yy), dr, dg, db);
-				_pages[i].setPixel(dx + xx, dy + yy, _pages[i].format.RGBToColor(MIN(255, sr + dr), MIN(255, sg + dg), MIN(255, sb + db)));
+				_pages[i].setPixel(dx + xx, dy + yy, _pages[i].format.RGBToColor(std::min(255, sr + dr), std::min(255, sg + dg), std::min(255, sb + db)));
 			}
 		}
 	}
 }
 
-void Gfx::fill(int pages, const Common::Rect &r, uint32 color) {
+void Gfx::fill(int pages, const Rect &r, uint32 color) {
 	for (int i = 0; i < 2; i++) {
 		if (!(pages & (1 << i)))
 			continue;
-		Common::Rect c = r;
-		c.clip(Common::Rect(kScreenWidth, kScreenHeight));
+		Rect c = r;
+		c.clip(Rect(kScreenWidth, kScreenHeight));
 		if (c.isValidRect() && !c.isEmpty())
 			_pages[i].fillRect(c, color);
 	}
 }
 
 void Gfx::clear(int pages) {
-	fill(pages, Common::Rect(kScreenWidth, kScreenHeight), 0);
+	fill(pages, Rect(kScreenWidth, kScreenHeight), 0);
 }
 
-void Gfx::restoreFromBack(const Common::Rect &r) {
-	Common::Rect c = r;
-	c.clip(Common::Rect(kScreenWidth, kScreenHeight));
+void Gfx::restoreFromBack(const Rect &r) {
+	Rect c = r;
+	c.clip(Rect(kScreenWidth, kScreenHeight));
 	if (c.isValidRect() && !c.isEmpty())
-		_pages[1].simpleBlitFrom(_pages[0], c, Common::Point(c.left, c.top));
+		_pages[1].simpleBlitFrom(_pages[0], c, Point(c.left, c.top));
 }
 
 uint32 Gfx::rgb(float r, float g, float b) const {
-	return _format.RGBToColor((byte)CLIP<int>((int)(r * 255.0f), 0, 255),
-	                          (byte)CLIP<int>((int)(g * 255.0f), 0, 255),
-	                          (byte)CLIP<int>((int)(b * 255.0f), 0, 255));
+	return _format.RGBToColor((byte)clip<int>((int)(r * 255.0f), 0, 255),
+	                          (byte)clip<int>((int)(g * 255.0f), 0, 255),
+	                          (byte)clip<int>((int)(b * 255.0f), 0, 255));
 }
 
-void Gfx::setCursor(const Graphics::ManagedSurface *image, int hotspotX, int hotspotY) {
+void Gfx::setCursor(const Surface *image, int hotspotX, int hotspotY) {
 	// Pointer images are screen-format surfaces; black (0) is transparent
 	if (image && image->format.bytesPerPixel == 2)
 		Platform::setCursor((const uint16 *)image->getPixels(), image->w, image->h, image->pitch, hotspotX, hotspotY, 0);
@@ -133,7 +133,7 @@ void Gfx::present() {
 	Platform::present((const uint16 *)_pages[1].getPixels(), _pages[1].pitch);
 }
 
-bool Gfx::saveScreenshot(const Common::String &hostPath) {
+bool Gfx::saveScreenshot(const std::string &hostPath) {
 	// The front page as PNG
 	std::vector<uint8> rgb((size_t)kScreenWidth * kScreenHeight * 3);
 	for (int y = 0; y < kScreenHeight; y++)
@@ -143,7 +143,7 @@ bool Gfx::saveScreenshot(const Common::String &hostPath) {
 	std::vector<uint8> png;
 	if (!Formats::encodePNG(kScreenWidth, kScreenHeight, rgb.data(), png))
 		return false;
-	std::unique_ptr<Common::WriteStream> f(Platform::createFile(hostPath.c_str()));
+	std::unique_ptr<WriteStream> f(Platform::createFile(hostPath.c_str()));
 	if (!f)
 		return false;
 	f->write(png.data(), (uint32)png.size());

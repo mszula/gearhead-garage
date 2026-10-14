@@ -5,7 +5,7 @@
 
 #include <string>
 
-#include "common/debug.h"
+#include "game/base.h"
 
 namespace Gearhead {
 
@@ -19,7 +19,7 @@ enum GearheadDebugChannels {
 };
 
 /** The channels of --debugflags */
-extern const Common::DebugChannelDef kDebugChannels[];
+extern const DebugChannel kDebugChannels[];
 
 enum GameDataKind {
 	kDataNone,

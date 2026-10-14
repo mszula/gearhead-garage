@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Transitional compatibility layer (see common/scummsys.h)
-#ifndef COMPAT_COMMON_RECT_H
-#define COMPAT_COMMON_RECT_H
+// Screen points and rectangles (16-bit coordinates, like the original's)
+#ifndef CORE_GEOMETRY_H
+#define CORE_GEOMETRY_H
 
-#include "common/scummsys.h"
+#include <algorithm>
 
-namespace Common {
+#include "core/types.h"
+
+namespace Core {
 
 struct Point {
 	int16 x = 0, y = 0;
@@ -58,7 +60,7 @@ struct Rect {
 	Rect findIntersectingRect(const Rect &r) const {
 		if (!intersects(r))
 			return Rect();
-		return Rect(MAX(r.left, left), MAX(r.top, top), MIN(r.right, right), MIN(r.bottom, bottom));
+		return Rect(std::max(r.left, left), std::max(r.top, top), std::min(r.right, right), std::min(r.bottom, bottom));
 	}
 	/** Shrinks the rect to its part inside @p r */
 	void clip(const Rect &r) {
@@ -82,10 +84,10 @@ struct Rect {
 	void clip(int16 maxw, int16 maxh) { clip(Rect(0, 0, maxw, maxh)); }
 	/** Grows the rect to contain @p r */
 	void extend(const Rect &r) {
-		left = MIN(left, r.left);
-		right = MAX(right, r.right);
-		top = MIN(top, r.top);
-		bottom = MAX(bottom, r.bottom);
+		left = std::min(left, r.left);
+		right = std::max(right, r.right);
+		top = std::min(top, r.top);
+		bottom = std::max(bottom, r.bottom);
 	}
 	void grow(int16 offset) {
 		top -= offset;
@@ -110,6 +112,6 @@ struct Rect {
 	void moveTo(const Point &p) { moveTo(p.x, p.y); }
 };
 
-} // namespace Common
+} // namespace Core
 
 #endif

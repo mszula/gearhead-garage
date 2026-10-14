@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/font.h"
 #include "game/gearhead.h"
 #include "game/gfx.h"
@@ -63,7 +61,7 @@ Pane::Pane() : _propagate(true) {
 void Pane::removeChild(Widget *w) {
 	for (uint i = 0; i < _children.size(); i++) {
 		if (_children[i] == w) {
-			_children.remove_at(i);
+			removeAt(_children, i);
 			return;
 		}
 	}
@@ -72,7 +70,7 @@ void Pane::removeChild(Widget *w) {
 void Pane::handleEvent(const Event &ev) {
 	Widget::handleEvent(ev);
 	// Copy: handlers may change the child list (e.g. by opening a dialog)
-	const Common::Array<Widget *> children = _children;
+	const std::vector<Widget *> children = _children;
 	for (uint i = 0; i < children.size(); i++) {
 		Widget *c = children[i];
 		if (!c)
@@ -99,9 +97,9 @@ void Pane::radioRelease(Widget *selected) {
 
 // ---------------------------------------------------------------- Button
 
-Button::Button(ButtonCallback *onClick) : _state(kStateUp), _pressed(false), _clickSound(nullptr),
+Button::Button(ButtonCallback *onClick) : _tag(0), _state(kStateUp), _pressed(false), _clickSound(nullptr),
 	_pressSound(nullptr), _releaseSound(nullptr), _radioMask(0), _parent(nullptr), _onClick(onClick),
-	_onPress(nullptr), _onRelease(nullptr), _onHeld(nullptr), _tag(0) {
+	_onPress(nullptr), _onRelease(nullptr), _onHeld(nullptr) {
 	_kind = kKindButton;
 }
 
@@ -173,7 +171,7 @@ void Button::onHeld() {
 		(*_onHeld)(this);
 }
 
-void Button::onLDown(const Common::Point &p) {
+void Button::onLDown(const Point &/*p*/) {
 	if (_radioMask) {
 		if (_state != kStateDisabled && _state != kStateDown) {
 			setState(kStateDown);
@@ -191,7 +189,7 @@ void Button::onLDown(const Common::Point &p) {
 	}
 }
 
-void Button::onLHeld(const Common::Point &p) {
+void Button::onLHeld(const Point &p) {
 	if (_radioMask)
 		return;
 	if (_state == kStateDown) {
@@ -204,14 +202,14 @@ void Button::onLHeld(const Common::Point &p) {
 	}
 }
 
-void Button::onMouseMove(const Common::Point &p) {
+void Button::onMouseMove(const Point &p) {
 	if (_radioMask)
 		return;
 	if (_state != kStateDisabled && _pressed)
 		setState(contains(p) ? kStateDown : kStateUp);
 }
 
-void Button::onLUp(const Common::Point &p) {
+void Button::onLUp(const Point &p) {
 	if (_radioMask || !_pressed)
 		return;
 	_pressed = false;
@@ -251,22 +249,22 @@ void ImageButton::freeOwned() {
 	_owned = false;
 }
 
-void ImageButton::setImages(Graphics::ManagedSurface *up, Graphics::ManagedSurface *down, Graphics::ManagedSurface *disabled) {
+void ImageButton::setImages(Surface *up, Surface *down, Surface *disabled) {
 	freeOwned();
 	_images[0] = up;
 	_images[1] = down;
 	_images[2] = disabled;
 	if (up)
-		_rect = Common::Rect(_rect.left, _rect.top, _rect.left + up->w, _rect.top + up->h);
+		_rect = Rect(_rect.left, _rect.top, _rect.left + up->w, _rect.top + up->h);
 }
 
-void ImageButton::setFromSheets(const Common::Rect &r, const Graphics::ManagedSurface &up,
-                                const Graphics::ManagedSurface &down, const Graphics::ManagedSurface &off) {
+void ImageButton::setFromSheets(const Rect &r, const Surface &up,
+                                const Surface &down, const Surface &off) {
 	freeOwned();
-	const Graphics::ManagedSurface *sheets[3] = { &up, &down, &off };
+	const Surface *sheets[3] = { &up, &down, &off };
 	for (int i = 0; i < 3; i++) {
-		_images[i] = new Graphics::ManagedSurface(r.width(), r.height(), sheets[i]->format);
-		_images[i]->simpleBlitFrom(*sheets[i], r, Common::Point(0, 0));
+		_images[i] = new Surface(r.width(), r.height(), sheets[i]->format);
+		_images[i]->simpleBlitFrom(*sheets[i], r, Point(0, 0));
 	}
 	_owned = true;
 	_rect = r;
@@ -277,14 +275,14 @@ void ImageButton::setPos(int x, int y) {
 }
 
 void ImageButton::onRefresh() {
-	const Graphics::ManagedSurface *img = (_state >= 0 && _state < 3) ? _images[_state] : nullptr;
+	const Surface *img = (_state >= 0 && _state < 3) ? _images[_state] : nullptr;
 	if (img)
 		g_engine->_gfx->blit(kPageBoth, *img, _rect.left, _rect.top);
 }
 
 // ---------------------------------------------------------------- TextBox
 
-void TextBox::draw(const BlitFont &font, const Common::String &text, int hAlign, int vAlign, int keyMode, int pages) {
+void TextBox::draw(const BlitFont &font, const std::string &text, int hAlign, int vAlign, int keyMode, int pages) {
 	if (pages & kPageFront)
 		g_engine->_gfx->restoreFromBack(_rect);
 	font.drawText(*g_engine->_gfx, text, _rect, hAlign, vAlign, keyMode, pages & kPageFront);
@@ -292,8 +290,8 @@ void TextBox::draw(const BlitFont &font, const Common::String &text, int hAlign,
 
 // ---------------------------------------------------------------- Dialog
 
-Dialog::Dialog() : _msgHAlign(kAlignCenter), _msgVAlign(kAlignCenter), _takeFocus(false), _framePages(kPageBoth),
-	_openSound(true), _closeSound(true), _frame(nullptr), _msgFont(nullptr),
+Dialog::Dialog() : _takeFocus(false), _framePages(kPageBoth), _openSound(true), _closeSound(true),
+	_msgHAlign(kAlignCenter), _msgVAlign(kAlignCenter), _frame(nullptr), _msgFont(nullptr),
 	_titleFont(nullptr), _savedRoot(nullptr), _savedKeyTarget(nullptr), _isOpen(false) {
 	_saved[0] = _saved[1] = nullptr;
 	_msgFont = &g_engine->_fonts[kFontDialog];
@@ -305,21 +303,21 @@ Dialog::~Dialog() {
 	delete _saved[1];
 }
 
-void Dialog::setFrame(const Common::String &image) {
+void Dialog::setFrame(const std::string &image) {
 	_frame = g_engine->_res->getImage(image);
 }
 
 void Dialog::setPos(int x, int y) {
 	const int w = _frame ? _frame->w : 0;
 	const int h = _frame ? _frame->h : 0;
-	_frameRect = Common::Rect(x, y, x + w, y + h);
+	_frameRect = Rect(x, y, x + w, y + h);
 	_rect = _frameRect;
 	const int lineH = g_engine->_fonts[kFontDialog].lineHeight();
-	_titleRect = Common::Rect(x + 20, y + 10, _frameRect.right - 10, y + 10 + lineH);
-	_messageRect = Common::Rect(x + 10, _titleRect.bottom + 10, _frameRect.right - 10, _frameRect.bottom - 50);
-	_anchorLeft = Common::Point(x + 11, y + 132);
-	_anchorRight = Common::Point(x + 128, y + 132);
-	_anchorCenter = Common::Point(x + 71, y + 132);
+	_titleRect = Rect(x + 20, y + 10, _frameRect.right - 10, y + 10 + lineH);
+	_messageRect = Rect(x + 10, _titleRect.bottom + 10, _frameRect.right - 10, _frameRect.bottom - 50);
+	_anchorLeft = Point(x + 11, y + 132);
+	_anchorRight = Point(x + 128, y + 132);
+	_anchorCenter = Point(x + 71, y + 132);
 }
 
 void Dialog::open() {
@@ -336,11 +334,11 @@ void Dialog::open() {
 
 	for (int i = 0; i < 2; i++) {
 		delete _saved[i];
-		Graphics::ManagedSurface &page = i ? gfx->front() : gfx->back();
-		Common::Rect r = _frameRect;
-		r.clip(Common::Rect(kScreenWidth, kScreenHeight));
-		_saved[i] = new Graphics::ManagedSurface(r.width(), r.height(), page.format);
-		_saved[i]->simpleBlitFrom(page, r, Common::Point(0, 0));
+		Surface &page = i ? gfx->front() : gfx->back();
+		Rect r = _frameRect;
+		r.clip(Rect(kScreenWidth, kScreenHeight));
+		_saved[i] = new Surface(r.width(), r.height(), page.format);
+		_saved[i]->simpleBlitFrom(page, r, Point(0, 0));
 	}
 	if (_frame)
 		gfx->blit(_framePages, *_frame, _frameRect.left, _frameRect.top);
@@ -351,7 +349,7 @@ void Dialog::open() {
 	refresh();
 }
 
-void Dialog::setButtons(const Common::Array<Widget *> &own, const Common::Array<Widget *> &extra) {
+void Dialog::setButtons(const std::vector<Widget *> &own, const std::vector<Widget *> &extra) {
 	clearChildren();
 	for (uint i = 0; i < own.size(); i++)
 		addChild(own[i]);
@@ -393,22 +391,22 @@ PreFabDialog::PreFabDialog() : _result(-1) {
 PreFabDialog::~PreFabDialog() {
 }
 
-void PreFabDialog::addButtonType(const Common::String &up, const Common::String &down) {
+void PreFabDialog::addButtonType(const std::string &up, const std::string &down) {
 	_up.push_back(g_engine->_res->getImage(up));
 	_down.push_back(g_engine->_res->getImage(down));
 }
 
-void PreFabDialog::setButtonPositions(const Common::Point &left, const Common::Point &right, const Common::Point &center) {
+void PreFabDialog::setButtonPositions(const Point &left, const Point &right, const Point &center) {
 	_posLeft = left;
 	_posRight = right;
 	_posCenter = center;
 }
 
-void PreFabDialog::onLeft(Button *b) {
+void PreFabDialog::onLeft(Button */*b*/) {
 	_result = 1;
 }
 
-void PreFabDialog::onRight(Button *b) {
+void PreFabDialog::onRight(Button */*b*/) {
 	_result = 0;
 }
 
@@ -421,7 +419,7 @@ int PreFabDialog::run() {
 	return _result;
 }
 
-bool PreFabDialog::ask(const Common::String &title, const Common::String &message, int typeLeft, int typeRight) {
+bool PreFabDialog::ask(const std::string &title, const std::string &message, int typeLeft, int typeRight) {
 	if (_up.size() < 2)
 		error("TPreFabDialog button images not loaded.");
 	setTexts(title, message);
@@ -450,7 +448,7 @@ PreFabDialog *createMessageBox() {
 	return d;
 }
 
-void PreFabDialog::message(const Common::String &title, const Common::String &message, int type) {
+void PreFabDialog::message(const std::string &title, const std::string &message, int type) {
 	setTexts(title, message);
 	_left.setImages(_up[type], _down[type], _up[type]);
 	_left.setPos(_posCenter.x, _posCenter.y);

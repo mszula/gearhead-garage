@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "common/stream.h"
-#include "common/textconsole.h"
-
+#include "game/base.h"
 #include "game/detection.h"
 #include "game/resources.h"
 #include "game/sound.h"
@@ -49,11 +46,11 @@ SoundManager::SoundManager(Resources &res) : _res(res) {
 
 SoundManager::~SoundManager() {
 	for (SoundMap::iterator it = _cache.begin(); it != _cache.end(); ++it)
-		delete it->_value;
+		delete it->second;
 }
 
-Sound *SoundManager::loadUncached(const Common::String &name, Platform::Mixer::Type type) {
-	Common::SeekableReadStream *s = _res.openSound(name);
+Sound *SoundManager::loadUncached(const std::string &name, Platform::Mixer::Type type) {
+	SeekableReadStream *s = _res.openSound(name);
 	if (!s)
 		error("Couldn't load sound: %s", name.c_str());
 	const uint32 size = s->size();
@@ -68,16 +65,16 @@ Sound *SoundManager::loadUncached(const Common::String &name, Platform::Mixer::T
 	return snd;
 }
 
-Sound *SoundManager::get(const Common::String &name) {
+Sound *SoundManager::get(const std::string &name) {
 	SoundMap::iterator it = _cache.find(name);
 	if (it != _cache.end())
-		return it->_value;
+		return it->second;
 	Sound *snd = loadUncached(name, Platform::Mixer::kSfx);
 	_cache[name] = snd;
 	return snd;
 }
 
-void SoundManager::play(const Common::String &name) {
+void SoundManager::play(const std::string &name) {
 	get(name)->play();
 }
 

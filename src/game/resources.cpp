@@ -2,14 +2,9 @@
 
 #include <vector>
 
-#include "common/algorithm.h"
-#include "common/debug.h"
-#include "common/stream.h"
-#include "common/textconsole.h"
 #include "formats/image.h"
-#include "graphics/managed_surface.h"
-
 #include "game/archive.h"
+#include "game/base.h"
 #include "game/detection.h"
 #include "game/resources.h"
 #include "platform/fs.h"
@@ -21,35 +16,35 @@ Resources::Resources() {
 
 Resources::~Resources() {
 	for (ImageMap::iterator it = _images.begin(); it != _images.end(); ++it)
-		delete it->_value.surface;
+		delete it->second.surface;
 	for (ArchiveMap::iterator it = _archives.begin(); it != _archives.end(); ++it)
-		delete it->_value;
+		delete it->second;
 }
 
-void Resources::init(const Graphics::PixelFormat &screenFormat) {
+void Resources::init(const PixelFormat &screenFormat) {
 	_format = screenFormat;
 }
 
-Common::String Resources::normalize(const Common::String &path) {
-	Common::String out;
+std::string Resources::normalize(const std::string &path) {
+	std::string out;
 	for (uint i = 0; i < path.size(); i++)
 		out += (path[i] == '\\') ? '/' : path[i];
-	while (out.hasPrefix("./"))
+	while (startsWith(out, "./"))
 		out.erase(0, 2);
 	return out;
 }
 
-Common::SeekableReadStream *Resources::openRaw(const Common::String &norm) {
+SeekableReadStream *Resources::openRaw(const std::string &norm) {
 	return Platform::openData(norm.c_str());
 }
 
-CLibArchive *Resources::getArchive(const Common::String &normArchivePath) {
+CLibArchive *Resources::getArchive(const std::string &normArchivePath) {
 	ArchiveMap::iterator it = _archives.find(normArchivePath);
 	if (it != _archives.end())
-		return it->_value;
+		return it->second;
 
 	CLibArchive *archive = nullptr;
-	Common::SeekableReadStream *s = openRaw(normArchivePath);
+	SeekableReadStream *s = openRaw(normArchivePath);
 	if (s) {
 		archive = new CLibArchive();
 		if (!archive->open(s, normArchivePath)) {
@@ -61,20 +56,20 @@ CLibArchive *Resources::getArchive(const Common::String &normArchivePath) {
 	return archive;
 }
 
-Common::SeekableReadStream *Resources::open(const Common::String &path) {
-	const Common::String norm = normalize(path);
-	Common::SeekableReadStream *s = openRaw(norm);
+SeekableReadStream *Resources::open(const std::string &path) {
+	const std::string norm = normalize(path);
+	SeekableReadStream *s = openRaw(norm);
 	if (s) {
 		debugC(2, kDebugResources, "open %s: file", norm.c_str());
 		return s;
 	}
 
 	// Try every path prefix as an archive; the first existing one is used
-	for (size_t pos = norm.findFirstOf('/'); pos != Common::String::npos; pos = norm.findFirstOf('/', pos + 1)) {
-		CLibArchive *archive = getArchive(Common::String(norm.c_str(), pos) + ".dat");
+	for (size_t pos = norm.find('/'); pos != std::string::npos; pos = norm.find('/', pos + 1)) {
+		CLibArchive *archive = getArchive(std::string(norm.c_str(), pos) + ".dat");
 		if (!archive)
 			continue;
-		const Common::String member = norm.substr(pos + 1);
+		const std::string member = substrOf(norm, pos + 1);
 		s = archive->createReadStreamForMember(member);
 		debugC(2, kDebugResources, "open %s: %s in %s", norm.c_str(), s ? "found" : "NOT found", archive->getName().c_str());
 		return s;
@@ -83,35 +78,35 @@ Common::SeekableReadStream *Resources::open(const Common::String &path) {
 	return nullptr;
 }
 
-bool Resources::exists(const Common::String &path) {
-	Common::SeekableReadStream *s = open(path);
+bool Resources::exists(const std::string &path) {
+	SeekableReadStream *s = open(path);
 	delete s;
 	return s != nullptr;
 }
 
-Common::StringArray Resources::list(const Common::String &dir, const Common::String &pattern) {
-	Common::StringArray names;
+std::vector<std::string> Resources::list(const std::string &dir, const std::string &pattern) {
+	std::vector<std::string> names;
 	const std::vector<std::string> files = Platform::listData(normalize(dir).c_str(), pattern.c_str());
 	for (const std::string &f : files) {
 		bool dup = false;
 		for (uint i = 0; i < names.size() && !dup; i++)
-			dup = names[i].equalsIgnoreCase(f.c_str());
+			dup = equalsIgnoreCase(names[i], f.c_str());
 		if (!dup)
 			names.push_back(f.c_str());
 	}
-	Common::sort(names.begin(), names.end());
+	std::stable_sort(names.begin(), names.end());
 	return names;
 }
 
-Graphics::ManagedSurface *Resources::loadImage(const Common::String &path, const Graphics::PixelFormat *format) {
-	Common::SeekableReadStream *s = open(path);
+Surface *Resources::loadImage(const std::string &path, const PixelFormat *format) {
+	SeekableReadStream *s = open(path);
 	if (!s)
 		return nullptr;
 
-	Common::String ext;
-	const size_t dot = path.findLastOf('.');
-	if (dot != Common::String::npos)
-		ext = path.substr(dot + 1);
+	std::string ext;
+	const size_t dot = path.rfind('.');
+	if (dot != std::string::npos)
+		ext = substrOf(path, dot + 1);
 	std::vector<byte> data((size_t)s->size());
 	if (!data.empty())
 		s->read(data.data(), (uint32)data.size());
@@ -122,8 +117,8 @@ Graphics::ManagedSurface *Resources::loadImage(const Common::String &path, const
 		warning("Resources: cannot decode %s", path.c_str());
 		return nullptr;
 	}
-	const Graphics::PixelFormat &fmt = format ? *format : _format;
-	Graphics::ManagedSurface *out = new Graphics::ManagedSurface(img.w, img.h, fmt);
+	const PixelFormat &fmt = format ? *format : _format;
+	Surface *out = new Surface(img.w, img.h, fmt);
 	const byte *p = img.rgba.data();
 	for (int y = 0; y < img.h; y++)
 		for (int x = 0; x < img.w; x++, p += 4)
@@ -131,17 +126,17 @@ Graphics::ManagedSurface *Resources::loadImage(const Common::String &path, const
 	return out;
 }
 
-Graphics::ManagedSurface *Resources::getImage(const Common::String &name, bool useGfxDir) {
-	const Common::String path = useGfxDir ? "Data\\Gfx24\\" + name : name;
-	const Common::String key = normalize(path);
+Surface *Resources::getImage(const std::string &name, bool useGfxDir) {
+	const std::string path = useGfxDir ? "Data\\Gfx24\\" + name : name;
+	const std::string key = normalize(path);
 	ImageMap::iterator it = _images.find(key);
 	if (it != _images.end()) {
-		it->_value.refs++;
-		return it->_value.surface;
+		it->second.refs++;
+		return it->second.surface;
 	}
 
 	debugC(1, kDebugResources, "Loading Resource: %s", path.c_str());
-	Graphics::ManagedSurface *img = loadImage(path);
+	Surface *img = loadImage(path);
 	if (!img)
 		error("Error loading bitmap resource. %s", path.c_str());
 
@@ -152,28 +147,28 @@ Graphics::ManagedSurface *Resources::getImage(const Common::String &name, bool u
 	return img;
 }
 
-void Resources::release(Graphics::ManagedSurface *image) {
+void Resources::release(Surface *image) {
 	for (ImageMap::iterator it = _images.begin(); it != _images.end(); ++it) {
-		if (it->_value.surface == image) {
-			it->_value.refs--;
+		if (it->second.surface == image) {
+			it->second.refs--;
 			return;
 		}
 	}
 }
 
 void Resources::purge() {
-	Common::StringArray dead;
+	std::vector<std::string> dead;
 	for (ImageMap::iterator it = _images.begin(); it != _images.end(); ++it) {
-		if (it->_value.refs < 1) {
-			delete it->_value.surface;
-			dead.push_back(it->_key);
+		if (it->second.refs < 1) {
+			delete it->second.surface;
+			dead.push_back(it->first);
 		}
 	}
 	for (uint i = 0; i < dead.size(); i++)
 		_images.erase(dead[i]);
 }
 
-Common::SeekableReadStream *Resources::openSound(const Common::String &name) {
+SeekableReadStream *Resources::openSound(const std::string &name) {
 	return open("Data\\Sound16\\" + name);
 }
 

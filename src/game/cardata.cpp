@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "common/debug.h"
-#include "common/endian.h"
-#include "common/stream.h"
-#include "common/textconsole.h"
-#include "graphics/managed_surface.h"
-
+#include "game/base.h"
 #include "game/cardata.h"
 #include "game/detection.h"
 #include "game/gearhead.h"
@@ -52,7 +47,7 @@ static int pow2Floor(int v) {
 	return p;
 }
 
-bool decodeBitmapPixels(const TLVChunk &bm, int &w, int &h, Common::Array<byte> &src) {
+bool decodeBitmapPixels(const TLVChunk &bm, int &w, int &h, std::vector<byte> &src) {
 	w = bm.getInt(kTag_BITMAP_WIDTH);
 	h = bm.getInt(kTag_BITMAP_HEIGHT);
 	const int fmt = bm.getInt(kTag_BITMAP_FORMAT);
@@ -67,7 +62,7 @@ bool decodeBitmapPixels(const TLVChunk &bm, int &w, int &h, Common::Array<byte> 
 	for (int i = 0; i < w * h; i++) {
 		byte r = 0, g = 0, b = 0;
 		if (fmt == 16 && (uint32)i * 2 + 1 < dataSize) {
-			const uint16 v = READ_LE_UINT16(data + i * 2);
+			const uint16 v = readLE16(data + i * 2);
 			r = ((v >> 11) & 31) << 3 | ((v >> 11) & 31) >> 2;
 			g = ((v >> 5) & 63) << 2 | ((v >> 5) & 63) >> 4;
 			b = (v & 31) << 3 | (v & 31) >> 2;
@@ -77,7 +72,7 @@ bool decodeBitmapPixels(const TLVChunk &bm, int &w, int &h, Common::Array<byte> 
 			r = data[i * 3 + 2];
 		} else if ((fmt == 8 || fmt == 0xb) && (uint32)i < dataSize && palChunk) {
 			const byte idx = data[i];
-			const Common::Array<byte> &pal = palChunk->data();
+			const std::vector<byte> &pal = palChunk->data();
 			if ((uint)idx * 3 + 2 < pal.size()) {
 				r = pal[idx * 3];
 				g = pal[idx * 3 + 1];
@@ -96,12 +91,12 @@ bool decodeBitmapPixels(const TLVChunk &bm, int &w, int &h, Common::Array<byte> 
 	return true;
 }
 
-Graphics::ManagedSurface *decodeBitmapSurface(const TLVChunk &bm, const Graphics::PixelFormat &format) {
+Surface *decodeBitmapSurface(const TLVChunk &bm, const PixelFormat &format) {
 	int w, h;
-	Common::Array<byte> src;
+	std::vector<byte> src;
 	if (!decodeBitmapPixels(bm, w, h, src))
 		return nullptr;
-	Graphics::ManagedSurface *s = new Graphics::ManagedSurface(w, h, format);
+	Surface *s = new Surface(w, h, format);
 	for (int y = 0; y < h; y++)
 		for (int x = 0; x < w; x++) {
 			const byte *p = &src[(y * w + x) * 4];
@@ -110,7 +105,7 @@ Graphics::ManagedSurface *decodeBitmapSurface(const TLVChunk &bm, const Graphics
 	return s;
 }
 
-void resizeRGBA(int w, int h, const Common::Array<byte> &src, int dw, int dh, Common::Array<byte> &dst) {
+void resizeRGBA(int w, int h, const std::vector<byte> &src, int dw, int dh, std::vector<byte> &dst) {
 	// Bitmap_resize for true-colour bitmaps: 2x2 bilinear, 16.16 steps, 4-bit weights
 	dst.resize(dw * dh * 4);
 	if (w <= 0 || h <= 0)
@@ -118,11 +113,11 @@ void resizeRGBA(int w, int h, const Common::Array<byte> &src, int dw, int dh, Co
 	const uint32 stepX = ((uint32)w << 16) / dw, stepY = ((uint32)h << 16) / dh;
 	for (int y = 0; y < dh; y++) {
 		const uint32 sy = y * stepY;
-		const int y0 = MIN<int>(sy >> 16, h - 1), y1 = MIN(y0 + 1, h - 1);
+		const int y0 = std::min<int>(sy >> 16, h - 1), y1 = std::min(y0 + 1, h - 1);
 		const int fy = (sy >> 12) & 15;
 		for (int x = 0; x < dw; x++) {
 			const uint32 sx = x * stepX;
-			const int x0 = MIN<int>(sx >> 16, w - 1), x1 = MIN(x0 + 1, w - 1);
+			const int x0 = std::min<int>(sx >> 16, w - 1), x1 = std::min(x0 + 1, w - 1);
 			const int fx = (sx >> 12) & 15;
 			for (int c = 0; c < 4; c++) {
 				const int a = src[(y0 * w + x0) * 4 + c] * (16 - fx) + src[(y0 * w + x1) * 4 + c] * fx;
@@ -133,20 +128,20 @@ void resizeRGBA(int w, int h, const Common::Array<byte> &src, int dw, int dh, Co
 	}
 }
 
-void textureFromRGBA(int w, int h, const Common::Array<byte> &src, Texture3D &tex) {
-	const int size = MIN<int>(MAX(pow2Floor(w), pow2Floor(h)), kMaxTextureSize);
+void textureFromRGBA(int w, int h, const std::vector<byte> &src, Texture3D &tex) {
+	const int size = std::min<int>(std::max(pow2Floor(w), pow2Floor(h)), kMaxTextureSize);
 	tex.create(size);
 	if (size == w && size == h) {
 		memcpy(tex.rgba.data(), src.data(), src.size());
 		return;
 	}
 	for (int y = 0; y < size; y++) {
-		const float fy = MAX(0.0f, (y + 0.5f) * h / size - 0.5f);
-		const int y0 = MIN<int>((int)fy, h - 1), y1 = MIN(y0 + 1, h - 1);
+		const float fy = std::max(0.0f, (y + 0.5f) * h / size - 0.5f);
+		const int y0 = std::min<int>((int)fy, h - 1), y1 = std::min(y0 + 1, h - 1);
 		const float ty = fy - y0;
 		for (int x = 0; x < size; x++) {
-			const float fx = MAX(0.0f, (x + 0.5f) * w / size - 0.5f);
-			const int x0 = MIN<int>((int)fx, w - 1), x1 = MIN(x0 + 1, w - 1);
+			const float fx = std::max(0.0f, (x + 0.5f) * w / size - 0.5f);
+			const int x0 = std::min<int>((int)fx, w - 1), x1 = std::min(x0 + 1, w - 1);
 			const float tx = fx - x0;
 			for (int c = 0; c < 4; c++) {
 				const float a = src[(y0 * w + x0) * 4 + c] * (1 - tx) + src[(y0 * w + x1) * 4 + c] * tx;
@@ -160,7 +155,7 @@ void textureFromRGBA(int w, int h, const Common::Array<byte> &src, Texture3D &te
 
 void decodeTextureBitmap(const TLVChunk &bm, Texture3D &tex) {
 	int w, h;
-	Common::Array<byte> src;
+	std::vector<byte> src;
 	if (!decodeBitmapPixels(bm, w, h, src)) {
 		tex.create(1);
 		return;
@@ -183,7 +178,7 @@ void Material3D::updateTranslucency() {
 static Vec3 readVec3(const TLVChunk *c) {
 	if (!c)
 		return Vec3();
-	const Common::Array<float> f = c->asFloatArray();
+	const std::vector<float> f = c->asFloatArray();
 	return f.size() >= 3 ? Vec3(f[0], f[1], f[2]) : Vec3();
 }
 
@@ -218,9 +213,9 @@ void CarModel::clear() {
 	_loaded = false;
 }
 
-bool CarModel::loadHeader(Resources &res, const Common::String &path) {
+bool CarModel::loadHeader(Resources &res, const std::string &path) {
 	_path = path;
-	Common::SeekableReadStream *s = res.open(path);
+	SeekableReadStream *s = res.open(path);
 	if (!s)
 		return false;
 	TLVChunk *root = TLVReader::parseFile(*s, kTag_CARFILE);
@@ -244,23 +239,23 @@ Mesh3D *CarModel::readMesh(const TLVChunk &c) {
 	m->local = Mat4::fromAxes(readVec3(c.find(kTag_MESH_MATRIXX)), readVec3(c.find(kTag_MESH_MATRIXY)),
 	                          readVec3(c.find(kTag_MESH_MATRIXZ)), readVec3(c.find(kTag_MESH_LOC)));
 
-	const Common::Array<const TLVChunk *> verts = c.findAll(kTag_MESH_VERT);
+	const std::vector<const TLVChunk *> verts = c.findAll(kTag_MESH_VERT);
 	m->vertices.resize(verts.size());
 	for (uint i = 0; i < verts.size(); i++) {
 		m->vertices[i].pos = readVec3(verts[i]->find(kTag_VERT_LOC));
 		m->vertices[i].normal = readVec3(verts[i]->find(kTag_VERT_NORMAL));
 	}
 
-	const Common::Array<const TLVChunk *> polys = c.findAll(kTag_MESH_POLY);
+	const std::vector<const TLVChunk *> polys = c.findAll(kTag_MESH_POLY);
 	m->polys.resize(polys.size());
 	static const uint kVertTags[3] = { kTag_POLY_VERTINDEX1, kTag_POLY_VERTINDEX2, kTag_POLY_VERTINDEX3 };
 	static const uint kMapTags[3] = { kTag_POLY_MAP1, kTag_POLY_MAP2, kTag_POLY_MAP3 };
 	for (uint i = 0; i < polys.size(); i++) {
 		MeshPoly &p = m->polys[i];
 		for (int k = 0; k < 3; k++) {
-			p.v[k] = CLIP<int>(polys[i]->getInt(kVertTags[k]), 0, MAX<int>(0, (int)m->vertices.size() - 1));
+			p.v[k] = clip<int>(polys[i]->getInt(kVertTags[k]), 0, std::max<int>(0, (int)m->vertices.size() - 1));
 			const TLVChunk *uv = polys[i]->find(kMapTags[k]);
-			const Common::Array<float> f = uv ? uv->asFloatArray() : Common::Array<float>();
+			const std::vector<float> f = uv ? uv->asFloatArray() : std::vector<float>();
 			p.uv[k][0] = f.size() > 0 ? f[0] : 0.0f;
 			p.uv[k][1] = f.size() > 1 ? f[1] : 0.0f;
 		}
@@ -277,24 +272,24 @@ Mesh3D *CarModel::readMesh(const TLVChunk &c) {
 		if (i == 0) {
 			m->boundsMin = m->boundsMax = w;
 		} else {
-			m->boundsMin = Vec3(MIN(m->boundsMin.x, w.x), MIN(m->boundsMin.y, w.y), MIN(m->boundsMin.z, w.z));
-			m->boundsMax = Vec3(MAX(m->boundsMax.x, w.x), MAX(m->boundsMax.y, w.y), MAX(m->boundsMax.z, w.z));
+			m->boundsMin = Vec3(std::min(m->boundsMin.x, w.x), std::min(m->boundsMin.y, w.y), std::min(m->boundsMin.z, w.z));
+			m->boundsMax = Vec3(std::max(m->boundsMax.x, w.x), std::max(m->boundsMax.y, w.y), std::max(m->boundsMax.z, w.z));
 		}
 	}
 	return m;
 }
 
-static bool isPaintTextureName(const Common::String &name) {
-	Common::String n = name;
-	n.toLowercase();
-	return n.hasPrefix("painton") || n.hasSuffix("tex.jpg");
+static bool isPaintTextureName(const std::string &name) {
+	std::string n = name;
+	toLower(n);
+	return startsWith(n, "painton") || endsWith(n, "tex.jpg");
 }
 
 bool CarModel::load(Resources &res) {
 	if (_loaded)
 		return true;
 	clear();
-	Common::SeekableReadStream *s = res.open(_path);
+	SeekableReadStream *s = res.open(_path);
 	if (!s)
 		return false;
 	TLVChunk *root = TLVReader::parseFile(*s, kTag_CARFILE);
@@ -368,12 +363,12 @@ bool CarModel::load(Resources &res) {
 			p->amea = c.getInt(kTag_PD_AMEA) != 0;
 			p->visibleInCar = c.getInt(kTag_PD_VIC, 1) != 0;
 			p->special = c.getInt(kTag_PD_SPECIAL);
-			const Common::Array<const TLVChunk *> bolts = c.findAll(kTag_PD_BOLT);
+			const std::vector<const TLVChunk *> bolts = c.findAll(kTag_PD_BOLT);
 			for (uint b = 0; b < bolts.size(); b++)
 				p->bolts.push_back(readVec3(bolts[b]));
 			const TLVChunk *mm = c.find(kTag_PD_MULTIMAT);
 			if (mm) {
-				const Common::Array<const TLVChunk *> mats = mm->findAll(kTag_MMAT_MATERIALINDEX);
+				const std::vector<const TLVChunk *> mats = mm->findAll(kTag_MMAT_MATERIALINDEX);
 				for (uint k = 0; k < mats.size(); k++)
 					p->multiMaterials.push_back(mats[k]->asInt());
 				if (mm->find(kTag_MMAT_SWITCHPOLYLIST))
@@ -385,7 +380,7 @@ bool CarModel::load(Resources &res) {
 		case kTag_CD_AUTOMESH:
 		case kTag_CD_SPECMESH: {
 			Mesh3D *m = readMesh(c);
-			Common::Array<Mesh3D *> &list = (c.id() == kTag_CD_AUTOMESH) ? _meshes : _specMeshes;
+			std::vector<Mesh3D *> &list = (c.id() == kTag_CD_AUTOMESH) ? _meshes : _specMeshes;
 			if (m->index < 0) {
 				delete m;
 				break;
@@ -418,14 +413,14 @@ bool CarModel::load(Resources &res) {
 	}
 	delete root;
 
-	_specMeshes.resize(MAX(_specMeshes.size(), _meshes.size()));
+	_specMeshes.resize(std::max(_specMeshes.size(), _meshes.size()));
 
 	// Bind meshes to parts: for each mesh, the first part with that mesh name
 	for (uint i = 0; i < _meshes.size(); i++) {
 		if (!_meshes[i])
 			continue;
 		for (uint p = 0; p < _parts.size(); p++) {
-			if (_parts[p]->meshName.equalsIgnoreCase(_meshes[i]->name)) {
+			if (equalsIgnoreCase(_parts[p]->meshName, _meshes[i]->name)) {
 				_parts[p]->meshIndex = i;
 				break;
 			}
@@ -450,7 +445,7 @@ bool CarModel::load(Resources &res) {
 
 	_loaded = true;
 	debugC(1, kDebugGame, "Loaded car %d '%s': %d textures, %d materials, %d meshes, %d parts", _id, _name.c_str(),
-	       _textures.size(), _materials.size(), _meshes.size(), _parts.size());
+	       (int)_textures.size(), (int)_materials.size(), (int)_meshes.size(), (int)_parts.size());
 	return true;
 }
 
@@ -470,7 +465,7 @@ CarList::~CarList() {
 
 void CarList::loadAll(Resources &res) {
 	_res = &res;
-	const Common::StringArray files = res.list("Data\\Cars", "*.car");
+	const std::vector<std::string> files = res.list("Data\\Cars", "*.car");
 	for (uint i = 0; i < files.size(); i++) {
 		CarModel *m = new CarModel();
 		if (m->loadHeader(res, "Data\\Cars\\" + files[i])) {
@@ -497,7 +492,7 @@ CarModel *CarList::find(int id, bool load) {
 
 const char *conditionName(int condition) {
 	static const char *const kNames[4] = { "Scrap", "Barely", "Worn", "Perfect" };
-	return kNames[CLIP(condition, 0, 3)];
+	return kNames[clip(condition, 0, 3)];
 }
 
 const Material3D *conditionMaterial(int condition) {
@@ -508,7 +503,7 @@ const Material3D *conditionMaterial(int condition) {
 static const float kStatusColour[4][3] = { { 0.25f, 0.25f, 0.25f }, { 0.75f, 0.05f, 0.05f }, { 0.75f, 0.75f, 0.05f }, { 0.05f, 0.5f, 0.05f } };
 
 Vec3 conditionColour(int condition) {
-	const float *c = kStatusColour[CLIP(condition, 0, 3)];
+	const float *c = kStatusColour[clip(condition, 0, 3)];
 	return Vec3(c[0], c[1], c[2]);
 }
 
@@ -539,16 +534,16 @@ ConditionMaterials::ConditionMaterials() {
 }
 
 const Material3D *ConditionMaterials::material(int condition) const {
-	return &_material[CLIP(condition, 0, 3)];
+	return &_material[clip(condition, 0, 3)];
 }
 
 const Material3D *ConditionMaterials::highlight(int condition) const {
-	return &_highlight[CLIP(condition, 0, 3)];
+	return &_highlight[clip(condition, 0, 3)];
 }
 
 void loadPaintColors(Resources &res) {
-	const Graphics::PixelFormat rgb24 = Graphics::PixelFormat::createFormatRGB24();
-	Graphics::ManagedSurface *img = res.loadImage("Data\\Gfx24\\PaintColors.tga", &rgb24);
+	const PixelFormat rgb24 = PixelFormat::createFormatRGB24();
+	Surface *img = res.loadImage("Data\\Gfx24\\PaintColors.tga", &rgb24);
 	if (!img)
 		error("Error loading bitmap resource. Data\\Gfx24\\PaintColors.tga");
 	for (int i = 0; i < kNumPaintColors; i++) {
@@ -563,7 +558,7 @@ void loadPaintColors(Resources &res) {
 }
 
 Vec3 paintColor(int index) {
-	return g_engine->_paintColors[CLIP(index, 0, kNumPaintColors - 1)];
+	return g_engine->_paintColors[clip(index, 0, kNumPaintColors - 1)];
 }
 
 } // End of namespace Gearhead
