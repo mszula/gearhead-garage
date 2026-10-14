@@ -1,5 +1,6 @@
-# Every toolchain builds the game; where the target can run, a headless test of the platform
-# layer (--hello, no game data needed)
+# Every target builds and gets its package (tools/package.sh); the unit tests run where the target
+# runs, with a headless test of the platform layer (--hello, no game data needed). A pushed v* tag
+# attaches the packages to a GitHub Release, under the names the project's download page links to.
 name: build
 
 on:
@@ -7,7 +8,7 @@ on:
   pull_request:
 
 jobs:
-  linux:
+  linux-tests:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -25,15 +26,21 @@ jobs:
       - run: cmake --preset linux-asan && cmake --build build/linux-asan -j4
       - run: cd build/linux-asan && ./gearhead-tests
 
-  macos:
-    runs-on: macos-14
+  # The Linux packages: Debian 11 in Docker (glibc 2.31), arm64 and armhf under QEMU
+  linux:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        arch: [x86_64, arm64, armhf]
     steps:
       - uses: actions/checkout@v4
-      - run: brew install sdl2
-      - run: cmake --preset macos && cmake --build build/macos -j4
-      - run: ./build/macos/cxx-check
-      - run: cd build/macos && ./gearhead-tests
-      - run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/macos/gearhead-garage --hello --smoke 30 --novsync
+      - uses: docker/setup-qemu-action@v3
+        if: matrix.arch != 'x86_64'
+      - run: tools/build-linux.sh ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-linux-${{ matrix.arch }}
+          path: build/linux-${{ matrix.arch }}/gearhead-garage
 
   windows-mingw:
     runs-on: ubuntu-24.04
@@ -44,22 +51,94 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y cmake g++-mingw-w64-x86-64
       - name: SDL2 MinGW development package
         run: |
-          curl -fsSL -o sdl2.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-$SDL2_VERSION/SDL2-devel-$SDL2_VERSION-mingw.tar.gz
+          curl -fsSL -o sdl2.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-$SDL2_VERSION/SDL2-devel-$SDL2_VERSION-mingw.tar.gz"
           mkdir -p "$RUNNER_TEMP/sdl2" && tar -xzf sdl2.tar.gz -C "$RUNNER_TEMP/sdl2"
           echo "GHG_SDL2_MINGW=$RUNNER_TEMP/sdl2/SDL2-$SDL2_VERSION/x86_64-w64-mingw32" >> "$GITHUB_ENV"
-      - run: cmake --preset windows-mingw && cmake --build build/windows-mingw -j4
+      - run: cmake --preset windows-mingw -DCMAKE_BUILD_TYPE=Release && cmake --build build/windows-mingw -j4
       - uses: actions/upload-artifact@v4
         with:
-          name: gearhead-garage-windows-x86_64
+          name: build-windows-mingw
           path: |
             build/windows-mingw/gearhead-garage.exe
             build/windows-mingw/SDL2.dll
 
+  # The SDL 1.2 game for the Miyoo Mini, and the null platform for the ARM measurements
   miyoo-mini:
     runs-on: ubuntu-24.04
     container: aemiii91/miyoomini-toolchain:latest
     steps:
       - uses: actions/checkout@v4
       - run: sh tools/docker/miyoo-mini.sh "$GITHUB_WORKSPACE"
-      # No SDL2 in the image yet: the game sources are only compiled
-      - run: sh tools/docker/syntax-check.sh "$GITHUB_WORKSPACE" /opt/miyoomini-toolchain/bin/arm-linux-gnueabihf-g++
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-miyoo-mini
+          path: build/miyoo-mini/gearhead-garage
+
+  # macOS: Homebrew's SDL2 goes into the app (so the app needs the runner's macOS or later)
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: brew install sdl2
+      - run: cmake --preset macos -DCMAKE_BUILD_TYPE=Release && cmake --build build/macos -j4
+      - run: ./build/macos/cxx-check
+      - run: cd build/macos && ./gearhead-tests
+      - run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/macos/gearhead-garage --hello --smoke 30 --novsync
+      - run: tools/package.sh macos
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-macos
+          path: dist/gearhead-garage-macos.zip
+
+  package:
+    needs: [linux, windows-mingw, miyoo-mini]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y binutils-mingw-w64-x86-64 llvm zip
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: The builds where tools/package.sh looks for them
+        run: |
+          for a in linux-x86_64 linux-arm64 linux-armhf windows-mingw miyoo-mini; do
+            mkdir -p "build/$a" && cp -r "artifacts/build-$a/." "build/$a/"
+          done
+      - run: tools/package.sh windows linux portmaster miyoo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: dist/*
+
+  release:
+    needs: [package, macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      # First: a checkout after the download would clean the workspace
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - run: find artifacts -type f \( -name '*.zip' -o -name '*.tar.gz' \) -exec mv {} . \; && ls -la gearhead-garage-*
+      # The release notes: one "- " line per commit since the previous tag (the download page lists them)
+      - name: Release notes
+        run: |
+          prev="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          git log --no-merges --pretty='- %s' ${prev:+"$prev.."}"${GITHUB_REF_NAME}" > RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            gearhead-garage-*.zip
+            gearhead-garage-*.tar.gz
+          body_path: RELEASE_NOTES.md
+          fail_on_unmatched_files: true
