@@ -113,6 +113,10 @@ int padCount() {
 	return 0;
 }
 
+bool padHasStick() {
+	return true;
+}
+
 void setPauseHint(bool) {
 }
 

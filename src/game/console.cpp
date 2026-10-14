@@ -14,6 +14,7 @@
 #include "game/car.h"
 #include "game/catalog.h"
 #include "game/console.h"
+#include "game/controls.h"
 #include "game/gearhead.h"
 #include "game/input.h"
 #include "game/jobengine.h"
@@ -259,6 +260,10 @@ bool Console::cmdDump(int argc, const char **argv) {
 			dumpLine("dump item %d '%s' %s %d %d", i, name.c_str(), ok ? "at" : "hidden", p.x, p.y);
 			name.clear();
 		}
+	} else if (what == "pointer") {
+		const Input &in = *g_engine->_input;
+		dumpLine("dump pointer %d %d buttons %u controls %s", in.mouse().x, in.mouse().y, in.buttons(),
+		         in.controls() ? Controls::profileName(in.controls()->profile()) : "none");
 	} else if (what == "catalog") {
 		g_engine->_catalog->debugDump();
 	} else if (what == "auction") {
@@ -266,7 +271,7 @@ bool Console::cmdDump(int argc, const char **argv) {
 	} else if (what == "parts" || what == "bolts" || what == "bin" || what == "spray" || what == "view") {
 		g_engine->_workShop->debugDump(what);
 	} else {
-		print("Usage: dump parts|bolts|bin|spray|view|yard|catalog|auction\n");
+		print("Usage: dump parts|bolts|bin|spray|view|yard|catalog|auction|pointer\n");
 	}
 	return true;
 }

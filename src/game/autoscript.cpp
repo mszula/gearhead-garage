@@ -584,10 +584,21 @@ void AutoScript::deviceKey(const std::string &name, int scan, int ascii, int how
 		case kScanSpace: b = kb ? kPadX : -1; break;
 		default: break;
 		}
-		if (b >= 0)
+		const bool arrow = b == kPadUp || b == kPadDown || b == kPadLeft || b == kPadRight;
+		if (arrow && c && c->dpadPointer() && !kb && !(g_engine->_pauseMenu && g_engine->_pauseMenu->isOpen())) {
+			// The d-pad moves the pointer: X held makes it the arrows
+			if (how != 2)
+				push(Action::kPadButton, kPadX, 1);
 			pushPad(b, how);
-		else
+			if (how != 1) {
+				push(Action::kPadButton, kPadX, 0);
+				pushFrames(2);
+			}
+		} else if (b >= 0) {
+			pushPad(b, how);
+		} else {
 			fallbackKey(name, scan, ascii, how);
+		}
 		return;
 	}
 	// Touch

@@ -54,6 +54,11 @@ public:
 	void setSetting(const std::string &controls);
 	const std::string &keyboardSetting() const { return _keyboard; }
 	void setKeyboardSetting(const std::string &keyboard);
+	/** The setting "pad_pointer": auto (the d-pad when no pad has a left stick), stick, dpad; saved */
+	const std::string &padPointerSetting() const { return _padPointer; }
+	void setPadPointerSetting(const std::string &pointer);
+	/** The d-pad moves the pointer (pads without sticks); then X held turns it into the arrows */
+	bool dpadPointer() const;
 	/** The on-screen keyboard is up */
 	bool keyboardShown() const;
 
@@ -138,6 +143,8 @@ private:
 
 	// Pad
 	float _speed;
+	std::string _padPointer; ///< "pad_pointer"
+	float _dpadHeldMs;       ///< how long the d-pad has moved the pointer (it speeds up)
 	bool _pad[Platform::kPadButtonCount];
 	PadAction _action[Platform::kPadButtonCount];
 	int _actionKey[Platform::kPadButtonCount];

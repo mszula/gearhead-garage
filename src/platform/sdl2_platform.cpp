@@ -538,6 +538,19 @@ int padCount() {
 	return (int)g_pads.size();
 }
 
+bool padHasStick() {
+	if (g_pads.empty())
+		return true;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+	for (SDL_GameController *c : g_pads)
+		if (SDL_GameControllerHasAxis(c, SDL_CONTROLLER_AXIS_LEFTX))
+			return true;
+	return false;
+#else
+	return true;
+#endif
+}
+
 void setPauseHint(bool on) {
 	g_pauseHint = on;
 }

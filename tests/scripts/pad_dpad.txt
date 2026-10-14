@@ -1,0 +1,21 @@
+# A pad without a stick (pad_pointer=dpad): the d-pad moves the pointer, a press one pixel, held
+# it runs and speeds up; X + d-pad are the arrows (none here: the sign-in screen)
+wait 4500
+pad guide
+dump pointer
+pad right
+pad right
+dump pointer
+paddown down
+wait 1000
+padup down
+frames 2
+dump pointer
+paddown right
+paddown down
+wait 400
+padup right
+padup down
+frames 2
+dump pointer
+quit

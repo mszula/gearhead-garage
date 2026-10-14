@@ -23,6 +23,8 @@ const int kVolumes[] = { 256, 192, 128, 64, 0 };
 const char *const kControlsNames[] = { "auto", "mouse", "pad", "touch" };
 const char *const kControlsLabels[] = { "Automatic", "Mouse", "Pad", "Touch" };
 const char *const kKeyboardNames[] = { "auto", "system", "off" };
+const char *const kPointerNames[] = { "auto", "stick", "dpad" };
+const char *const kPointerLabels[] = { "Automatic", "Left stick", "D-pad (X + d-pad: arrows)" };
 const char *const kKeyboardLabels[] = { "On-screen keyboard", "System keyboard (touch)", "Keys only" };
 
 int indexOf(const char *const *names, int n, const std::string &value) {
@@ -112,6 +114,11 @@ void PauseMenu::build() {
 			const int ci = indexOf(kControlsNames, countOf(kControlsNames), c->setting());
 			add(std::string("Controls: ") + kControlsLabels[ci] + (ci == 0 ? format(" (%s)", Controls::profileName(c->profile())) : ""),
 			    true, "", [c, ci]() { c->setSetting(kControlsNames[(ci + 1) % countOf(kControlsNames)]); });
+			if (c->profile() == Controls::kProfilePad) {
+				const int pi = indexOf(kPointerNames, countOf(kPointerNames), c->padPointerSetting());
+				add(std::string("Pad pointer: ") + kPointerLabels[pi] + (pi == 0 ? (c->dpadPointer() ? " (d-pad)" : " (stick)") : ""),
+				    true, "", [c, pi]() { c->setPadPointerSetting(kPointerNames[(pi + 1) % countOf(kPointerNames)]); });
+			}
 			const int ki = indexOf(kKeyboardNames, countOf(kKeyboardNames), c->keyboardSetting());
 			add(std::string("Text entry: ") + kKeyboardLabels[ki], true, "",
 			    [c, ki]() { c->setKeyboardSetting(kKeyboardNames[(ki + 1) % countOf(kKeyboardNames)]); });

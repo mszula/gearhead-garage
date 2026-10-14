@@ -22,6 +22,7 @@ const uint32 kHoldMs = 80;        ///< a finger held this long presses the left 
 const float kDragPixels = 8.0f;   ///< ... or moved this far
 const uint32 kBarTapMs = 500;     ///< the longest tap on the black bars
 const uint32 kRepeatDelay = 400, kRepeatRate = 120; ///< d-pad repeat in menus and the keyboard
+const float kDpadDelay = 150.0f;  ///< the d-pad pointer: a press shorter than this moves one pixel
 
 // The pointer is clamped like the original's (Pointer_update)
 const float kPointerMaxX = 624.0f, kPointerMaxY = 464.0f;
@@ -46,7 +47,7 @@ int asciiOf(int scan) {
 } // namespace
 
 Controls::Controls(Input &input) : _in(input), _setting("auto"), _keyboard("auto"), _profile(kProfileMouse), _menu(false),
-	_poll(0), _lastUpdate(0), _stepMs(0), _speed(700.0f), _px(0), _py(0), _navDir(0), _navNext(0), _touch(kTouchIdle),
+	_poll(0), _lastUpdate(0), _stepMs(0), _speed(700.0f), _padPointer("auto"), _dpadHeldMs(0), _px(0), _py(0), _navDir(0), _navNext(0), _touch(kTouchIdle),
 	_pendingSince(0), _cx(0), _cy(0), _rightPending(false), _rightPoll(0), _dragMove(false), _dragPoll(0), _dragX(0), _dragY(0), _kbPressCol(-1), _kbPressRow(-1), _kbCol(0), _kbRow(1), _kbShift(true),
 	_kbWasShown(false), _systemText(false) {
 	for (int i = 0; i < Platform::kPadButtonCount; i++) {
@@ -67,6 +68,8 @@ void Controls::init() {
 	cfg.registerDefault("controls", "auto");
 	cfg.registerDefault("keyboard", "auto");
 	cfg.registerDefault("pad_speed", 700);
+	cfg.registerDefault("pad_pointer", "auto");
+	_padPointer = cfg.get("pad_pointer");
 	_setting = cfg.get("controls");
 	_keyboard = cfg.get("keyboard");
 	_speed = (float)clip(cfg.getInt("pad_speed"), 100, 5000);
@@ -86,6 +89,16 @@ void Controls::setSetting(const std::string &controls) {
 	_setting = "auto"; // lets setProfile() change it
 	setProfile(controls == "pad" ? kProfilePad : controls == "touch" ? kProfileTouch : controls == "mouse" ? kProfileMouse : _profile);
 	_setting = controls;
+}
+
+void Controls::setPadPointerSetting(const std::string &pointer) {
+	Core::config().set("pad_pointer", pointer);
+	_padPointer = pointer;
+	_dpadHeldMs = 0;
+}
+
+bool Controls::dpadPointer() const {
+	return _padPointer == "dpad" || (_padPointer == "auto" && !Platform::padHasStick());
 }
 
 void Controls::setKeyboardSetting(const std::string &keyboard) {
@@ -358,8 +371,27 @@ void Controls::padPointer(float ms) {
 		_py = _in.mouse().y;
 		_padSet = _in.mouse();
 	}
-	const float x = _axis[Platform::kAxisLeftX], y = _axis[Platform::kAxisLeftY];
-	const float mag = std::sqrt(x * x + y * y);
+	float x = _axis[Platform::kAxisLeftX], y = _axis[Platform::kAxisLeftY];
+	float mag = std::sqrt(x * x + y * y);
+	if (mag <= kDeadZone && dpadPointer() && !_pad[Platform::kPadX] && ms > 0.0f) {
+		// Pads without sticks: the d-pad. A press moves one pixel; held for longer than a tap
+		// (kDpadDelay) the pointer runs, from 150 pixels a second to full speed in 0.6 s
+		using namespace Platform;
+		const float dx = (float)(_pad[kPadRight] - _pad[kPadLeft]), dy = (float)(_pad[kPadDown] - _pad[kPadUp]);
+		if (dx == 0.0f && dy == 0.0f) {
+			_dpadHeldMs = 0;
+			return;
+		}
+		const float len = std::sqrt(dx * dx + dy * dy);
+		const float run = _dpadHeldMs - kDpadDelay;
+		float speed = 150.0f + (_speed - 150.0f) * std::min(1.0f, std::max(0.0f, run) / 600.0f);
+		if (_pad[kPadL1] || _pad[kPadR1])
+			speed *= kPrecision;
+		const float step = _dpadHeldMs == 0 ? 1.0f : run < 0 ? 0.0f : speed * ms / 1000.0f;
+		_dpadHeldMs += ms;
+		setPointer(_px + dx / len * step, _py + dy / len * step);
+		return;
+	}
 	if (mag <= kDeadZone || ms <= 0.0f)
 		return;
 	// Radial dead zone, then a square curve: fine moves near the centre, full speed at the edge
@@ -374,11 +406,13 @@ void Controls::padPointer(float ms) {
 void Controls::padArrows() {
 	using namespace Platform;
 	static const int kArrows[4] = { kScanLeft, kScanRight, kScanUp, kScanDown };
+	// The d-pad is the arrows, unless it moves the pointer (then with X held it is)
+	const bool dpad = !dpadPointer() || _pad[kPadX];
 	bool want[4] = {
-		_pad[kPadLeft] || _axis[kAxisRightX] < -kStickDirection,
-		_pad[kPadRight] || _axis[kAxisRightX] > kStickDirection,
-		_pad[kPadUp] || _axis[kAxisRightY] < -kStickDirection,
-		_pad[kPadDown] || _axis[kAxisRightY] > kStickDirection
+		(dpad && _pad[kPadLeft]) || _axis[kAxisRightX] < -kStickDirection,
+		(dpad && _pad[kPadRight]) || _axis[kAxisRightX] > kStickDirection,
+		(dpad && _pad[kPadUp]) || _axis[kAxisRightY] < -kStickDirection,
+		(dpad && _pad[kPadDown]) || _axis[kAxisRightY] > kStickDirection
 	};
 	if (keyboardShown() || _menu)
 		want[0] = want[1] = want[2] = want[3] = false;

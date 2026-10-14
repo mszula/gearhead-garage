@@ -85,6 +85,8 @@ void startTextInput();
 void stopTextInput();
 /** Game controllers connected */
 int padCount();
+/** False when pads are connected and none has a left stick (the pointer then goes by the d-pad) */
+bool padHasStick();
 /** Shows a pause sign in the black bar beside the picture (touch: a tap there opens the pause menu) */
 void setPauseHint(bool on);
 
