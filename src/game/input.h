@@ -7,6 +7,7 @@
 
 namespace Gearhead {
 
+class Controls;
 class Widget;
 struct Event;
 
@@ -74,6 +75,9 @@ public:
 	Widget *keyTarget() const { return _keyTarget; }
 	void setKeyHook(KeyHook *hook) { _hook = hook; }
 	KeyHook *keyHook() const { return _hook; }
+	/** The pad and touch controls (not in the original), which get their events from poll() */
+	void setControls(Controls *c) { _controls = c; }
+	Controls *controls() const { return _controls; }
 
 	const Point &mouse() const { return _mouse; }
 	/** g_MousePrev: the position at the end of the previous frame */
@@ -84,6 +88,8 @@ public:
 
 	// Injection (automation scripts)
 	void injectMouse(const Point &p);
+	/** The pointer of a pad or a finger: moves the drawn pointer, not the system's */
+	void movePointer(const Point &p);
 	void injectButton(int button, bool down);
 	void injectKey(int scanCode, int ascii, bool down);
 	/** Forgets the keys and buttons held (after a modal loop that read them itself, e.g. the pause menu) */
@@ -105,6 +111,7 @@ private:
 	Widget *_capture;
 	Widget *_keyTarget;
 	KeyHook *_hook;
+	Controls *_controls;
 	Point _mouse, _prevMouse;
 	uint _buttons, _prevButtons;
 	std::vector<ButtonChange> _pending;

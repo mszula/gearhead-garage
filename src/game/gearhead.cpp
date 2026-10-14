@@ -11,6 +11,7 @@
 #include "game/carlot.h"
 #include "game/catalog.h"
 #include "game/console.h"
+#include "game/controls.h"
 #include "game/gearhead.h"
 #include "game/gfx.h"
 #include "game/input.h"
@@ -32,7 +33,7 @@ namespace Gearhead {
 
 GearheadEngine *g_engine;
 
-GearheadEngine::GearheadEngine() : _res(nullptr), _gfx(nullptr), _input(nullptr), _snd(nullptr), _jukebox(nullptr),
+GearheadEngine::GearheadEngine() : _res(nullptr), _gfx(nullptr), _input(nullptr), _controls(nullptr), _snd(nullptr), _jukebox(nullptr),
 	_script(nullptr), _renderer3d(nullptr), _walkBobPhase(0.0f), _walkBobPrev(0.0f), _pointer(nullptr), _mechanic(nullptr),
 	_msgBox(nullptr), _pauseMenu(nullptr), _jobEngine(nullptr), _cmdCarId(-1), _cmdSkill(0), _cmdJobId(-1), _signIn(nullptr), _workShop(nullptr),
 	_auction(nullptr), _carLot(nullptr), _catalog(nullptr), _junkYard(nullptr), _credits(nullptr),
@@ -61,6 +62,11 @@ GearheadEngine::~GearheadEngine() {
 	_renderer3d = nullptr;
 	delete _jukebox;
 	delete _snd;
+	if (_gfx)
+		_gfx->setOverlay(nullptr);
+	if (_input)
+		_input->setControls(nullptr);
+	delete _controls;
 	delete _input;
 	delete _gfx;
 	delete _res;
@@ -337,6 +343,8 @@ void GearheadEngine::runStartup() {
 	_msgBox = createMessageBox();
 	_pauseMenu = new PauseMenu();
 	_pauseMenu->init();
+	_controls->init();
+	_gfx->setOverlay(_controls);
 	_pointer = _res->getImage("Pointers\\Glove.tga");
 	_gfx->setCursor(_pointer, 0, 0);
 	_gfx->showCursor(true);
@@ -441,6 +449,8 @@ bool GearheadEngine::run() {
 	_res = new Resources();
 	_res->init(format, cabinet);
 	_input = new Input();
+	_controls = new Controls(*_input);
+	_input->setControls(_controls);
 	_snd = new SoundManager(*_res);
 	_jukebox = new JukeBox(*_snd);
 

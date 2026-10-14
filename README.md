@@ -4,9 +4,10 @@ A portable reimplementation of the engine of *Gearhead Garage* (1999), the virtu
 for PCs, handhelds and Android. It needs the data files of the original game, which are not part of
 this project.
 
-**Status:** phase 2 of the port. The whole game runs (the workshop and its jobs, the Car Lot, the
+**Status:** phase 4 of the port. The whole game runs (the workshop and its jobs, the Car Lot, the
 JunkYard, the Auction, the Catalog, Body Paint, the camera), from an installed game or straight from
-the CD, with a pause menu for the save slots and the settings. Everything is the project's own code
+the CD, with a pause menu for the save slots and the settings, and it can be played with a mouse, a
+game controller or a touch screen alone. Everything is the project's own code
 on plain C++17 and SDL2: decoders for the game's file formats, the InstallShield cabinet reader and a
 software rasteriser for the 3D views. The engine was first written as a ScummVM engine; its history
 came along.
@@ -35,6 +36,24 @@ original (`Data\Mechanics`) are imported on the first start. F10 opens the pause
 loading the mechanics of the ten slots, fullscreen, scaling, sound volume and "Fix original bugs"
 (off by default: the game behaves exactly like the original). Alt+Enter toggles fullscreen. `--help`
 lists the options, among them the original's `-CarID`, `-JobID`, `-Skill` and `-PrintableSnaps`.
+
+### Controls
+
+The game follows the device used last (the pause menu's "Controls" item fixes one):
+
+| | Mouse and keyboard | Game controller | Touch screen |
+| --- | --- | --- | --- |
+| Pointer | the mouse | left stick (L1/R1 held: slowly) | the finger |
+| Left button (click, hold, drag) | left button | A | tap, or hold / drag the finger |
+| Right button (turn the car) | right button drag | B held + left stick | two fingers dragged |
+| Arrows (turn the car, walk) | arrow keys | d-pad or right stick | two fingers / the on-screen arrows |
+| Pause menu | F10 | Start | tap the black bar beside the picture (where the pause sign is), three fingers, or Android's back |
+| In the pause menu | arrows, Enter, Esc | d-pad, A, B | tap the items |
+| Typing the name | the keyboard | on-screen keyboard: d-pad, A types, B deletes, X space, Y shift, Start done, Back cancel | on-screen keyboard (or the system's, pause menu "Text entry") |
+
+The settings behind them (`gearhead.cfg`, or `--set KEY=VALUE`): `controls` (auto, mouse, pad,
+touch), `keyboard` (auto: the on-screen keyboard, system: the system's keyboard for touch, off) and
+`pad_speed` (pointer pixels per second at full stick, default 700).
 
 The reverse-engineering notes the engine is built on are in [docs/re](docs/re/README.md).
 

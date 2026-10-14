@@ -26,6 +26,7 @@ namespace Gearhead {
 class AutoScript;
 class AuctionScreen;
 class Console;
+class Controls;
 class CarLotScreen;
 class CatalogScreen;
 class CreditsScreen;
@@ -117,6 +118,7 @@ public:
 	Resources *_res;
 	Gfx *_gfx;
 	Input *_input;
+	Controls *_controls;     ///< pads and touch (not in the original)
 	SoundManager *_snd;
 	JukeBox *_jukebox;
 	AutoScript *_script;

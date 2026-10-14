@@ -2,6 +2,7 @@
 
 #include "core/config.h"
 #include "game/autoscript.h"
+#include "game/controls.h"
 #include "game/font.h"
 #include "game/gearhead.h"
 #include "game/gfx.h"
@@ -19,6 +20,17 @@ namespace {
 const char *const kScaleNames[] = { "sharp", "integer", "smooth" };
 const char *const kScaleLabels[] = { "Sharp", "Sharp, whole multiples", "Smooth" };
 const int kVolumes[] = { 256, 192, 128, 64, 0 };
+const char *const kControlsNames[] = { "auto", "mouse", "pad", "touch" };
+const char *const kControlsLabels[] = { "Automatic", "Mouse", "Pad", "Touch" };
+const char *const kKeyboardNames[] = { "auto", "system", "off" };
+const char *const kKeyboardLabels[] = { "On-screen keyboard", "System keyboard (touch)", "Keys only" };
+
+int indexOf(const char *const *names, int n, const std::string &value) {
+	for (int i = 0; i < n; i++)
+		if (value == names[i])
+			return i;
+	return 0;
+}
 
 // Overlays\Dialog\Frame.tga (247x171): the black title bar is in the top 33 rows
 const int kFrameTop = 33, kFrameBottom = 10, kFrameSide = 10, kFrameIcon = 40;
@@ -96,6 +108,14 @@ void PauseMenu::build() {
 			e->setFixOriginalBugs(!e->fixOriginalBugs());
 			cfg.setBool("fix_original_bugs", e->fixOriginalBugs());
 		});
+		if (Controls *c = e->_controls) {
+			const int ci = indexOf(kControlsNames, countOf(kControlsNames), c->setting());
+			add(std::string("Controls: ") + kControlsLabels[ci] + (ci == 0 ? format(" (%s)", Controls::profileName(c->profile())) : ""),
+			    true, "", [c, ci]() { c->setSetting(kControlsNames[(ci + 1) % countOf(kControlsNames)]); });
+			const int ki = indexOf(kKeyboardNames, countOf(kKeyboardNames), c->keyboardSetting());
+			add(std::string("Text entry: ") + kKeyboardLabels[ki], true, "",
+			    [c, ki]() { c->setKeyboardSetting(kKeyboardNames[(ki + 1) % countOf(kKeyboardNames)]); });
+		}
 		add("Quit game", true, "", [this, e]() {
 			e->quitGame(true);
 			_close = true;
@@ -200,8 +220,10 @@ void PauseMenu::draw() {
 		}
 	}
 	const Rect status(_panel.left + 20, _panel.bottom - kFrameBottom - lineH - 4, _panel.right - 20, _panel.bottom - kFrameBottom - 4);
-	font.drawText(gfx, _status.empty() ? "F10 or Esc: back to the game" : _status, status, kAlignCenter, kAlignCenter,
-	              kKeyDefault, kPageFront);
+	const Controls::Profile profile = e->_controls ? e->_controls->profile() : Controls::kProfileMouse;
+	const char *back = profile == Controls::kProfilePad ? "Start or B: back to the game"
+	                 : profile == Controls::kProfileTouch ? "Resume: back to the game" : "F10 or Esc: back to the game";
+	font.drawText(gfx, _status.empty() ? back : _status, status, kAlignCenter, kAlignCenter, kKeyDefault, kPageFront);
 }
 
 void PauseMenu::activate(int index) {
@@ -232,6 +254,8 @@ void PauseMenu::run() {
 	_saved.copyFrom(gfx.front());
 	KeyHook *hook = in.keyHook();
 	in.setKeyHook(nullptr);
+	if (in.controls())
+		in.controls()->setMenuMode(true);
 	in.resetState();
 
 	const int keys[] = { kScanUp, kScanDown, kScanEnter, kScanEsc, kScanF10 };
@@ -300,6 +324,8 @@ void PauseMenu::run() {
 	gfx.front().copyFrom(_saved);
 	gfx.present();
 	_saved.free();
+	if (in.controls())
+		in.controls()->setMenuMode(false);
 	in.resetState();
 	in.setKeyHook(hook);
 	Core::config().save();

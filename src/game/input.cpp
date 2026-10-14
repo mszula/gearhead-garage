@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "game/controls.h"
 #include "game/input.h"
 #include "game/ui.h"
 #include "platform/platform.h"
@@ -11,7 +12,7 @@ static Point clampPointer(const Point &p) {
 	return Point(clip<int16>(p.x, 0, 624), clip<int16>(p.y, 0, 464));
 }
 
-Input::Input() : _root(nullptr), _capture(nullptr), _keyTarget(nullptr), _hook(nullptr),
+Input::Input() : _root(nullptr), _capture(nullptr), _keyTarget(nullptr), _hook(nullptr), _controls(nullptr),
 	_buttons(0), _prevButtons(0) {
 	for (int i = 0; i < 256; i++)
 		_keys[i] = false;
@@ -59,6 +60,11 @@ void Input::injectMouse(const Point &p) {
 	Platform::warpMouse(_mouse.x, _mouse.y);
 }
 
+void Input::movePointer(const Point &p) {
+	_mouse = clampPointer(p);
+	Platform::moveCursor(_mouse.x, _mouse.y);
+}
+
 void Input::injectButton(int button, bool down) {
 	ButtonChange c;
 	c.button = button;
@@ -85,11 +91,18 @@ bool Input::poll() {
 	bool keepRunning = true;
 	while (Platform::pollEvent(e)) {
 		switch (e.type) {
-		case Platform::InputEvent::kMouseMove:
-			_mouse = clampPointer(Point(e.x, e.y));
+		case Platform::InputEvent::kMouseMove: {
+			// The echo of a warp (the script) is no move of the mouse
+			const Point p = clampPointer(Point(e.x, e.y));
+			if (_controls && p != _mouse)
+				_controls->noteMouse();
+			_mouse = p;
 			break;
+		}
 		case Platform::InputEvent::kMouseDown:
 		case Platform::InputEvent::kMouseUp:
+			if (_controls)
+				_controls->noteMouse();
 			_mouse = clampPointer(Point(e.x, e.y));
 			injectButton(e.button, e.type == Platform::InputEvent::kMouseDown);
 			break;
@@ -104,9 +117,13 @@ bool Input::poll() {
 			keepRunning = false;
 			break;
 		default:
+			if (_controls)
+				_controls->handleEvent(e);
 			break;
 		}
 	}
+	if (_controls)
+		_controls->update();
 
 	// The original samples the button state once per frame; apply at most one
 	// change per button so that a quick click still yields down + up frames.

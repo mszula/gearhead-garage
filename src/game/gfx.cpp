@@ -11,7 +11,7 @@
 
 namespace Gearhead {
 
-Gfx::Gfx() {
+Gfx::Gfx() : _overlay(nullptr) {
 }
 
 Gfx::~Gfx() {
@@ -129,17 +129,31 @@ void Gfx::showCursor(bool show) {
 	Platform::showCursor(show);
 }
 
+template<typename Fn>
+void Gfx::withOverlay(Fn fn) {
+	if (!_overlay || !_overlay->overlayShown()) {
+		fn();
+		return;
+	}
+	_under.copyFrom(_pages[1]);
+	_overlay->drawOverlay(*this);
+	fn();
+	_pages[1].copyFrom(_under);
+}
+
 void Gfx::present() {
-	Platform::present((const uint16 *)_pages[1].getPixels(), _pages[1].pitch);
+	withOverlay([this]() { Platform::present((const uint16 *)_pages[1].getPixels(), _pages[1].pitch); });
 }
 
 bool Gfx::saveScreenshot(const std::string &hostPath) {
-	// The front page as PNG
+	// The front page as PNG, as it is shown (with the overlay)
 	std::vector<uint8> rgb((size_t)kScreenWidth * kScreenHeight * 3);
-	for (int y = 0; y < kScreenHeight; y++)
-		for (int x = 0; x < kScreenWidth; x++)
-			_format.colorToRGB(_pages[1].getPixel(x, y), rgb[(y * kScreenWidth + x) * 3], rgb[(y * kScreenWidth + x) * 3 + 1],
-			                   rgb[(y * kScreenWidth + x) * 3 + 2]);
+	withOverlay([this, &rgb]() {
+		for (int y = 0; y < kScreenHeight; y++)
+			for (int x = 0; x < kScreenWidth; x++)
+				_format.colorToRGB(_pages[1].getPixel(x, y), rgb[(y * kScreenWidth + x) * 3], rgb[(y * kScreenWidth + x) * 3 + 1],
+				                   rgb[(y * kScreenWidth + x) * 3 + 2]);
+	});
 	std::vector<uint8> png;
 	if (!Formats::encodePNG(kScreenWidth, kScreenHeight, rgb.data(), png))
 		return false;

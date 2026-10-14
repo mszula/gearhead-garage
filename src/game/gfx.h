@@ -23,6 +23,17 @@ enum PageMask {
 	kPageBoth = kPageBack | kPageFront
 };
 
+class Gfx;
+
+/** Drawn over the front page when it is shown or saved, without changing the page (the on-screen keyboard) */
+class Overlay {
+public:
+	virtual ~Overlay() {}
+	virtual bool overlayShown() const = 0;
+	/** Draws on the front page, which is restored afterwards */
+	virtual void drawOverlay(Gfx &gfx) = 0;
+};
+
 class Gfx {
 public:
 	Gfx();
@@ -52,12 +63,19 @@ public:
 	void setCursor(const Surface *image, int hotspotX, int hotspotY);
 	void showCursor(bool show);
 
+	void setOverlay(Overlay *overlay) { _overlay = overlay; }
 	void present();
 	bool saveScreenshot(const std::string &hostPath);
 
 private:
+	/** Runs @p fn with the overlay drawn on the front page */
+	template<typename Fn>
+	void withOverlay(Fn fn);
+
 	PixelFormat _format;
 	Surface _pages[2];
+	Overlay *_overlay;
+	Surface _under; ///< the front page under the overlay
 };
 
 } // End of namespace Gearhead
