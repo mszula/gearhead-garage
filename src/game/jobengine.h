@@ -3,6 +3,7 @@
 #ifndef GEARHEAD_JOBENGINE_H
 #define GEARHEAD_JOBENGINE_H
 
+#include "game/jobgen.h"
 #include "game/ui.h"
 
 namespace Gearhead {
@@ -74,6 +75,8 @@ public:
 
 	Job *current() const { return _current; }
 	ImageButton *tab() { return &_tab; }
+	/** The random jobs of Service Pack 1 (JobEngine+0x290) */
+	JobGen &jobGen() { return _jobGen; }
 
 private:
 	/** JobEngine_onTabClick */
@@ -86,6 +89,7 @@ private:
 	void drawTab(int state);
 
 	ImageButton _tab;
+	JobGen _jobGen;
 	Surface *_tabImage;    ///< JobTab.tga with the portrait (up and down image)
 	Surface *_tabErase;    ///< WorkShop.tga under the tab (disabled image)
 	Job *_current;

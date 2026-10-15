@@ -5,6 +5,7 @@
 #include "game/detection.h"
 #include "game/gearhead.h"
 #include "game/gfx.h"
+#include "game/jobengine.h"
 #include "game/jobs.h"
 #include "game/mechanic.h"
 #include "game/random.h"
@@ -107,8 +108,20 @@ Job *JobList::findById(int id) {
 	return nullptr;
 }
 
+Surface *JobList::phaseImageSlot(uint i) {
+	while (_phaseImages.size() < i + 1)
+		_phaseImages.push_back(nullptr);
+	if (!_phaseImages[i])
+		_phaseImages[i] = new Surface(1, 1, g_engine->_gfx->format());
+	return _phaseImages[i];
+}
+
 void JobList::loadPhaseImages(Job &job, Resources &res) {
-	if (job.fileIndex < 0 || job.fileIndex >= (int)_fileNames.size())
+	if (job.fileIndex < 0) {
+		g_engine->_jobEngine->jobGen().loadFaces(job, *this);
+		return;
+	}
+	if (job.fileIndex >= (int)_fileNames.size())
 		return;
 	SeekableReadStream *s = res.open("Data\\Jobs\\" + _fileNames[job.fileIndex]);
 	if (!s)

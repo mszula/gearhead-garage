@@ -195,6 +195,9 @@ void JobEngine::offerJob() {
 	Job *job = g_engine->_cmdJobId < 1 ? g_engine->_jobs.pickNext(*m, g_engine->_cars) : g_engine->_jobs.findById(g_engine->_cmdJobId);
 	if (!job && g_engine->_cmdJobId >= 1)
 		return;
+	// Service Pack 1: once the tutorial is over and no file job is left, a random one
+	if (!job && !m->_autoJobRequest && g_engine->versionAtLeast(kVersionSP1))
+		job = _jobGen.generate();
 	if (!job) {
 		if (m->_id > kMechanicIdCarDev - 1)
 			return;

@@ -23,6 +23,14 @@ bool decodeJPEG(const std::uint8_t *data, std::size_t size, Image &out);
 /** By the extension (tga, bmp, jpg, jpeg; case-insensitive) */
 bool decodeImage(const std::uint8_t *data, std::size_t size, const char *ext, Image &out);
 
+/**
+ * ALIBI's Bitmap_resize for true-colour pictures, in place: every channel of a target pixel
+ * mixes the 2x2 source pixels around its 16.16 position with 4-bit sub-pixel weights trunc(w * 255.5)
+ * and a (w * c) >> 8 table. Like the original, the last-row test looks at the row of the next target
+ * line, so the line before the last source row is not blended downwards.
+ */
+void resizeAlibi(Image &img, int w, int h);
+
 /** PNG of RGB rows (3 bytes per pixel, top row first) */
 bool encodePNG(int w, int h, const std::uint8_t *rgb, std::vector<std::uint8_t> &out);
 /** Baseline JPEG of RGB rows, quality 1..100 */

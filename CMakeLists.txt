@@ -59,7 +59,7 @@ endif()
 
 # Unit tests (no game data, no SDL): gearhead-tests [FILTER]
 file(GLOB GHG_TEST_SOURCES CONFIGURE_DEPENDS tests/unit/*.cpp)
-add_executable(gearhead-tests ${GHG_TEST_SOURCES} src/game/tlv.cpp)
+add_executable(gearhead-tests ${GHG_TEST_SOURCES} src/game/tlv.cpp src/game/comments.cpp)
 target_link_libraries(gearhead-tests PRIVATE ghg_base)
 
 # The game: GHG_PLATFORM sdl2 (default) or null (no window, input or sound: automated runs and

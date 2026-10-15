@@ -47,6 +47,7 @@ Console::Console() {
 	registerCmd("dump", &Console::cmdDump);
 	registerCmd("perf", &Console::cmdPerf);
 	registerCmd("version", &Console::cmdVersion);
+	registerCmd("genjob", &Console::cmdGenJob);
 }
 
 bool Console::runLine(const std::string &line) {
@@ -209,6 +210,37 @@ bool Console::cmdVersion(int argc, const char **argv) {
 	}
 	print("Game version: %s (setting %s, the data: %s)\n", GearheadEngine::versionLabel(g_engine->version()),
 	      Core::config().get("game_version").c_str(), GearheadEngine::versionLabel(g_engine->detectedVersion()));
+	return true;
+}
+
+bool Console::cmdGenJob(int argc, const char **argv) {
+	// Service Pack 1's random jobs, without offering them (the dictionary and the RNG move on); the faces
+	// are loaded as by an offer, so that the face lists stay in step with the customers' texts
+	Mechanic *m = mechanicOrComplain(this);
+	if (!m)
+		return true;
+	if (g_engine->_jobEngine->current()) {
+		print("A job is running\n");
+		return true;
+	}
+	const int n = argc >= 2 ? std::max(1, atoi(argv[1])) : 1;
+	for (int i = 0; i < n; i++) {
+		Job *job = g_engine->_jobEngine->jobGen().generate();
+		if (job)
+			g_engine->_jobs.loadPhaseImages(*job, *g_engine->_res);
+		if (!job) {
+			print("No random job (no Data\\Jobs\\random.dat, or no car the skill allows)\n");
+			return true;
+		}
+		const CarModel *model = g_engine->_cars.find(job->carId, false);
+		std::string stats;
+		for (uint k = 1; k < job->startStats.size(); k++)
+			stats += format(" %d:%d", job->startStats[k].subject, job->startStats[k].condition);
+		print("genjob car %d %s fee %.2f modes %d%d%d%d stats%s\n", job->carId, model ? model->_name.c_str() : "?", job->fee,
+		      job->legalModes[0], job->legalModes[1], job->legalModes[2], job->legalModes[3], stats.c_str());
+		for (uint k = 0; k < job->phases.size(); k++)
+			print("genjob phase %d: %s\n", job->phases[k].type, job->phases[k].text.c_str());
+	}
 	return true;
 }
 

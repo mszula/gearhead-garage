@@ -64,8 +64,13 @@ public:
 	/** Jobs_pickNext: cheapest uncompleted job whose car the skill allows (later one wins ties) */
 	Job *pickNext(const Mechanic &mech, CarList &cars);
 	Job *findById(int id);
-	/** Job_loadPhaseImages: portraits from the job's .jpk into the shared pool */
+	/**
+	 * Job_loadPhaseImages: portraits from the job's .jpk into the shared pool; a generated
+	 * job (file index -1, Service Pack 1) gets the customer's faces from the job generator
+	 */
 	void loadPhaseImages(Job &job, Resources &res);
+	/** Slot @p i of the portrait pool (created when missing; the slots are reused by later jobs) */
+	Surface *phaseImageSlot(uint i);
 
 	std::vector<Job> _jobs;
 	std::vector<std::string> _fileNames;

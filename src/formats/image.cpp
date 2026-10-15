@@ -202,6 +202,59 @@ bool decodeBMP(const std::uint8_t *data, std::size_t size, Image &out) {
 	return true;
 }
 
+void resizeAlibi(Image &img, int w, int h) {
+	if (w < 1 || h < 1 || img.w < 1 || img.h < 1 || (w == img.w && h == img.h))
+		return;
+	// Bitmap_initResampleTables: weights of the four neighbours per 4-bit sub-position
+	// (row, column), and the 8-bit multiplication table
+	static std::uint8_t weight[4][256];
+	static std::uint8_t mul[256][256];
+	static bool ready = false;
+	if (!ready) {
+		for (int ys = 0; ys < 16; ys++) {
+			const double fy = ys * 0.0625;
+			for (int xs = 0; xs < 16; xs++) {
+				const double fx = xs * 0.0625;
+				weight[0][ys * 16 + xs] = (std::uint8_t)(int)((1.0 - fy) * (1.0 - fx) * 255.5);
+				weight[1][ys * 16 + xs] = (std::uint8_t)(int)((1.0 - fy) * fx * 255.5);
+				weight[2][ys * 16 + xs] = (std::uint8_t)(int)(fy * (1.0 - fx) * 255.5);
+				weight[3][ys * 16 + xs] = (std::uint8_t)(int)(fy * fx * 255.5);
+			}
+		}
+		for (int i = 0; i < 256; i++)
+			for (int j = 0; j < 256; j++)
+				mul[i][j] = (std::uint8_t)((i * j) >> 8);
+		ready = true;
+	}
+	const int sw = img.w, sh = img.h;
+	const int stepX = (sw << 16) / w, stepY = (sh << 16) / h;
+	std::vector<std::uint8_t> out((std::size_t)w * h * 4);
+	int yacc = 0, row = 0;
+	for (int y = 0; y < h; y++) {
+		const std::uint8_t *line = img.rgba.data() + (std::size_t)row * sw * 4;
+		const int next = yacc + stepY;
+		row = next >> 16;
+		const int ys = (yacc >> 12) & 0xf;
+		const int below = (sh - 1 <= row) ? 0 : sw * 4;
+		int xacc = 0;
+		for (int x = 0; x < w; x++) {
+			const int sx = xacc >> 16;
+			const std::uint8_t *p = line + sx * 4;
+			const int right = sx < sw - 1 ? 4 : 0;
+			const int k = ys * 16 + ((xacc >> 12) & 0xf);
+			std::uint8_t *d = &out[((std::size_t)y * w + x) * 4];
+			for (int c = 0; c < 4; c++)
+				d[c] = (std::uint8_t)(mul[weight[0][k]][p[c]] + mul[weight[1][k]][p[right + c]] +
+				                      mul[weight[2][k]][p[below + c]] + mul[weight[3][k]][p[below + right + c]]);
+			xacc += stepX;
+		}
+		yacc = next;
+	}
+	img.w = w;
+	img.h = h;
+	img.rgba.swap(out);
+}
+
 bool decodeImage(const std::uint8_t *data, std::size_t size, const char *ext, Image &out) {
 	char e[8] = { 0 };
 	for (int i = 0; ext[i] && i < 7; i++)
