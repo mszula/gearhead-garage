@@ -96,16 +96,22 @@ void Auctioneer::startCar(const CarInstance *car) {
 	avg = avg / 3.0f;
 	_lo = _partsValue;
 	_lo = ftol((1.02 - (double)rnd.frand(0.04f)) * (double)avg * (double)_lo);
-	// A complete engine, body or running gear adds 10 % of its stock parts' value
+	// A complete engine, body or running gear adds 10 % of its stock parts' value (Service Pack 1:
+	// of all its parts, and every custom part on the car adds 25 % of its value)
+	const bool sp1 = g_engine->versionAtLeast(kVersionSP1);
 	for (int r = 0; r < 3; r++) {
 		if (!car->isComplete(kAuctionRegions[r]))
 			continue;
 		for (uint i = 0; i < car->_parts.size(); i++) {
 			const Part *p = car->_parts[i];
-			if (p->def->region == kAuctionRegions[r] && !p->def->custom)
+			if (p->def->region == kAuctionRegions[r] && (sp1 || !p->def->custom))
 				_lo = ftol((double)p->value() * 0.1 + (double)_lo);
 		}
 	}
+	if (sp1)
+		for (uint i = 0; i < car->_parts.size(); i++)
+			if (car->_parts[i]->def->custom)
+				_lo = ftol((double)car->_parts[i]->value() * 0.25 + (double)_lo);
 	// The maximum: a fifth of the way from the estimate to the sum of every part's top price
 	const CarModel *model = car->model();
 	_hi = 0;
@@ -470,7 +476,7 @@ void AuctionResultDialog::onOk(Button */*b*/) {
 // ---------------------------------------------------------------- AuctionScreen
 
 AuctionScreen::AuctionScreen() : _mode(kModeBuy), _state(kStateBidding), _background(nullptr), _soldDialog("Sold!"),
-	_winDialog("Winning Bid!"), _car(nullptr), _soldCar(nullptr), _nextCarPending(false), _chatter(nullptr) {
+	_winDialog("Winning Bid!"), _cancelDialog("Sale Cancelled"), _car(nullptr), _soldCar(nullptr), _nextCarPending(false), _chatter(nullptr) {
 	setRect(0, 0, 640, 480);
 	_back.setOnClick(makeCallback(this, &AuctionScreen::onBack));
 	_bid.setOnClick(makeCallback(this, &AuctionScreen::onBid));
@@ -500,6 +506,7 @@ void AuctionScreen::init() {
 	_auctioneer.init();
 	_soldDialog.init();
 	_winDialog.init();
+	_cancelDialog.init();
 	_chatter = g_engine->_snd->get("misc\\chatter.wav");
 	_chatter->setLoop(true);
 }
@@ -546,6 +553,9 @@ void AuctionScreen::activate(int mode) {
 		_nextCarPending = false;
 		generateCar();
 		_bidPane.setCar(_car);
+		// Crash Fix 1 starts the auctioneer at once in both modes (and again when the car is in)
+		if (g_engine->versionAtLeast(kVersionCF1))
+			_auctioneer.startCar(_car);
 		_back.setStateSilently(Button::kStateUp);
 		_skip.setStateSilently(Button::kStateUp);
 	}
@@ -624,6 +634,13 @@ void AuctionScreen::onRefresh() {
 			}
 		} else if (_mode == kModeSell) {
 			if (_auctioneer.playerLeads()) {
+				if (g_engine->versionAtLeast(kVersionCF1)) {
+					// Crash Fix 1: a 5 % service fee and its own message, the car stays
+					const int fee = auctionRoundDown5((float)((double)(float)_auctioneer._currentBid * 0.05));
+					m->_cash = m->_cash - (float)fee;
+					_cancelDialog.show(format("You've overridden the auction. You were charged a service fee of $%i.", fee));
+					return;
+				}
 				// Bought back: a 10 % fee, the car stays
 				m->_cash -= (float)auctionRoundDown5((float)_auctioneer._currentBid * 0.1f);
 				_winDialog.show("You've won the bid for this car!");

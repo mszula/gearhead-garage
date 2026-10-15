@@ -73,6 +73,10 @@ BrushButton::~BrushButton() {
 		delete _img[i];
 }
 
+const std::vector<byte> &BrushButton::mask() const {
+	return g_engine->versionAtLeast(kVersionSP1) ? _maskSP1 : _mask;
+}
+
 void BrushButton::init(const Rect &r, const Surface &brush, int radius) {
 	_fill = false;
 	_radius = radius;
@@ -83,8 +87,13 @@ void BrushButton::init(const Rect &r, const Surface &brush, int radius) {
 	_maskW = brush.w;
 	_maskH = brush.h;
 	_mask.resize(_maskW * _maskH);
-	for (int i = 0; i < _maskW * _maskH; i++)
+	_maskSP1.resize(_maskW * _maskH);
+	for (int i = 0; i < _maskW * _maskH; i++) {
 		_mask[i] = (px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2]) / 3 < 0x41 ? 1 : 0;
+		// Service Pack 1 ("fixed spraypaint nozzle sizes in software mode"): the brush stays 24-bit
+		// (Bitmap_convert 0x18) and SprayCan_onLHeld adds up the three bytes
+		_maskSP1[i] = px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2] < 0x41 ? 1 : 0;
+	}
 	// [0] the brush resized to the button, [1] with a 2-pixel yellow frame, [2] the background
 	std::vector<byte> small;
 	resizeRGBA(brush.w, brush.h, px, size, size, small);
@@ -656,7 +665,7 @@ void SprayCan::onLeftHeld(const Point &p) {
 		// Every dark pixel of the 24x24 brush paints a (2r+1)^2 texel square
 		for (int j = 0; j < _brush->_maskH; j++)
 			for (int i = 0; i < _brush->_maskW; i++)
-				if (_brush->_mask[j * _brush->_maskW + i])
+				if (_brush->mask()[j * _brush->_maskW + i])
 					paintAt(((float)p.x - (float)_brush->_maskW * 0.5f) + (float)i,
 					        ((float)p.y - (float)_brush->_maskH * 0.5f) + (float)j, _radius, _colour);
 	} else {

@@ -21,7 +21,7 @@ struct Part {
 	const PartDef *def = nullptr;
 	int modelId = 0;     ///< PART_AUTOID
 	int condition = 3;   ///< 0 Scrap .. 3 Perfect
-	float wiggle = 0.0f; ///< PART_VALUEWIGGLE, rand in [-0.2, -0.1]
+	float wiggle = 0.0f; ///< PART_VALUEWIGGLE, rand in [-0.2, -0.1] (Service Pack 1: [-0.1, 0.1])
 
 	/** Part_getValue */
 	float value() const;
@@ -84,7 +84,7 @@ public:
 	/**
 	 * Auto_installRandomPart: install a part in random condition around
 	 * @p centre; if only attach dependencies are missing, every dependency is
-	 * installed first (quirk: an already installed one aborts). Returns
+	 * installed first (1.0 quirk: an already installed one aborts; SP1 counts it as done). Returns
 	 * "more parts wanted" (count < maxParts).
 	 */
 	bool installRandomPart(int id, float centre, float spread, int maxParts, bool allowCustom);

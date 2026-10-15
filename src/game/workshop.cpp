@@ -598,7 +598,10 @@ void WorkShopScreen::activate() {
 
 bool WorkShopScreen::setMode(int region, bool redrawTools) {
 	Mechanic *m = g_engine->_mechanic;
-	if (m->_job && !m->_job->legalModes[clip(region, 0, 3)])
+	// Service Pack 1 checks the job's modes for COMPLETE only (the tabs of the others stay hidden,
+	// but dragging a part, the impact wrench and coming back to the workshop may switch to them)
+	const bool checked = region == 0 || !g_engine->versionAtLeast(kVersionSP1);
+	if (m->_job && checked && !m->_job->legalModes[clip(region, 0, 3)])
 		return false;
 	_region = region;
 	if (!m->_car)
@@ -651,6 +654,13 @@ void WorkShopScreen::onRefresh() {
 	const uint32 now = g_engine->gameTimeMs();
 	if (m->_id != kMechanicIdCarDev && now > 2000 && now - _lastJobTick > 1000) {
 		_lastJobTick = now;
+		// Service Pack 1: 'S' + 'Q' repair what can be repaired in the current mode; the key table is
+		// indexed by scan code, so the keys are Delete (Num .) and Page Down (Num 3)
+		Input *in = g_engine->_input;
+		if (g_engine->versionAtLeast(kVersionSP1) && in->isKeyDown(kScanDelete) && in->isKeyDown(kScanPageDown)) {
+			m->repairAll(_region);
+			_carView.setDirty(true);
+		}
 		g_engine->_jobEngine->update();
 	}
 }

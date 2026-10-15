@@ -25,13 +25,19 @@ float Part::junkPrice() const {
 }
 
 float Part::repairCost() const {
-	const double v = ((double)wiggle + 0.5) * (double)(def->costMax - value());
+	// Service Pack 1: half of what is missing to the catalogue price, without the part's noise
+	const double v = g_engine->versionAtLeast(kVersionSP1) ? ((double)def->costMax - (double)value()) * 0.5
+	                                                        : ((double)wiggle + 0.5) * (double)(def->costMax - value());
 	return (float)std::max(0.0, v);
 }
 
 Part *createPart(const CarModel *model, const PartDef *def, int condition, MsvcRandom &rnd) {
 	Part *p = new Part();
-	p->wiggle = rnd.frand(0.1f) - 0.2f;
+	// Service Pack 1: the price noise is -0.1..0.1 (1.0: -0.2..-0.1)
+	if (g_engine->versionAtLeast(kVersionSP1))
+		p->wiggle = (float)(rnd.frandRaw(0.2f) - 0.1);
+	else
+		p->wiggle = rnd.frand(0.1f) - 0.2f;
 	p->def = def;
 	p->modelId = model->_id;
 	p->condition = (def->special == 4) ? 3 : condition;
@@ -197,9 +203,12 @@ bool CarInstance::installRandomPart(int id, float centre, float spread, int maxP
 		return false;
 	AssemblyError err;
 	if (!canAttachId(id, &err)) {
+		// Service Pack 1: a part that is already on the car counts as installed
+		if (err.code == AssemblyError::kAlreadyInstalled && g_engine->versionAtLeast(kVersionSP1))
+			return true;
 		if (err.code != AssemblyError::kMissingDeps)
 			return false;
-		// Every dependency is installed again, so one that is already on the car
+		// Every dependency is installed again, so in 1.0 one that is already on the car
 		// (code 1) stops the part from being installed
 		for (uint i = 0; i < pd->attachDep.size() && pd->attachDep[i] >= 0; i++)
 			if (!installRandomPart(pd->attachDep[i], centre, spread, maxParts, allowCustom))

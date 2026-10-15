@@ -23,6 +23,9 @@ const SkillLevel &skillLevel(int index) {
 }
 
 const char *skillName(int index) {
+	// Service Pack 1 renamed the top level
+	if (skillLevel(index).index == 4 && g_engine && g_engine->versionAtLeast(kVersionSP1))
+		return "Mekada";
 	return skillLevel(index).name;
 }
 
@@ -423,6 +426,11 @@ void Mechanic::seedBank(CarInstance *car, PartsBank *bank) {
 void Mechanic::restockYard() {
 	if (!_bank || !_car)
 		return;
+	// Service Pack 1: the junkyard fixes destroyed parts up to broken before they go on the shelves
+	if (g_engine->versionAtLeast(kVersionSP1))
+		for (uint i = 0; i < _bank->yard.size(); i++)
+			if (_bank->yard[i]->condition == 0)
+				_bank->yard[i]->condition = 1;
 	MsvcRandom &rnd = g_engine->_rnd;
 	const CarModel *model = _car->model();
 	const int n = (int)rnd.frand(4.0f);
@@ -488,6 +496,18 @@ bool Mechanic::attachPart(Part *part) {
 	removeFrom(_bank->bin, part);
 	_car->_parts.push_back(part);
 	return true;
+}
+
+void Mechanic::repairAll(int region) {
+	if (!_car)
+		return;
+	for (uint i = 0; i < _car->_parts.size(); i++) {
+		Part *p = _car->_parts[i];
+		if ((region == 0 || p->def->region == region) && p->condition != 3 && p->condition != 0 &&
+		    pay((int)p->repairCost(), false))
+			p->condition = 3;
+	}
+	updateCurrentCar(region);
 }
 
 void Mechanic::repairPart(Part *part) {
@@ -576,8 +596,11 @@ void Mechanic::msgAssemblyError(const AssemblyError &err) {
 	case AssemblyError::kAlreadyInstalled:
 		if (!plural) {
 			text = "There's already a";
+			// Char_isVowel knows lower-case vowels only, and part names start with a
+			// capital ("a Air Filter"); the 2002 build checks "aeiouAEIOU"
 			const char c = name.empty() ? 0 : name[0];
-			if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u')
+			const char *vowels = g_engine->versionAtLeast(kVersion2002) ? "aeiouAEIOU" : "aeiou";
+			if (c && strchr(vowels, c))
 				text += "n";
 			text += " " + name + " on the car. Remove that first.";
 		} else {

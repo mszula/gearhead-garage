@@ -25,11 +25,16 @@ static bool sameColour(const Vec3 &a, const Vec3 &b) {
 	return (a - b).length() < 0.001f;
 }
 
+/** The dialog title: Service Pack 1 renamed the tool (also in WorkShopUp/Dn.tga and the tutorial) */
+static const char *toolTitle() {
+	return g_engine->versionAtLeast(kVersionSP1) ? "Impact Wrench Tool" : "Air Ratchet Tool";
+}
+
 // ---------------------------------------------------------------- AirRatchetDialog
 
 AirRatchetDialog::AirRatchetDialog(AirRatchet *owner) : _owner(owner) {
 	_cancel.setOnClick(makeCallback(this, &AirRatchetDialog::onCancel));
-	_title = "Air Ratchet Tool";
+	_title = "Air Ratchet Tool"; // replaced by setTexts() whenever the dialog opens
 }
 
 void AirRatchetDialog::init() {
@@ -426,7 +431,7 @@ void AirRatchet::beginRemove(Part *part) {
 	_removeStart->play();
 	if (ws->_region != 1)
 		ws->_carView.focusPart(part);
-	_dialog.setTexts("Air Ratchet Tool", "Use the left mouse button to unscrew the bolts.");
+	_dialog.setTexts(toolTitle(), "Use the left mouse button to unscrew the bolts.");
 	_dialog.open();
 	ws->_carView.setDirty(true);
 }
@@ -466,7 +471,7 @@ void AirRatchet::beginAttach(Part *part) {
 			break;
 		}
 	}
-	_dialog.setTexts("Air Ratchet Tool", "Use the left mouse button to attach the bolts.");
+	_dialog.setTexts(toolTitle(), "Use the left mouse button to attach the bolts.");
 	_dialog.open();
 	ws->_carView.setDirty(true);
 }

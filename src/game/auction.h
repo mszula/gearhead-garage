@@ -191,6 +191,7 @@ private:
 	Surface *_background;
 	ImageButton _back, _bid, _skip;
 	AuctionResultDialog _soldDialog, _winDialog;
+	AuctionResultDialog _cancelDialog; ///< Crash Fix 1: "Sale Cancelled" (the player outbid everyone on their own car)
 	CarInstance *_car;     ///< +0x424 the generated car (owned until bought)
 	CarInstance *_soldCar; ///< the player's car after the hammer (owned)
 	bool _nextCarPending;  ///< +0x428

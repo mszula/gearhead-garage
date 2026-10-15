@@ -17,7 +17,10 @@ public:
 	/** BrushButton_init */
 	void init(const Rect &r, const Surface &brush, int radius);
 
-	std::vector<byte> _mask; ///< +0x5c: 1 where the brush paints
+	/** +0x5c: 1 where the brush paints (by game version, see init) */
+	const std::vector<byte> &mask() const;
+	std::vector<byte> _mask;    ///< 1.0: dark pixels of the brush as palette indices (approximated by brightness)
+	std::vector<byte> _maskSP1; ///< Service Pack 1: R + G + B < 65 of the 24-bit brush
 	int _maskW, _maskH;
 	int _radius;               ///< +0x60
 	bool _fill;                ///< +0x64 "Part": the whole part

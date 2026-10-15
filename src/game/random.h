@@ -29,6 +29,14 @@ public:
 		return (float)((double)next() / 32767.0 * (double)max);
 	}
 
+	/**
+	 * Rand_float's value before it is stored as a float: the original keeps it on the x87 stack when
+	 * it adds to it or compares it (the code added in Service Pack 1 uses this)
+	 */
+	double frandRaw(float max) {
+		return (double)next() / 32767.0 * (double)max;
+	}
+
 private:
 	uint32 _seed;
 };

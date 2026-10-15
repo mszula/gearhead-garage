@@ -118,6 +118,11 @@ public:
 	bool removePart(Part *part);
 	/** Mechanic_attachPart: parts bin -> car */
 	bool attachPart(Part *part);
+	/**
+	 * Mechanic_repairAll (SP1): pays for and repairs every part of the region (0 = all) in
+	 * condition 1 or 2, as long as the money lasts (Delete + Page Down in the workshop)
+	 */
+	void repairAll(int region);
 	/** Mechanic_repairPart: blocks while misc\repair.wav plays */
 	void repairPart(Part *part);
 	/** Mechanic_sellPart: scrap a bin part to the junkyard */
