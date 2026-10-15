@@ -26,9 +26,11 @@ key enter
 wait 200
 shot @RUN@/m3_volume.png
 key down
+key down
 key enter
 wait 200
 shot @RUN@/m4_fixbugs.png
+key up
 key up
 key up
 key up
