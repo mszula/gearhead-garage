@@ -31,6 +31,8 @@ sound, for automated runs and measurements on toolchains without SDL2 (the Miyoo
 | `tests/unit` | unit tests |
 | `tests/scripts` | automation scripts (see below) |
 | `docs/re` | the reverse-engineering notes |
+| `re` | the reverse-engineering tools and the symbol tables of the original's program ([re/README.md](../re/README.md)) |
+| `site` | the project's web page |
 
 ## macOS
 
@@ -131,10 +133,12 @@ build gives the same screenshots every time; `tests/compare_batches.py` compares
 `run_all.sh` pixel by pixel and line by line, which is how changes to the engine are checked.
 `GHG_BIN=build/macos-asan/gearhead-garage` runs them on the sanitizer build. Each run writes
 `runs/<timestamp>/` (log, screenshots, saves). `tools/compare.py` puts a screenshot next to one of
-the original game taken under Wine.
+the original game taken under Wine ([docs/re/WINE.md](re/WINE.md)).
 
 The rules of the official updates (setting `game_version`) need a game folder with Service Pack 1
-installed; `tests/scripts/sp1` holds their scripts, which `run_all.sh` leaves out:
+installed (in the reverse-engineering workspace, [re/README.md](../re/README.md):
+`work/wine-sp1/prefix/drive_c/GearheadGarage`); `tests/scripts/sp1` holds their scripts, which
+`run_all.sh` leaves out:
 
 ```bash
 GHG_DATA=/path/to/the/SP1/folder tools/run_script.sh tests/scripts/sp1/random_jobs.txt gearhead_seed=1

@@ -97,7 +97,8 @@ The console (`--console`) has `version [name]` and `genjob [n]` (random jobs wit
 Details: [docs/re/logic/sp1_changes.md](docs/re/logic/sp1_changes.md),
 [docs/re/logic/jobgen.md](docs/re/logic/jobgen.md), [docs/re/logic/cf1_2002_changes.md](docs/re/logic/cf1_2002_changes.md).
 
-The reverse-engineering notes the engine is built on are in [docs/re](docs/re/README.md).
+The reverse-engineering notes the engine is built on are in [docs/re](docs/re/README.md), the tools
+and the symbol tables of the original's program in [re](re/README.md).
 
 See [docs/BUILDING.md](docs/BUILDING.md) for building and the test scripts.
 
