@@ -8,6 +8,7 @@
 #include <string>
 #include <thread>
 
+#include "core/config.h"
 #include "core/perf.h"
 #include "game/auction.h"
 #include "game/base.h"
@@ -45,6 +46,7 @@ Console::Console() {
 	registerCmd("mechanics", &Console::cmdMechanics);
 	registerCmd("dump", &Console::cmdDump);
 	registerCmd("perf", &Console::cmdPerf);
+	registerCmd("version", &Console::cmdVersion);
 }
 
 bool Console::runLine(const std::string &line) {
@@ -197,6 +199,16 @@ bool Console::cmdCompleteJob(int /*argc*/, const char **/*argv*/) {
 	}
 	g_engine->_jobEngine->requestCompletion();
 	print("The job ends as completed when the console is closed\n");
+	return true;
+}
+
+bool Console::cmdVersion(int argc, const char **argv) {
+	if (argc >= 2) {
+		Core::config().set("game_version", argv[1]);
+		g_engine->setVersionSetting(argv[1]);
+	}
+	print("Game version: %s (setting %s, the data: %s)\n", GearheadEngine::versionLabel(g_engine->version()),
+	      Core::config().get("game_version").c_str(), GearheadEngine::versionLabel(g_engine->detectedVersion()));
 	return true;
 }
 

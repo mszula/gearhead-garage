@@ -44,6 +44,17 @@ class SignInScreen;
 class SoundManager;
 class WorkShopScreen;
 
+/**
+ * The build of the original that the engine follows (setting game_version, "auto" = the ghg.exe of the
+ * game data). The rules of every build: docs/re/logic/sp1_changes.md, docs/re/logic/cf1_2002_changes.md.
+ */
+enum GameVersion {
+	kVersion10,  ///< 1.0, the CD (1999-10-26)
+	kVersionSP1, ///< Service Pack 1 (1999-11-23): random jobs, part prices, junkyard, auction bonuses
+	kVersionCF1, ///< Crash Fix 1 (1999-12-01): 5 % fee when players outbid everyone on their own car
+	kVersion2002 ///< Video Driver Fix (2002-04-22): "an" before upper-case vowels
+};
+
 class GearheadEngine {
 public:
 	GearheadEngine();
@@ -68,6 +79,15 @@ public:
 	void setPaused(bool pause);
 	bool shouldQuit() const { return _quitRequested; }
 	Console *console() { return _console; }
+
+	/** The build whose rules apply (setting game_version) */
+	GameVersion version() const { return _version; }
+	bool versionAtLeast(GameVersion v) const { return _version >= v; }
+	/** The build of the game data's ghg.exe (what "auto" uses) */
+	GameVersion detectedVersion() const { return _detectedVersion; }
+	/** Setting game_version: auto, 1.0, sp1, cf1, 2002 (unknown values mean auto) */
+	void setVersionSetting(const std::string &setting);
+	static const char *versionLabel(GameVersion v);
 
 	/** Option "fix_original_bugs": off = behave exactly like the original */
 	bool fixOriginalBugs() const { return _fixOriginalBugs; }
@@ -160,7 +180,11 @@ private:
 	/** A load from the menu, done at the start of a frame (it is requested from inside the event polling) */
 	void loadPendingSlot();
 
+	/** Which build ghg.exe is (PE time stamp); no ghg.exe: SP1 when random.dat is there, else 1.0 */
+	GameVersion detectVersion();
+
 	Console *_console;
+	GameVersion _version, _detectedVersion;
 	bool _fixOriginalBugs;
 	bool _quitRequested;
 	bool _saveOnQuit;   ///< Alt+F4 (and closing the window) saves the mechanic

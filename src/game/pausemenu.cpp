@@ -111,6 +111,18 @@ void PauseMenu::build() {
 			Platform::Mixer::setVolume(Platform::Mixer::kSfx, next);
 			Platform::Mixer::setVolume(Platform::Mixer::kMusic, next);
 		});
+		{
+			// game_version: auto (the data's ghg.exe), then every build
+			static const char *const kVersionNames[] = { "auto", "1.0", "sp1", "cf1", "2002" };
+			const int vi = indexOf(kVersionNames, countOf(kVersionNames), cfg.get("game_version"));
+			const std::string label = vi <= 0 ? std::string("Auto (") + GearheadEngine::versionLabel(e->version()) + ")"
+			                                  : std::string(GearheadEngine::versionLabel(e->version()));
+			add("Game version: " + label, true, "", [e, &cfg, vi]() {
+				const char *next = kVersionNames[(std::max(vi, 0) + 1) % countOf(kVersionNames)];
+				cfg.set("game_version", next);
+				e->setVersionSetting(next);
+			});
+		}
 		add(std::string("Fix original bugs: ") + (e->fixOriginalBugs() ? "On" : "Off"), true, "", [e, &cfg]() {
 			e->setFixOriginalBugs(!e->fixOriginalBugs());
 			cfg.setBool("fix_original_bugs", e->fixOriginalBugs());

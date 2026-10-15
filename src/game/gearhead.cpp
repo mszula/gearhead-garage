@@ -37,7 +37,7 @@ GearheadEngine::GearheadEngine() : _res(nullptr), _gfx(nullptr), _input(nullptr)
 	_script(nullptr), _renderer3d(nullptr), _walkBobPhase(0.0f), _walkBobPrev(0.0f), _pointer(nullptr), _mechanic(nullptr),
 	_msgBox(nullptr), _pauseMenu(nullptr), _jobEngine(nullptr), _cmdCarId(-1), _cmdSkill(0), _cmdJobId(-1), _signIn(nullptr), _workShop(nullptr),
 	_auction(nullptr), _carLot(nullptr), _catalog(nullptr), _junkYard(nullptr), _credits(nullptr),
-	_console(nullptr), _fixOriginalBugs(false), _quitRequested(false), _saveOnQuit(false), _startTime(0), _realTime(0), _gameTime(0),
+	_console(nullptr), _version(kVersion10), _detectedVersion(kVersion10), _fixOriginalBugs(false), _quitRequested(false), _saveOnQuit(false), _startTime(0), _realTime(0), _gameTime(0),
 	_prevGameTime(0), _frameDelta(0.1f), _pauseStart(0), _paused(false), _pendingLoad(-1), _pendingJob(-1),
 	_f10Held(false), _escHeld(false) {
 	g_engine = this;
@@ -401,6 +401,55 @@ void GearheadEngine::runStartup() {
 	startGame();
 }
 
+GameVersion GearheadEngine::detectVersion() {
+	// The PE time stamps of ghg.exe: 1.0 0x38162486, SP1 0x383ac93d, CF1 0x38453e2b, 2002 0x3cc411e1
+	SeekableReadStream *s = _res->open("ghg.exe");
+	if (!s)
+		return _res->exists("Data\\Jobs\\random.dat") ? kVersionSP1 : kVersion10;
+	uint32 stamp = 0;
+	if (s->size() > 0x40 && s->seek(0x3c)) {
+		const uint32 pe = s->readUint32LE();
+		if (s->seek(pe + 8))
+			stamp = s->readUint32LE();
+	}
+	delete s;
+	if (stamp >= 0x3cc411e1)
+		return kVersion2002;
+	if (stamp >= 0x38453e2b)
+		return kVersionCF1;
+	if (stamp >= 0x383ac93d)
+		return kVersionSP1;
+	return kVersion10;
+}
+
+void GearheadEngine::setVersionSetting(const std::string &setting) {
+	if (setting == "1.0")
+		_version = kVersion10;
+	else if (setting == "sp1")
+		_version = kVersionSP1;
+	else if (setting == "cf1")
+		_version = kVersionCF1;
+	else if (setting == "2002")
+		_version = kVersion2002;
+	else
+		_version = _detectedVersion;
+	debugC(1, kDebugGame, "Game version: %s (setting %s, data %s)", versionLabel(_version), setting.c_str(),
+	       versionLabel(_detectedVersion));
+}
+
+const char *GearheadEngine::versionLabel(GameVersion v) {
+	switch (v) {
+	case kVersionSP1:
+		return "Service Pack 1";
+	case kVersionCF1:
+		return "Crash Fix 1";
+	case kVersion2002:
+		return "2002";
+	default:
+		return "1.0";
+	}
+}
+
 void GearheadEngine::startGame() {
 	if (_cmdCarId >= 0) {
 		// "CarDev": $50000, the chosen skill, one random car of the model, no jobs
@@ -462,6 +511,9 @@ bool GearheadEngine::run() {
 	}
 	_res = new Resources();
 	_res->init(format, cabinet);
+	_detectedVersion = detectVersion();
+	cfg.registerDefault("game_version", "auto");
+	setVersionSetting(cfg.get("game_version"));
 	_input = new Input();
 	_controls = new Controls(*_input);
 	_input->setControls(_controls);
