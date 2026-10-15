@@ -55,7 +55,7 @@ struct GraphicsOptions {
 };
 
 /**
- * Software 3D device modelled on the VMech video drivers (docs/logic/alibi_api.md):
+ * Software 3D device modelled on the VMech video drivers (docs/re/logic/alibi_api.md):
  * the driver transforms and lights on the CPU (ambient + directional + point
  * lights with linear fall-off, vertex colour added), culls with the stored
  * face normals and defers translucent polygons, sorted back to front.
