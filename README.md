@@ -4,11 +4,11 @@ A portable reimplementation of the engine of *Gearhead Garage* (1999), the virtu
 for PCs, handhelds and Android. It needs the data files of the original game, which are not part of
 this project.
 
-**Status:** phase 5 of the port. The whole game runs (the workshop and its jobs, the Car Lot, the
-JunkYard, the Auction, the Catalog, Body Paint, the camera), from an installed game or straight from
-the CD, with a pause menu for the save slots and the settings, and it can be played with a mouse, a
-game controller or a touch screen alone. Everything is the project's own code
-on plain C++17 and SDL2 (SDL 1.2 on the Miyoo Mini): decoders for the game's file formats, the
+**Status:** phase 5 of the port ([docs/PLAN.md](docs/PLAN.md)). The whole game runs (the workshop
+and its jobs, the Car Lot, the JunkYard, the Auction, the Catalog, Body Paint, the camera), from an
+installed game or straight from the CD, with a pause menu for the save slots and the settings, and it
+can be played with a mouse, a game controller or a touch screen alone. Everything is the project's own
+code on plain C++17 and SDL2 (SDL 1.2 on the Miyoo Mini): decoders for the game's file formats, the
 InstallShield cabinet reader and a software rasteriser for the 3D views. The engine was first
 written as a ScummVM engine; its history came along.
 
@@ -40,8 +40,9 @@ On handhelds the files go into the `data` folder of the port (see the README.txt
 Mechanics and snapshots go to the user directory (`--saves` changes it); mechanics of an installed
 original (`Data\Mechanics`) are imported on the first start. Esc or F10 opens the pause menu: saving and
 loading the mechanics of the ten slots, fullscreen, scaling, sound volume and "Fix original bugs"
-(off by default: the game behaves exactly like the original). Alt+Enter toggles fullscreen. `--help`
-lists the options, among them the original's `-CarID`, `-JobID`, `-Skill` and `-PrintableSnaps`.
+(off by default: the game behaves exactly like the original; [docs/FIXES.md](docs/FIXES.md) lists what
+it fixes). Alt+Enter toggles fullscreen. `--help` lists the options, among them the original's
+`-CarID`, `-JobID`, `-Skill` and `-PrintableSnaps`.
 
 ### Controls
 
