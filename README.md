@@ -75,6 +75,27 @@ drawn on a GPU worth it (the desktop builds have the GPU renderer), the original
 otherwise, as on the handhelds. See [docs/GRAPHICS.md](docs/GRAPHICS.md) and
 [docs/GLES2.md](docs/GLES2.md).
 
+### Game versions
+
+Mekada released updates for the game (`.upd` files, installed by the original's updater; see
+[docs/re/UPDATES.md](docs/re/UPDATES.md)). The game follows the build whose `ghg.exe` is in the data
+(setting `game_version`, pause menu "Game version": `auto`, `1.0`, `sp1`, `cf1`, `2002`):
+
+- **1.0** (the CD): the original as released.
+- **Service Pack 1**: random jobs once every job of the files is done ("Get A Job" never runs dry), part
+  prices and repair costs, the junkyard fixes destroyed parts, bigger auction bonuses for complete regions
+  and custom parts, the "Impact Wrench", the top skill "Mekada", and a hidden key: Delete + Page Down in
+  the workshop repairs everything of the current mode that can be repaired (and pays for it).
+- **Crash Fix 1**: outbidding everyone on one's own car at the auction costs a 5 % fee ("Sale Cancelled").
+- **2002** (Video Driver Fix): "an" also before part names that start with a capital vowel (the rest of
+  that build concerns the Windows program: a frame limit, saving through a temporary file).
+
+The data of Service Pack 1 (the job fees, `Data\Jobs\random.dat` with the customers) come from an installed
+game that was updated; with the CD the rules of a later build can be chosen, but there are no random jobs.
+The console (`--console`) has `version [name]` and `genjob [n]` (random jobs without offering them).
+Details: [docs/re/logic/sp1_changes.md](docs/re/logic/sp1_changes.md),
+[docs/re/logic/jobgen.md](docs/re/logic/jobgen.md), [docs/re/logic/cf1_2002_changes.md](docs/re/logic/cf1_2002_changes.md).
+
 The reverse-engineering notes the engine is built on are in [docs/re](docs/re/README.md).
 
 See [docs/BUILDING.md](docs/BUILDING.md) for building and the test scripts.

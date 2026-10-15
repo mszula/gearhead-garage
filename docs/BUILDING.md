@@ -133,6 +133,16 @@ build gives the same screenshots every time; `tests/compare_batches.py` compares
 `runs/<timestamp>/` (log, screenshots, saves). `tools/compare.py` puts a screenshot next to one of
 the original game taken under Wine.
 
+The rules of the official updates (setting `game_version`) need a game folder with Service Pack 1
+installed; `tests/scripts/sp1` holds their scripts, which `run_all.sh` leaves out:
+
+```bash
+GHG_DATA=/path/to/the/SP1/folder tools/run_script.sh tests/scripts/sp1/random_jobs.txt gearhead_seed=1
+```
+
+The campaign bot does not get through Service Pack 1's prices: job 22 (the Escort) pays $800 instead of
+$2066, the sport parts cost more than the bot has, and it does not sell parts to raise the money.
+
 The same scripts play the game with a game controller or a touch screen alone:
 
 ```bash
