@@ -304,6 +304,16 @@
 					<p>Everything that talks to the operating system sits in one thin layer on top of SDL: SDL 2 on computers, SDL 1.2 on the Miyoo Mini. Gamepads and touch screens turn into the mouse the game expects, so the game itself never knows the difference. The port reads the CD’s installer archives itself and finds the game on its own.</p>
 					<p>Packages for Windows, macOS, Linux, PortMaster handhelds and the Miyoo Mini come out of every release. Android, the Switch and the Vita are next.</p>
 				</div>
+			</section>
+
+			<!-- ======================================================= 8 -->
+			<section class="bay chapter" id="updates" data-screen="Job 8" aria-labelledby="updates-title">
+				<div class="job"><span class="job__tag">Job 8</span><h2 class="job__title" id="updates-title">Find the lost updates</h2></div>
+				<div class="prose">
+					<p>Mekada kept working on the game after the CD shipped. Its updates came as seven small files from a website that is long gone, and the Wayback Machine still had every one of them. A few were simple: Santa’s Sleigh, a Christmas car the port takes as it is, and new graphics drivers.</p>
+					<p>Service Pack 1 was harder: a binary patch for the CD’s files, so it was applied the old way, by running its installer under Wine while a small tool clicked through the wizard. The 2002 build was packed with ASPack, which crashes under Wine, so Ghidra’s emulator ran the unpacker instead.</p>
+					<p>Then the same work as before, build by build, against the names of 1.0. Service Pack 1 brought a random job generator, so Get A Job never runs dry, with 29 new customers, new prices, the Impact Wrench and a new top skill. Crash Fix 1 added a 5 percent fee for outbidding everyone on your own car at the auction, and the 2002 build an “an” before part names that start with a vowel. The port follows whichever build your files come from, and the pause menu lets you pick the rules.</p>
+				</div>
 				<div class="next">
 					<a class="plate" href="index.html#download">Download <span class="plate__chev" aria-hidden="true">›</span></a>
 					<a class="plate" href="https://github.com/mszula/gearhead-garage/tree/main/docs/re">Read The Notes <span class="plate__chev" aria-hidden="true">›</span></a>
@@ -349,6 +359,7 @@
 			<a class="plate" href="#renderer" data-for="renderer">The Renderer <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#testing" data-for="testing">Testing <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#everywhere" data-for="everywhere">Everywhere <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#updates" data-for="updates">The Updates <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#credits" data-for="credits">Credits <span class="plate__chev" aria-hidden="true">›</span></a>
 		</nav>
 	</aside>

@@ -362,6 +362,12 @@
 						<p>Only if that’s where the game is. Copy the CD’s files into the <code>data</code> folder next to the program, or pick a copy of them when the port asks, and the CD can stay in its box.</p>
 					</div>
 				</details>
+				<details class="faq" id="faq-version">
+					<summary class="faq__q">Which version of the game do I need?</summary>
+					<div class="faq__a">
+						<p>Any. The CD is version 1.0; an installed game may carry Mekada’s later updates, and the port reads which one from its files. Service Pack 1’s random jobs, which keep Get A Job going after the regular jobs, need an installed game that was updated, because the CD doesn’t have them. The rules of every build can be picked under Game version in the pause menu.</p>
+					</div>
+				</details>
 				<details class="faq" id="faq-wrong-folder">
 					<summary class="faq__q">I picked the wrong folder. How do I choose again?</summary>
 					<div class="faq__a">
@@ -437,6 +443,7 @@
 						<li><button class="menu__item" type="button" data-key="fullscreen">Fullscreen: Off</button></li>
 						<li><button class="menu__item" type="button" data-key="scaling">Scaling: Sharp</button></li>
 						<li><button class="menu__item" type="button" data-key="sound">Sound: 100%</button></li>
+						<li><button class="menu__item" type="button" data-key="version">Game version: Auto (1.0)</button></li>
 						<li><button class="menu__item" type="button" data-key="bugs">Fix original bugs: Off</button></li>
 						<li><button class="menu__item" type="button" data-key="controls">Controls: Automatic (mouse)</button></li>
 						<li><button class="menu__item" type="button" data-key="graphics">Graphics...</button></li>
@@ -449,6 +456,10 @@
 					<li class="adds__item">
 						<span class="adds__title">Finds your game by itself</span>
 						<span class="adds__text">It reads the game straight off the CD, or from the installed original, and asks for the folder only when it can’t find either. There is nothing to install.</span>
+					</li>
+					<li class="adds__item">
+						<span class="adds__title">Every version of the game</span>
+						<span class="adds__text">1.0 from the CD, Service Pack 1 with its endless random jobs, Crash Fix 1 and the 2002 build: the port follows the one your files come from, and the pause menu lets you pick the rules.</span>
 					</li>
 					<li class="adds__item">
 						<span class="adds__title">Faithful by default</span>
@@ -719,9 +730,10 @@
 		sound: ['100%', '75%', '50%', '25%', 'Off'],
 		bugs: ['Off', 'On'],
 		controls: ['Automatic (mouse)', 'Mouse', 'Pad', 'Touch'],
+		version: ['Auto (1.0)', '1.0', 'Service Pack 1', 'Crash Fix 1', '2002'],
 	};
-	const labels = { fullscreen: 'Fullscreen', scaling: 'Scaling', sound: 'Sound', bugs: 'Fix original bugs', controls: 'Controls' };
-	const state = { fullscreen: 0, scaling: 0, sound: 0, bugs: 0, controls: 0 };
+	const labels = { fullscreen: 'Fullscreen', scaling: 'Scaling', sound: 'Sound', bugs: 'Fix original bugs', controls: 'Controls', version: 'Game version' };
+	const state = { fullscreen: 0, scaling: 0, sound: 0, bugs: 0, controls: 0, version: 0 };
 	const describe = {
 		resume: () => 'Back to the game. Esc or F10 does the same.',
 		save: () => 'Save the mechanic you play into any of the ten slots of the sign-in sheet.',
@@ -739,6 +751,13 @@
 		controls: (v) => (v.startsWith('Automatic')
 			? 'Automatic: the controls follow what you touched last, the mouse, a gamepad or the screen.'
 			: `${v} only.`),
+		version: (v) => ({
+			'Auto (1.0)': 'Auto follows your game files: 1.0 from the CD, or the update your installed game has.',
+			'1.0': 'The rules of the CD, as released in 1999.',
+			'Service Pack 1': 'Random jobs once the regular ones are done, new prices, the Impact Wrench and a new top skill. The random jobs need an updated installation.',
+			'Crash Fix 1': 'Service Pack 1, and a 5 % fee for outbidding everyone on your own car at the auction.',
+			'2002': 'The last build: Crash Fix 1, and “an” before part names that start with a vowel.',
+		})[v],
 		graphics: () => 'Renderer, antialiasing, textures, lighting and photos. Automatic turns the extras on with a capable graphics card and keeps the original look without one.',
 		quit: () => 'Closes the game.',
 	};
