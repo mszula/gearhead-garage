@@ -32,6 +32,16 @@ namespace Core {
 
 constexpr double kPi = 3.14159265358979323846;
 
+/**
+ * Whether the build can start threads: not WebAssembly without pthreads, where std::thread
+ * fails (the browser build: docs/WEB.md). The rasteriser and the ray tracer then use one.
+ */
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+constexpr bool kThreads = false;
+#else
+constexpr bool kThreads = true;
+#endif
+
 /** @p v limited to [lo, hi]; with lo > hi the result is lo below lo and hi above it */
 template<typename T>
 inline T clip(T v, T lo, T hi) {

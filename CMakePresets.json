@@ -54,6 +54,23 @@
       }
     },
     {
+      "name": "web",
+      "inherits": "base",
+      "displayName": "Browser (Emscripten; EMSCRIPTEN_ROOT = $(em-config EMSCRIPTEN_ROOT); docs/WEB.md)",
+      "toolchainFile": "$env{EMSCRIPTEN_ROOT}/cmake/Modules/Platform/Emscripten.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "web-node",
+      "inherits": "web",
+      "displayName": "WebAssembly in Node: the null platform and the unit tests (tools/web_tests.sh)",
+      "cacheVariables": {
+        "GHG_PLATFORM": "null"
+      }
+    },
+    {
       "name": "vita",
       "inherits": "base",
       "displayName": "PS Vita (VitaSDK) - not set up yet",

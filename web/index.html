@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The development page of the browser version (docs/WEB.md): the game in a canvas, started by a
+     click (the browser allows sound only after one). ?args=... adds command-line options, e.g.
+     ?args=-CarID%204 starts in the workshop. The game's files come from a local build with
+     GHG_WEB_DATA until the data loader (W1) replaces this page's start. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gearhead Garage</title>
+<style>
+:root { color-scheme: dark; --bg: #000; --fg: #d8d0b8; --dim: #8a826c; --plate: #c9952b; --plate-dark: #7a5a18; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif; }
+body { display: grid; place-items: center; overflow: hidden; }
+#canvas { display: block; width: min(100vw, calc(100vh * 4 / 3)); aspect-ratio: 4 / 3; image-rendering: pixelated;
+	background: #000; outline: none; }
+#start { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+	background: var(--bg); text-align: center; padding: 16px; }
+#start h1 { margin: 0; font-size: 28px; letter-spacing: 0.04em; }
+#play { font: inherit; font-weight: 700; font-size: 18px; padding: 10px 36px; border: 2px solid var(--plate-dark);
+	border-radius: 4px; color: #1a1408; background: linear-gradient(#e2b04a, var(--plate)); cursor: pointer; }
+#play:disabled { opacity: 0.5; cursor: default; }
+#status { color: var(--dim); font-size: 13px; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<!-- SDL2's Emscripten port finds its canvas by this id -->
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+<div id="start">
+	<h1>Gearhead Garage</h1>
+	<button id="play" disabled>Play</button>
+	<div id="status">Loading…</div>
+</div>
+<script>
+const canvas = document.getElementById('canvas');
+const start = document.getElementById('start');
+const play = document.getElementById('play');
+const status = document.getElementById('status');
+const args = (new URLSearchParams(location.search).get('args') || '').split(' ').filter(Boolean);
+
+var Module = {
+	canvas: canvas,
+	print: text => console.log(text),
+	printErr: text => console.warn(text),
+	setStatus: text => { if (text) status.textContent = text; },
+	onRuntimeInitialized: () => {
+		status.textContent = '';
+		play.disabled = false;
+		play.focus();
+	},
+	onAbort: what => {
+		start.hidden = false;
+		play.hidden = true;
+		status.textContent = 'The game stopped: ' + what;
+	},
+};
+
+play.addEventListener('click', () => {
+	start.hidden = true;
+	canvas.focus();
+	Module.callMain(args);
+});
+</script>
+<script async src="gearhead-garage.js"></script>
+</body>
+</html>

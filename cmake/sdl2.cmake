@@ -5,6 +5,15 @@
 # paths (/tmp/tardir/...); the DLL is looked for in <dir>/bin.
 set(GHG_SDL2_ROOT "" CACHE PATH "SDL2 development tree to use without its CMake config")
 
+# Emscripten: its SDL2 port, fetched and built by emcc itself on first use
+if(EMSCRIPTEN)
+	add_library(SDL2::SDL2 INTERFACE IMPORTED)
+	set_target_properties(SDL2::SDL2 PROPERTIES
+		INTERFACE_COMPILE_OPTIONS "-sUSE_SDL=2"
+		INTERFACE_LINK_OPTIONS "-sUSE_SDL=2")
+	return()
+endif()
+
 if(NOT GHG_SDL2_ROOT)
 	find_package(SDL2 REQUIRED CONFIG)
 	return()

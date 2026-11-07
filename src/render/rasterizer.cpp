@@ -7,6 +7,7 @@
 #include <thread>
 
 #include "core/perf.h"
+#include "core/types.h"
 #include "render/rasterizer.h"
 
 namespace Render {
@@ -656,7 +657,7 @@ Rasterizer::~Rasterizer() {
 
 void Rasterizer::setThreads(int threads) {
 	finish();
-	_threads = std::max(1, std::min(16, threads));
+	_threads = Core::kThreads ? std::max(1, std::min(16, threads)) : 1;
 	_batch.reset(_threads > 1 ? new Batch(_threads) : nullptr);
 }
 

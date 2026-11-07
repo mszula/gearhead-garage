@@ -6,6 +6,7 @@
 #include <cstring>
 #include <thread>
 
+#include "core/types.h"
 #include "render/raytracer.h"
 
 namespace Render {
@@ -603,7 +604,7 @@ int rayTrace(const RtScene &scene, const RtOptions &options, std::vector<float> 
 	RtRenderer renderer(scene, options);
 	std::vector<float> sum((std::size_t)w * h * 3, 0.0f);
 	int threads = options.threads > 0 ? options.threads : (int)std::thread::hardware_concurrency();
-	threads = std::max(1, std::min(64, threads));
+	threads = Core::kThreads ? std::max(1, std::min(64, threads)) : 1;
 	int passes = 0;
 	for (int pass = 0; pass < std::max(1, options.samples); pass++) {
 		std::atomic<int> nextRow(0);
