@@ -57,7 +57,13 @@ async function openChrome(flags) {
 			pending.delete(m.id);
 		}
 	});
-	const send = (method, params = {}) => new Promise(r => { const n = ++id; pending.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+	// (a page that stops answering fails the test instead of hanging it)
+	const send = (method, params = {}) => new Promise((resolve, reject) => {
+		const n = ++id;
+		const timer = setTimeout(() => { pending.delete(n); reject(new Error(`no answer to ${method} in 60 s`)); }, 60000);
+		pending.set(n, m => { clearTimeout(timer); resolve(m); });
+		ws.send(JSON.stringify({ id: n, method, params }));
+	});
 	const evaluate = async expr => {
 		const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
 		if (r.result.exceptionDetails)
