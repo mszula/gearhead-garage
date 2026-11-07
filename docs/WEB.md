@@ -42,9 +42,9 @@ downloaded).
   | JunkYard walk (2 views a frame) | 0.71 | 0.94 | 0.92 |
   | workshop, turning car | 0.73 | 0.89 | 0.96 |
 
-  The game kept about 58 frames per second in Chrome. A frame there costs 5 to 7 ms even when no
-  3D view is drawn (0.01 ms in the native null build), so `present()` through SDL's WebGL
-  renderer, or Asyncify, takes more time than the rasteriser: worth a look (W3), not a blocker.
+  The game kept about 58 frames per second in Chrome. A frame there cost 5 to 7 ms even when no
+  3D view was drawn (0.01 ms in the native null build): SDL's port sleeps after every frame it
+  shows (W3 took that out: section 4, "The browser's habits").
 * **Size**: the game is 1.47 MB of WebAssembly without Asyncify and 2.14 MB with it (680 KB
   gzip, 500 KB brotli), plus 186 KB of JavaScript. The heap was 128 MB (the initial size given);
   the data in memory another ~37 MB.
@@ -295,7 +295,7 @@ Done (W2, 2026-11-07):
   played (now only the browser's save-data hint), "forget the downloaded game" (`clear()` exists),
   and the fallback "use my own data1.cab".
 * The canvas fills the window at 4:3 with black bars; device pixel ratio for sharp pixels; the
-  scaling setting (sharp, integer, smooth) as before.
+  scaling setting (sharp, integer, smooth) as before. Done (W3).
 * A small bar outside the picture: full screen, pause (the pause menu), sound, saves (export,
   import; now only on the start screen), "forget the downloaded game".
 * The sign-in screen's Exit cannot close a tab: the page shows its start screen again ("Play
@@ -303,24 +303,52 @@ Done (W2, 2026-11-07):
 * A web manifest and a service worker that caches the engine (the data is in IndexedDB already):
   the game plays offline once downloaded and can be put on a phone's home screen, which on an
   iPhone is also the only way to get the whole screen (Safari has no full-screen API there except
-  for video).
+  for video). Done (W3); the home screen not tried on a phone.
 
 ### The browser's habits
 
-* **Frame pacing**: wait for the next `requestAnimationFrame` instead of a 10 ms timer, so frames
-  follow the display. The start-up progress bar presents without waiting; there the page needs a
-  yield or the bar never moves (with the data streaming in, it matters more).
-* **Keys**: in full screen the browser takes Esc to leave it; leaving full screen then opens the
-  pause menu (and where the Keyboard Lock API exists, Esc can stay the game's). F10 is kept from
-  the browser's menu bar, Alt+Enter asks for full screen, the right button's menu is off.
-* **Touch**: SDL gives finger events, so the touch profile, the pause sign in the black bars and
-  the on-screen keyboard work as on Android. The system keyboard is never needed.
-* **Game controllers**: the Gamepad API through SDL; to check that the standard mapping arrives as
-  a game controller (A, B, the sticks, the d-pad pointer).
-* **Sound**: SDL's Web Audio output, resumed on the first click (SDL does it itself). The mixer's
-  mutex costs nothing on one thread.
-* **The cost of a frame** outside the 3D views (5 to 7 ms in Chrome): measure `present()`; if SDL's
-  renderer is the cost, draw the frame with our own WebGL texture upload or `putImageData`.
+Done in W3 (2026-11-07), checked in Chrome (the app's browser pane and a headless Chrome driven
+through its DevTools protocol):
+
+* **The cost of a frame**: the 5 to 7 ms was a wait, not work. SDL's port sleeps
+  (`emscripten_sleep(0)`, ~5 ms) after every frame it shows when Asyncify is there, and the main
+  loop slept again in `delay()`. `SDL_HINT_EMSCRIPTEN_ASYNCIFY` is off now, and `present()` costs
+  0.6 ms (a new `perf` counter, on every platform).
+* **Frame pacing**: `delay()` waits for the browser's next display frame (`requestAnimationFrame`),
+  so the frames follow the display: 61 a second on a 60 Hz one, 0.7 to 2.8 ms of work each. A
+  page without display frames (hidden, or in a view that is not shown) gets 25 a second from a
+  timer, or as few as the browser allows; a longer wait (`pausetest`) takes as many frames as it
+  needs.
+* **The canvas fills the window**: SDL sizes its drawing buffer to the window in device pixels and
+  puts the 4:3 picture in it with black bars, scaled as on a PC (sharp, integer, smooth), so the
+  touch profile's pause sign and the bars work too. The mouse lands right with bars and a device
+  pixel ratio of 2.
+* **Full screen** is the whole page's: SDL's own request would wait for the next click, so the
+  platform asks the page, which the browser allows for a moment after a click or a key. Alt+Enter
+  and the pause menu's item work; `isFullscreen()` reads the page.
+* **Esc in full screen** leaves it (the browser's), and leaving it opens the pause menu: the page
+  sends `kPauseMenu`, which the controls turn into F10 unless the menu is open already (an Esc that
+  also reached the game would close it again).
+* **Errors** of the game (`Platform::showError`) are shown on the page, not in an alert box.
+* **Offline and the home screen**: a web manifest (the project page's icons) and a service worker
+  (`web/sw.js`) that takes the page, the engine and the data's manifest from the network and
+  keeps them, and from its cache without a network; the cabinet's ranges it leaves to the loader.
+  With the server stopped, a reload played from the cache and IndexedDB.
+* **Phone sizes**: in landscape the picture fills the height with bars at the sides; the start
+  screen fits.
+
+Not checked here (no such browser or device in this environment), to do by hand before a release:
+
+* **Firefox and Safari** on a desktop (the canvas sizing, full screen, F10 kept from Firefox's
+  menu bar, IndexedDB and the service worker in Safari).
+* **Touch** on Android and iOS: SDL gives finger events, so the touch profile, the pause sign in
+  the bars and the on-screen keyboard should work as on Android; the browser pane's phone mode
+  sends clicks, not touches.
+* **Game controllers** (the Gamepad API through SDL: the standard mapping as a game controller).
+* **Sound** (SDL's Web Audio output, resumed by the first click; the console warns that it uses
+  the old ScriptProcessorNode).
+* Text typed by a tool that inserts text without key events (the browser pane's `type`) does not
+  reach the game; real keys do. A phone's own keyboard is not used (the game's on-screen one is).
 
 ### Tests
 
@@ -355,7 +383,7 @@ Done (W2, 2026-11-07):
 | W0. Build | preset `web`, link options, one thread by default, the `#ifdef`s, the Node targets, the read log | the preset builds; unit tests and the script batch in Node match the PC (but the GPU line): **done 2026-11-07** |
 | W1. Data from the server | `web_data.cpp`, the manifest tool, the loader with its queues and cache, a local range server | on a throttled line the game starts at once, plays the same, and a second visit fetches nothing: **done 2026-11-07** |
 | W2. Saves | IDBFS, writing back after saves, saving when the tab goes away, export/import, Exit | the saves survive a reload and a killed tab; an exported save loads in the PC build: **done 2026-11-07** (a real killed tab on a phone not tried) |
-| W3. Browsers and devices | frame pacing, keys and full screen, touch, pads, sound, PWA, the cost of a frame | the game plays through with a mouse in Chrome, Firefox and Safari, with touch on Android and iOS |
+| W3. Browsers and devices | frame pacing, keys and full screen, touch, pads, sound, PWA, the cost of a frame | the game plays through with a mouse in Chrome, Firefox and Safari, with touch on Android and iOS: **Chrome done 2026-11-07**; Firefox, Safari, phones, pads and sound left to try by hand |
 | W4. Release | the domain and its host, CI, the deploy, the project page's link | a `v*` tag gives the browser version, deployed to the domain |
 | W5. Later (optional) | a smaller binary (Asyncify lists or JSPI), threads with cross-origin isolation, a WebGL 2 GPU renderer | each when there is a reason |
 

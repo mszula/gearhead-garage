@@ -108,7 +108,9 @@ cmake --build build/web --target gearhead-garage
 ```
 
 `build/web` gets `gearhead-garage.js` and `.wasm` (the game, with Asyncify for its loops and one
-thread), `index.html`, the development page (`web/index.html`), and `data.js`, its data loader.
+thread), `index.html`, the development page (`web/index.html`), its data loader (`data.js`), its
+saves (`saves.js`), a service worker for playing offline (`sw.js`) and a web manifest with the
+project page's icons.
 Play starts the game, `?args=...` adds options (`?args=-CarID%204` starts in the workshop).
 
 The game data comes from the CD's `data1.cab`, unchanged, and a manifest that tells where each
