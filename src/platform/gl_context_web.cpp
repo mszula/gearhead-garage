@@ -43,9 +43,11 @@ namespace {
 
 class WebGLContext : public GLContext {
 public:
-	WebGLContext(EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx, int version) : _ctx(ctx), _prev(0), _bound(false) {
+	WebGLContext(EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx, int version, bool software) : _ctx(ctx), _prev(0), _bound(false) {
 		char *h = ghgGLHardware((int)ctx);
 		_hardware = std::string("WebGL ") + std::to_string(version) + ", " + (h ? h : "?");
+		if (software)
+			_hardware += ", in software (the browser warns of a major performance caveat)";
 		free(h);
 	}
 	~WebGLContext() override {
@@ -99,13 +101,19 @@ GLContext *GLContext::create(std::string &error) {
 	a.preserveDrawingBuffer = false;
 	a.enableExtensionsByDefault = true;
 	const EMSCRIPTEN_WEBGL_CONTEXT_HANDLE sdl = emscripten_webgl_get_current_context();
-	for (int version = 2; version >= 1; version--) {
-		a.majorVersion = version;
-		const EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_create_context("#ghg-gl", &a);
-		if (emscripten_webgl_get_current_context() != sdl)
-			emscripten_webgl_make_context_current(sdl);
-		if (ctx > 0)
-			return new WebGLContext(ctx, version);
+	// On the GPU first (failIfMajorPerformanceCaveat refuses a GL in software such as SwiftShader),
+	// then any: the renderer's "auto" leaves that one to the rasteriser, whatever the browser calls
+	// its GPU (Firefox and Safari mask the name)
+	for (int caveat = 1; caveat >= 0; caveat--) {
+		for (int version = 2; version >= 1; version--) {
+			a.majorVersion = version;
+			a.failIfMajorPerformanceCaveat = caveat;
+			const EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_create_context("#ghg-gl", &a);
+			if (emscripten_webgl_get_current_context() != sdl)
+				emscripten_webgl_make_context_current(sdl);
+			if (ctx > 0)
+				return new WebGLContext(ctx, version, !caveat);
+		}
 	}
 	error = "no WebGL context";
 	return nullptr;
