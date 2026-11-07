@@ -59,11 +59,56 @@ function server({ ranges = true, failEvery = 0, corrupt = -1 } = {}) {
 	return { fetch, log };
 }
 
-function loader(fetch, events = {}) {
+// Format 2: test.cab and updates.cab one after the other, the second from the block after the first
+const upd = crypto.randomBytes(BLOCK * 5 + 777);
+const updFirst = blockCount;
+const whole = Buffer.concat([cab, Buffer.alloc(updFirst * BLOCK - cab.length), upd]);
+const wholeBlocks = updFirst + Math.ceil(upd.length / BLOCK);
+
+function manifest2() {
+	const parts = [];
+	const u32 = x => { const b = Buffer.alloc(4); b.writeUInt32LE(x); parts.push(b); };
+	const u16 = x => { const b = Buffer.alloc(2); b.writeUInt16LE(x); parts.push(b); };
+	const text = s => { u16(s.length); parts.push(Buffer.from(s)); };
+	const length = b => b < updFirst ? Math.min(BLOCK, cab.length - b * BLOCK) : Math.min(BLOCK, upd.length - (b - updFirst) * BLOCK);
+	parts.push(Buffer.from('GHGWEB2\0', 'latin1'));
+	u32(whole.length);
+	parts.push(crypto.createHash('sha256').update(Buffer.concat([cab, upd])).digest());
+	u32(BLOCK);
+	u32(wholeBlocks);
+	for (let b = 0; b < wholeBlocks; b++)
+		parts.push(crypto.createHash('sha256').update(whole.subarray(b * BLOCK, b * BLOCK + length(b))).digest());
+	u32(2);
+	text('test.cab'); u32(cab.length); u32(0);
+	text('updates.cab'); u32(upd.length); u32(updFirst);
+	u32(0); // no files: the loader only skips them
+	u32(2); u32(0); u32(updFirst + 1);
+	u32(0);
+	const all = Buffer.concat(parts);
+	return all.buffer.slice(all.byteOffset, all.byteOffset + all.length);
+}
+
+/** A fetch of test.cab and updates.cab, each with its own ranges (unless @p ranges is false) */
+function server2({ ranges = true } = {}) {
+	const log = [];
+	const fetch = async (url, opts) => {
+		const file = { 'data/test.cab': cab, 'data/updates.cab': upd }[url];
+		assert.ok(file, url);
+		const m = /bytes=(\d+)-(\d+)/.exec(opts.headers.Range);
+		assert.ok(+m[2] < file.length, `${url} ${m[0]} beyond its ${file.length} bytes`);
+		log.push([url, +m[1], +m[2]]);
+		const body = Buffer.from(ranges ? file.subarray(+m[1], +m[2] + 1) : file);
+		await new Promise(r => setTimeout(r, 1));
+		return { status: ranges ? 206 : 200, arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.length) };
+	};
+	return { fetch, log };
+}
+
+function loader(fetch, events = {}, m = manifest()) {
 	const context = vm.createContext({ navigator: {}, fetch, crypto: crypto.webcrypto, TextDecoder, setTimeout, clearTimeout,
 	                                   console, Promise, Uint8Array, DataView, ArrayBuffer, Map, Set, Math, Error, Array, String });
 	vm.runInContext(fs.readFileSync(path.join(__dirname, '../../web/data.js'), 'utf8') + '\nthis.GhgData = GhgData;', context);
-	const g = new context.GhgData(manifest(), 'data/', events);
+	const g = new context.GhgData(m, 'data/', events);
 	g.retryDelay = 1;
 	return g;
 }
@@ -116,6 +161,38 @@ const tests = {
 		const lastStart = s.log.reduce((last, r, i) => blocksOf(r).some(b => start.includes(b)) ? i : last, -1);
 		assert.ok(lastStart < firstLater, `start request ${lastStart} after background request ${firstLater}`);
 		assert.strictEqual(g.blocks.size, blockCount);
+	},
+	async 'two parts: the manifest is parsed'() {
+		const g = loader(server2().fetch, {}, manifest2());
+		assert.strictEqual(g.parts.length, 2);
+		assert.strictEqual(g.parts[1].url, 'data/updates.cab');
+		assert.strictEqual(g.parts[1].first, updFirst);
+		assert.strictEqual(g.blockCount, wholeBlocks);
+		assert.strictEqual(g.blockLength(updFirst - 1), cab.length - (updFirst - 1) * BLOCK);
+		assert.strictEqual(g.blockLength(wholeBlocks - 1), 777);
+		assert.strictEqual(g.startTotal, BLOCK * 2);
+	},
+	async 'two parts: reads give the whole, each from its file'() {
+		const s = server2();
+		const g = loader(s.fetch, {}, manifest2());
+		await g.open();
+		for (let i = 0; i < 40; i++) {
+			const inUpd = i % 2 === 1, base = inUpd ? updFirst * BLOCK : 0, size = inUpd ? upd.length : cab.length;
+			const offset = Math.floor(Math.random() * (size - 1)), length = 1 + Math.floor(Math.random() * Math.min(40000, size - offset));
+			const got = await g.read(base + offset, length);
+			assert.ok(got && Buffer.from(got).equals((inUpd ? upd : cab).subarray(offset, offset + length)), `read ${base + offset}+${length}`);
+		}
+		assert.ok(s.log.some(r => r[0] === 'data/updates.cab') && s.log.some(r => r[0] === 'data/test.cab'));
+	},
+	async 'two parts: a server without ranges sends each file once'() {
+		const s = server2({ ranges: false });
+		const g = loader(s.fetch, {}, manifest2());
+		await g.open();
+		await g.read(updFirst * BLOCK + 100, 50);
+		await g.read(5, 50);
+		while (g.requests)
+			await new Promise(r => setTimeout(r, 5));
+		assert.strictEqual(g.blocks.size, wholeBlocks);
 	},
 	async 'a block that does not match is an error'() {
 		let error = '';

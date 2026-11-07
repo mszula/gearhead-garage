@@ -134,9 +134,12 @@ std::string WebData::key(const std::string &rel) {
 }
 
 WebData *WebData::create(const std::vector<std::uint8_t> &manifest) {
-	static const char kMagic[8] = { 'G', 'H', 'G', 'W', 'E', 'B', '1', 0 };
-	if (manifest.size() < 8 || std::memcmp(manifest.data(), kMagic, 8) != 0)
+	// Format 1: one cabinet; 2: its parts one after the other (the CD's, the updates')
+	static const char kMagic[7] = { 'G', 'H', 'G', 'W', 'E', 'B', 0 };
+	if (manifest.size() < 8 || std::memcmp(manifest.data(), kMagic, 6) != 0 || manifest[7] != 0 ||
+	    (manifest[6] != '1' && manifest[6] != '2'))
 		return nullptr;
+	const bool parts = manifest[6] == '2';
 	ManifestReader r(manifest);
 	r.skip(8);
 	const std::uint32_t cabSize = r.u32();
@@ -146,7 +149,22 @@ WebData *WebData::create(const std::vector<std::uint8_t> &manifest) {
 		return nullptr;
 	r.skip((std::size_t)blockCount * 32);
 	std::unique_ptr<WebData> d(new WebData());
-	d->_cabinetName = r.text();
+	if (parts) {
+		const std::uint32_t n = r.u32();
+		if (!r.ok() || !n || n > 16)
+			return nullptr;
+		d->_parts.resize(n);
+		for (Part &p : d->_parts) {
+			p.name = r.text();
+			p.size = r.u32();
+			const std::uint32_t first = r.u32();
+			if (!r.ok() || p.name.empty() || first > cabSize / blockSize || p.size > cabSize - first * blockSize)
+				return nullptr;
+			p.offset = first * blockSize;
+		}
+	} else {
+		d->_parts.push_back(Part { r.text(), cabSize, 0 });
+	}
 	const std::uint32_t fileCount = r.u32();
 	if (!r.ok() || fileCount > 10000)
 		return nullptr;
@@ -251,13 +269,22 @@ bool mountWebData(const std::string &path, const CabinetReader &reader) {
 	if (reader) {
 		data->setReader(reader);
 	} else {
+		// The cabinet's files next to the manifest, each read where it is in the whole (a chunk is
+		// never in two)
 		const std::size_t slash = path.find_last_of("/\\");
-		std::shared_ptr<Core::SeekableReadStream> cab(openFile(joinPath(slash == std::string::npos ? std::string() : path.substr(0, slash),
-		                                                               data->cabinetName())));
-		if (!cab)
+		const std::string dir = slash == std::string::npos ? std::string() : path.substr(0, slash);
+		std::vector<std::pair<WebData::Part, std::shared_ptr<Core::SeekableReadStream>>> files;
+		for (const WebData::Part &p : data->parts()) {
+			std::shared_ptr<Core::SeekableReadStream> f(openFile(joinPath(dir, p.name)));
+			if (!f)
+				return false;
+			files.push_back(std::make_pair(p, f));
+		}
+		data->setReader([files](std::uint32_t offset, std::uint32_t length, std::uint8_t *dst) {
+			for (const auto &f : files)
+				if (offset >= f.first.offset && length <= f.first.size && offset - f.first.offset <= f.first.size - length)
+					return f.second->seek(offset - f.first.offset) && f.second->read(dst, length) == length;
 			return false;
-		data->setReader([cab](std::uint32_t offset, std::uint32_t length, std::uint8_t *dst) {
-			return cab->seek(offset) && cab->read(dst, length) == length;
 		});
 	}
 	mountVirtualFiles(kWebDataMount, data.release());

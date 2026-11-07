@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <set>
@@ -13,7 +14,7 @@ namespace {
 
 /** A cabinet of [u16 size][raw DEFLATE] chunks (stored blocks ending in a sync flush) and its manifest */
 struct TestCabinet {
-	std::vector<std::uint8_t> cab, manifest;
+	std::vector<std::uint8_t> cab, manifest, table;
 };
 
 void put16(std::vector<std::uint8_t> &v, std::uint32_t x) {
@@ -37,15 +38,16 @@ struct TestFile {
 	std::vector<std::pair<std::uint32_t, std::uint32_t>> overlays; ///< offset, length
 };
 
-TestCabinet makeCabinet(const std::vector<TestFile> &files) {
+/** @p base: where the cabinet starts in a whole of parts (format 2) */
+TestCabinet makeCabinet(const std::vector<TestFile> &files, std::uint32_t base = 0) {
 	const std::uint32_t kChunk = 10240;
 	TestCabinet t;
 	t.cab.assign(100, 0xEE); // something before the first file
-	std::vector<std::uint8_t> table;
+	std::vector<std::uint8_t> &table = t.table;
 	for (const TestFile &f : files) {
 		putText(table, f.path);
 		put32(table, (std::uint32_t)f.data.size());
-		put32(table, (std::uint32_t)t.cab.size());
+		put32(table, base + (std::uint32_t)t.cab.size());
 		put32(table, kChunk);
 		const std::uint32_t chunks = (std::uint32_t)((f.data.size() + kChunk - 1) / kChunk);
 		put32(table, chunks);
@@ -100,7 +102,8 @@ TEST(web_data_reads) {
 	CHECK(d != nullptr);
 	if (!d)
 		return;
-	CHECK_EQ(d->cabinetName(), std::string("test.cab"));
+	CHECK_EQ(d->parts().size(), (std::size_t)1);
+	CHECK_EQ(d->parts()[0].name, std::string("test.cab"));
 	std::set<std::uint32_t> reads;
 	bool fail = false;
 	d->setReader([&](std::uint32_t offset, std::uint32_t length, std::uint8_t *dst) {
@@ -172,4 +175,78 @@ TEST(web_data_mounted) {
 	Platform::setDataDir(oldData);
 	Platform::mountVirtualFiles(std::string(), nullptr);
 	CHECK(!Platform::isDirectory("/web-test"));
+}
+
+TEST(web_data_parts) {
+	// Format 2: the CD's cabinet and one of the updates, one after the other from a block
+	const std::vector<std::uint8_t> old = pattern(15000, 1), fresh = pattern(21000, 2), exe = pattern(300, 4);
+	const TestCabinet a = makeCabinet({ { "Data/Old.dat", old, {} }, { "ghg.exe", pattern(200, 3), {} } });
+	const std::uint32_t base = ((std::uint32_t)a.cab.size() + 16383) / 16384 * 16384;
+	const TestCabinet b = makeCabinet({ { "Data/Jobs/New.dat", fresh, {} }, { "ghg.exe", exe, {} } }, base);
+	std::vector<std::uint8_t> whole = a.cab;
+	whole.resize(base, 0);
+	whole.insert(whole.end(), b.cab.begin(), b.cab.end());
+	std::vector<std::uint8_t> m;
+	const char magic[8] = { 'G', 'H', 'G', 'W', 'E', 'B', '2', 0 };
+	m.assign(magic, magic + 8);
+	put32(m, (std::uint32_t)whole.size());
+	m.insert(m.end(), 32, 0);
+	const std::uint32_t blocks = ((std::uint32_t)whole.size() + 16383) / 16384;
+	put32(m, 16384);
+	put32(m, blocks);
+	m.insert(m.end(), (std::size_t)blocks * 32, 0);
+	put32(m, 2);
+	putText(m, "test.cab");
+	put32(m, (std::uint32_t)a.cab.size());
+	put32(m, 0);
+	putText(m, "updates.cab");
+	put32(m, (std::uint32_t)b.cab.size());
+	put32(m, base / 16384);
+	// The updates' ghg.exe instead of the CD's: the files of both tables but that one
+	// (Data/Old.dat: its name, size, offset, chunk size and count, 2 chunk sizes, no overlays)
+	std::vector<std::uint8_t> table(a.table.begin(), a.table.begin() + 2 + 12 + 16 + 2 * 2 + 4);
+	table.insert(table.end(), b.table.begin(), b.table.end());
+	put32(m, 3);
+	m.insert(m.end(), table.begin(), table.end());
+	put32(m, 0);
+	put32(m, 0);
+
+	std::unique_ptr<Platform::WebData> d(Platform::WebData::create(m));
+	CHECK(d != nullptr);
+	if (!d)
+		return;
+	CHECK_EQ(d->parts().size(), (std::size_t)2);
+	CHECK(d->parts()[1].name == "updates.cab" && d->parts()[1].offset == base && d->parts()[1].size == b.cab.size());
+	d->setReader([&](std::uint32_t offset, std::uint32_t length, std::uint8_t *dst) {
+		if (offset + length > whole.size())
+			return false;
+		std::memcpy(dst, &whole[offset], length);
+		return true;
+	});
+	std::uint8_t buf[21000];
+	std::unique_ptr<Core::SeekableReadStream> s(d->open("data/old.dat"));
+	CHECK(s && s->read(buf, 15000) == 15000 && std::memcmp(buf, old.data(), 15000) == 0);
+	s.reset(d->open("Data/Jobs/New.dat"));
+	CHECK(s && s->read(buf, 21000) == 21000 && std::memcmp(buf, fresh.data(), 21000) == 0);
+	s.reset(d->open("ghg.exe"));
+	CHECK(s && s->size() == 300 && s->read(buf, 300) == 300 && std::memcmp(buf, exe.data(), 300) == 0);
+	s.reset();
+
+	// The native reader: each part a file next to the manifest
+	const char *tmp = std::getenv("TMPDIR");
+	const std::string dir = Platform::joinPath(tmp && *tmp ? tmp : "/tmp", "ghg-web-data-parts");
+	CHECK(Platform::makeDirectories(dir));
+	const std::pair<std::string, const std::vector<std::uint8_t> *> files[] = {
+		{ "test.manifest", &m }, { "test.cab", &a.cab }, { "updates.cab", &b.cab } };
+	for (const auto &f : files) {
+		std::unique_ptr<Core::WriteStream> w(Platform::createFile(Platform::joinPath(dir, f.first)));
+		CHECK(w && w->write(f.second->data(), (uint32)f.second->size()) == f.second->size());
+	}
+	CHECK(Platform::mountWebData(Platform::joinPath(dir, "test.manifest")));
+	s.reset(Platform::openFile(std::string(Platform::kWebDataMount) + "/Data/Jobs/New.dat"));
+	CHECK(s && s->seek(20000) && s->read(buf, 1000) == 1000 && std::memcmp(buf, &fresh[20000], 1000) == 0);
+	s.reset(Platform::openFile(std::string(Platform::kWebDataMount) + "/data/old.dat"));
+	CHECK(s && s->read(buf, 100) == 100 && std::memcmp(buf, old.data(), 100) == 0);
+	s.reset();
+	Platform::mountVirtualFiles(std::string(), nullptr);
 }

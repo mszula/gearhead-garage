@@ -2,7 +2,9 @@
 // The browser version's data loader (docs/WEB.md): the 16 KB blocks of the CD's data1.cab that the
 // game reads, fetched with range requests in the manifest's order (tools/web_manifest.py), checked
 // against its hashes and kept in IndexedDB, so that a second visit fetches nothing. The game asks
-// for the cabinet's bytes through read() (src/platform/web_data.cpp) and waits for them.
+// for the cabinet's bytes through read() (src/platform/web_data.cpp) and waits for them. The
+// cabinet may be parts one after the other (format 2: the CD's, then updates.cab with the official
+// updates' files), a file each on the server; a request stays within one.
 'use strict';
 
 class GhgData {
@@ -15,7 +17,8 @@ class GhgData {
 	constructor(manifest, baseUrl, events = {}) {
 		this.events = events;
 		this.parse(new DataView(manifest));
-		this.url = baseUrl + this.cabName;
+		for (const part of this.parts)
+			part.url = baseUrl + part.name;
 		this.blocks = new Map();   // index -> Uint8Array, got this session
 		this.pending = new Map();  // index -> {promise, resolve, reject, priority, order}
 		this.stored = new Set();   // indices kept in IndexedDB
@@ -33,10 +36,10 @@ class GhgData {
 	static get LATER() { return 2; }
 
 	parse(v) {
-		const magic = 'GHGWEB1\0';
-		for (let i = 0; i < 8; i++)
-			if (v.getUint8(i) !== magic.charCodeAt(i))
-				throw new Error('not a manifest of the game data');
+		const magic = i => v.getUint8(i) === 'GHGWEB?\0'.charCodeAt(i);
+		const format = v.getUint8(6) - 48;
+		if (![0, 1, 2, 3, 4, 5, 7].every(magic) || (format !== 1 && format !== 2))
+			throw new Error('not a manifest of the game data');
 		let p = 8;
 		const u32 = () => { const x = v.getUint32(p, true); p += 4; return x; };
 		const u16 = () => { const x = v.getUint16(p, true); p += 2; return x; };
@@ -48,7 +51,17 @@ class GhgData {
 		this.blockCount = u32();
 		this.hashes = new Uint8Array(v.buffer, p, this.blockCount * 32);
 		p += this.blockCount * 32;
-		this.cabName = text();
+		// The parts: {name, size, first block, last block} (format 1: the cabinet alone)
+		this.parts = [];
+		if (format === 2) {
+			for (let n = u32(); n > 0; n--) {
+				const name = text(), size = u32(), first = u32();
+				this.parts.push({ name, size, first, last: first + Math.ceil(size / this.blockSize) - 1 });
+			}
+		} else {
+			this.parts.push({ name: text(), size: this.cabSize, first: 0, last: this.blockCount - 1 });
+		}
+		this.cabName = this.parts[0].name;
 		const files = u32();
 		for (let f = 0; f < files; f++) {
 			text();
@@ -70,8 +83,14 @@ class GhgData {
 		this.startTotal = this.start.reduce((sum, b) => sum + this.blockLength(b), 0);
 	}
 
+	/** The part block @p index is in */
+	partOf(index) {
+		return this.parts.find(part => index >= part.first && index <= part.last);
+	}
+
 	blockLength(index) {
-		return Math.min(this.blockSize, this.cabSize - index * this.blockSize);
+		const part = this.partOf(index);
+		return Math.min(this.blockSize, part.size - (index - part.first) * this.blockSize);
 	}
 
 	/** Opens the cache: what earlier visits kept */
@@ -248,9 +267,11 @@ class GhgData {
 			}
 			if (!bp || (bp.priority === GhgData.LATER && urgent))
 				return;
-			// The blocks after it that are wanted as much (or, for a miss, will be), up to 512 KB
+			// The blocks after it that are wanted as much (or, for a miss, will be), up to 512 KB, in
+			// the same part
 			let last = best;
-			while (last - best < 31 && last + 1 < this.blockCount && !this.blocks.has(last + 1) && !this.stored.has(last + 1)) {
+			const end = this.partOf(best).last;
+			while (last - best < 31 && last + 1 <= end && !this.blocks.has(last + 1) && !this.stored.has(last + 1)) {
 				const next = this.pending.get(last + 1);
 				if (next ? next.fetching || next.priority > bp.priority : !(bp.priority === GhgData.MISS && this.needed.has(last + 1)))
 					break;
@@ -264,26 +285,27 @@ class GhgData {
 
 	async fetchRange(first, last) {
 		this.requests++;
-		const from = first * this.blockSize, to = Math.min(this.cabSize, (last + 1) * this.blockSize) - 1;
+		const part = this.partOf(first);
+		const from = (first - part.first) * this.blockSize, to = Math.min(part.size, (last + 1 - part.first) * this.blockSize) - 1;
 		let error = null;
 		for (let attempt = 0; attempt < 5; attempt++) {
 			if (attempt)
 				await new Promise(r => setTimeout(r, this.retryDelay * 2 ** (attempt - 1)));
 			try {
-				const res = await fetch(this.url, { headers: { Range: `bytes=${from}-${to}` } });
+				const res = await fetch(part.url, { headers: { Range: `bytes=${from}-${to}` } });
 				if (res.status !== 206 && res.status !== 200)
-					throw new Error(`${this.cabName}: HTTP ${res.status}`);
+					throw new Error(`${part.name}: HTTP ${res.status}`);
 				const body = new Uint8Array(await res.arrayBuffer());
-				// A server without ranges sends the whole cabinet: keep every block of it
+				// A server without ranges sends the whole file: keep every block of it
 				const base = res.status === 200 ? 0 : from;
-				if (res.status === 200 && body.length !== this.cabSize)
-					throw new Error(`${this.cabName}: ${body.length} bytes instead of ${this.cabSize}`);
-				const lo = res.status === 200 ? 0 : first, hi = res.status === 200 ? this.blockCount - 1 : last;
+				if (res.status === 200 && body.length !== part.size)
+					throw new Error(`${part.name}: ${body.length} bytes instead of ${part.size}`);
+				const lo = res.status === 200 ? part.first : first, hi = res.status === 200 ? part.last : last;
 				for (let b = lo; b <= hi; b++) {
-					const s = b * this.blockSize - base;
+					const s = (b - part.first) * this.blockSize - base;
 					const block = body.slice(s, s + this.blockLength(b));
 					if (block.length !== this.blockLength(b) || !await this.verify(b, block))
-						throw new Error(`${this.cabName}: block ${b} does not match the manifest`);
+						throw new Error(`${part.name}: block ${b} does not match the manifest`);
 					if (!this.blocks.has(b))
 						this.got(b, block, true);
 				}
