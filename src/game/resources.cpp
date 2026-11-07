@@ -87,6 +87,23 @@ SeekableReadStream *Resources::open(const std::string &path) {
 	return nullptr;
 }
 
+bool Resources::has(const std::string &path) {
+	const std::string norm = normalize(path);
+	if (Platform::dataExists(norm))
+		return true;
+	if (_cabinet) {
+		const size_t slash = norm.rfind('/');
+		if (_cabinet->hasFile(slash == std::string::npos ? norm : norm.substr(slash + 1)))
+			return true;
+	}
+	for (size_t pos = norm.find('/'); pos != std::string::npos; pos = norm.find('/', pos + 1)) {
+		CLibArchive *archive = getArchive(std::string(norm.c_str(), pos) + ".dat");
+		if (archive)
+			return archive->hasFile(substrOf(norm, pos + 1));
+	}
+	return false;
+}
+
 bool Resources::exists(const std::string &path) {
 	SeekableReadStream *s = open(path);
 	delete s;
@@ -183,6 +200,10 @@ void Resources::purge() {
 
 SeekableReadStream *Resources::openSound(const std::string &name) {
 	return open("Data\\Sound16\\" + name);
+}
+
+bool Resources::hasSound(const std::string &name) {
+	return has("Data\\Sound16\\" + name);
 }
 
 } // End of namespace Gearhead

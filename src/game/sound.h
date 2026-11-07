@@ -23,6 +23,8 @@ public:
 	~Sound();
 
 	bool load(const byte *data, uint32 size);
+	/** The WAV @p name of @p res is read at the first play() instead of now */
+	void loadLater(Resources *res, const std::string &name);
 	void play();
 	void stop();
 	bool isPlaying() const;
@@ -33,6 +35,8 @@ private:
 	bool _loop;
 	Platform::Mixer::Type _type;
 	Platform::Mixer::Handle _handles[2];
+	Resources *_pendingRes; ///< loadLater(): read at the first play()
+	std::string _pendingName;
 };
 
 class SoundManager {
@@ -40,7 +44,11 @@ public:
 	SoundManager(Resources &res);
 	~SoundManager();
 
-	/** Resourcer_getSound: cached, relative to "Data\Sound16\". Missing sounds are fatal. */
+	/**
+	 * Resourcer_getSound: cached, relative to "Data\Sound16\". Missing sounds are fatal. The
+	 * WAV is read at its first play (the original reads it here, and the screens ask for their
+	 * sounds at start, many of which a game never plays).
+	 */
 	Sound *get(const std::string &name);
 	/** Uncached (the caller owns it), used for music */
 	Sound *loadUncached(const std::string &name, Platform::Mixer::Type type);

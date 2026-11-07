@@ -52,6 +52,8 @@ public:
 
 	/** Raw bytes of a sound file below "Data\Sound16\" (Resourcer_getSound) */
 	SeekableReadStream *openSound(const std::string &name);
+	/** Whether openSound() would find @p name, from the archive's directory (no data read) */
+	bool hasSound(const std::string &name);
 
 	const PixelFormat &screenFormat() const { return _format; }
 
@@ -59,6 +61,8 @@ public:
 
 private:
 	SeekableReadStream *openRaw(const std::string &norm);
+	/** open() without opening: a file, a cabinet file, or a member of the first archive found */
+	bool has(const std::string &path);
 	CLibArchive *getArchive(const std::string &normArchivePath);
 
 	struct CachedImage {
