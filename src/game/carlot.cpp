@@ -196,7 +196,8 @@ void LotPane::render() {
 // ---------------------------------------------------------------- CarLotScreen
 
 CarLotScreen::CarLotScreen() : _background(nullptr), _field(nullptr), _crow1(nullptr), _crow2(nullptr), _depart(nullptr),
-	_activation(0), _lastDepart(0), _departDelay(30000), _lastCrow(0), _crowDelay(20000), _crowCount(0), _lastHover(nullptr) {
+	_activation(0), _lastDepart(0), _departDelay(30000), _lastCrow(0), _crowDelay(20000), _crowCount(0), _lastHover(nullptr),
+	_loaded(false) {
 	setRect(0, 0, 640, 480);
 	_back.setOnClick(makeCallback(this, &CarLotScreen::onBack));
 	_left.setOnHeld(makeCallback(this, &CarLotScreen::onLeftHeld));
@@ -212,6 +213,9 @@ CarLotScreen::CarLotScreen() : _background(nullptr), _field(nullptr), _crow1(nul
 }
 
 void CarLotScreen::init() {
+	if (_loaded)
+		return;
+	_loaded = true;
 	Resources *res = g_engine->_res;
 	_background = res->getImage("CarLot.tga");
 	const Surface &up = *_background;
@@ -229,6 +233,7 @@ void CarLotScreen::init() {
 }
 
 void CarLotScreen::activate() {
+	init();
 	debugC(1, kDebugGame, "Setting CarLot Active..");
 	Mechanic *m = g_engine->_mechanic;
 	m->saveIfReal();

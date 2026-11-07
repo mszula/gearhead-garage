@@ -501,7 +501,7 @@ void ToolPalette::onEngineUp(Button */*b*/) {
 
 WorkShopScreen::WorkShopScreen() : _sprayCan(new SprayCan()), _cameraTool(new CameraTool()),
 	_decalBrowser(new DecalBrowser()), _region(0), _modelInPhoto(false),
-	_background(nullptr), _tool(nullptr), _lastJobTick(0), _toolCursor(false) {
+	_background(nullptr), _tool(nullptr), _lastJobTick(0), _toolCursor(false), _loaded(false) {
 	setRect(0, 0, 640, 480);
 	_partInfo.setRect(Rect(85, 345, 385, 369));
 	// WorkShop_ctor: child order
@@ -520,6 +520,9 @@ WorkShopScreen::~WorkShopScreen() {
 }
 
 void WorkShopScreen::init() {
+	if (_loaded)
+		return;
+	_loaded = true;
 	_background = g_engine->_res->getImage("WorkShop.tga");
 	_bin.init();
 	_tabs.init();
@@ -529,7 +532,7 @@ void WorkShopScreen::init() {
 	_airRatchet.init();
 	_sprayCan->init();
 	_cameraTool->init();
-	_decalBrowser->init();
+	// (the Decal Browser runs its init() when it is first opened)
 }
 
 void WorkShopScreen::setTool(Tool *tool) {
@@ -577,6 +580,7 @@ void WorkShopScreen::clearPartInfo() {
 }
 
 void WorkShopScreen::activate() {
+	init();
 	debugC(1, kDebugGame, "Setting WorkShop Active..");
 	g_engine->_jukebox->stopTrack(); // the workshop has no music
 	Mechanic *m = g_engine->_mechanic;

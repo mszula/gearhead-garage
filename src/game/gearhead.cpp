@@ -371,26 +371,24 @@ void GearheadEngine::runStartup() {
 	_jobs.loadAll(*_res, _rnd);
 	progress(); // Jobs
 
+	// The original loads every screen's pictures, sounds and scenes here; the screens load theirs
+	// when first shown (init() at their first activation), so the game starts with less (a
+	// browser fetches them in the background meanwhile). The progress bar takes the same steps.
 	_workShop = new WorkShopScreen();
-	_workShop->init();
 	progress();
 	_catalog = new CatalogScreen();
-	_catalog->init();
 	progress(); // Catalog
 	_auction = new AuctionScreen();
-	_auction->init();
+	_auction->init(); // the bidders (random numbers: at the same moment as in the original)
 	progress(); // Auction
 	_carLot = new CarLotScreen();
-	_carLot->init();
 	progress(); // CarLot
 	_junkYard = new JunkYardScreen();
-	_junkYard->init();
 	progress(); // JunkYard
 	_signIn = new SignInScreen();
 	_signIn->init();
 	progress();
 	_credits = new CreditsScreen();
-	_credits->init();
 	progress();
 	_jobEngine = new JobEngine();
 	_jobEngine->init();

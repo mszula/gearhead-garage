@@ -241,7 +241,7 @@ class WorkShopScreen : public Pane {
 public:
 	WorkShopScreen();
 	~WorkShopScreen() override;
-	/** WorkShop_init */
+	/** WorkShop_init, done by the first activate() (the original's start-up does it) */
 	void init();
 	/** WorkShop_setActive */
 	void activate();
@@ -291,6 +291,7 @@ private:
 	TextBox _partInfo;
 	uint32 _lastJobTick;  ///< g_WorkShopLastJobTick
 	bool _toolCursor;
+	bool _loaded;         ///< init() done
 };
 
 } // End of namespace Gearhead

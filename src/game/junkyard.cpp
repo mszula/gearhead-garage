@@ -376,7 +376,7 @@ void YardAreaPane::onArea(Button *b) {
 
 // ---------------------------------------------------------------- JunkYardScreen
 
-JunkYardScreen::JunkYardScreen() : _background(nullptr) {
+JunkYardScreen::JunkYardScreen() : _background(nullptr), _loaded(false) {
 	setRect(0, 0, 640, 480);
 	_back.setOnClick(makeCallback(this, &JunkYardScreen::onBack));
 	_left.setOnHeld(makeCallback(this, &JunkYardScreen::onLeftHeld));
@@ -397,6 +397,9 @@ JunkYardScreen::JunkYardScreen() : _background(nullptr) {
 }
 
 void JunkYardScreen::init() {
+	if (_loaded)
+		return;
+	_loaded = true;
 	Resources *res = g_engine->_res;
 	_background = res->getImage("JunkYardUP.tga");
 	const Surface &up = *_background;
@@ -414,6 +417,7 @@ void JunkYardScreen::activate() {
 	Mechanic *m = g_engine->_mechanic;
 	if (!m->_car)
 		return;
+	init();
 	debugC(1, kDebugGame, "Setting JunkYard Active..");
 	m->saveIfReal();
 	m->restockYard();

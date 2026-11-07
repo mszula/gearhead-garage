@@ -64,7 +64,7 @@ void CatalogTabs::onDecals(Button */*b*/) {
 
 // ---------------------------------------------------------------- CatalogScreen
 
-CatalogScreen::CatalogScreen() : _page(kPageEngine), _prevPage(0), _background(nullptr) {
+CatalogScreen::CatalogScreen() : _page(kPageEngine), _prevPage(0), _background(nullptr), _loaded(false) {
 	setRect(0, 0, 640, 480);
 	_back.setOnClick(makeCallback(this, &CatalogScreen::onBack));
 	_next.setOnClick(makeCallback(this, &CatalogScreen::onNextPage));
@@ -80,6 +80,9 @@ CatalogScreen::CatalogScreen() : _page(kPageEngine), _prevPage(0), _background(n
 }
 
 void CatalogScreen::init() {
+	if (_loaded)
+		return;
+	_loaded = true;
 	Resources *res = g_engine->_res;
 	_background = res->getImage("Catalog.tga");
 	_tabs.init();
@@ -116,6 +119,7 @@ bool CatalogScreen::hasChild(Widget *w) const {
 }
 
 void CatalogScreen::activate() {
+	init();
 	debugC(1, kDebugGame, "Setting Catalog Active..");
 	Mechanic *m = g_engine->_mechanic;
 	m->saveIfReal();

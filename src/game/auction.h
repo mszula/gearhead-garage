@@ -158,8 +158,13 @@ public:
 
 	AuctionScreen();
 	~AuctionScreen() override;
-	/** Auction_loadAssets */
+	/**
+	 * Auction_loadAssets, its first step: the bidders, at start as in the original
+	 * (they take random numbers)
+	 */
 	void init();
+	/** The rest of Auction_loadAssets, done by the first activate() (the original's start-up does it) */
+	void loadAssets();
 	/** Auction_setActive with the mode field (+0x41c) */
 	void activate(int mode);
 	/** Auction_skipCar */
@@ -196,6 +201,7 @@ private:
 	CarInstance *_soldCar; ///< the player's car after the hammer (owned)
 	bool _nextCarPending;  ///< +0x428
 	Sound *_chatter;       ///< +0x42c
+	bool _loaded;          ///< loadAssets() done
 };
 
 } // End of namespace Gearhead

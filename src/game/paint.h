@@ -183,7 +183,7 @@ class DecalBrowser : public Dialog {
 public:
 	DecalBrowser();
 	~DecalBrowser() override;
-	/** DecalBrowser_init */
+	/** DecalBrowser_init, done by the first openBrowser() (the original's workshop does it at start) */
 	void init();
 	/** DecalBrowser_open */
 	void openBrowser();
@@ -219,6 +219,7 @@ private:
 	std::vector<ColorButton *> _swatches;
 	Surface *_page2;
 	Rect _preview;
+	bool _loaded; ///< init() done
 };
 
 } // End of namespace Gearhead

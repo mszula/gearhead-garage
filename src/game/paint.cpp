@@ -810,7 +810,7 @@ void PaintPane::onColor(Button *b) {
 
 // ---------------------------------------------------------------- DecalBrowser
 
-DecalBrowser::DecalBrowser() : _page2(nullptr) {
+DecalBrowser::DecalBrowser() : _page2(nullptr), _loaded(false) {
 	_takeFocus = true;
 	_done.setOnClick(makeCallback(this, &DecalBrowser::onDone));
 	_cancel.setOnClick(makeCallback(this, &DecalBrowser::onCancel));
@@ -833,6 +833,9 @@ DecalBrowser::~DecalBrowser() {
 }
 
 void DecalBrowser::init() {
+	if (_loaded)
+		return;
+	_loaded = true;
 	Resources *res = g_engine->_res;
 	setFrame("DBrowser1.tga");
 	setPos(120, 90);
@@ -886,6 +889,7 @@ void DecalBrowser::init() {
 }
 
 void DecalBrowser::openBrowser() {
+	init();
 	Mechanic *m = g_engine->_mechanic;
 	_list.setOwned(&m->_decals);
 	showChooser();

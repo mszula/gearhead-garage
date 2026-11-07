@@ -36,7 +36,7 @@ public:
 	};
 
 	CatalogScreen();
-	/** Catalog_init + Catalog_layoutLists */
+	/** Catalog_init + Catalog_layoutLists, done by the first activate() (the original's start-up does it) */
 	void init();
 	/** Catalog_setActive */
 	void activate();
@@ -74,6 +74,7 @@ private:
 
 	Surface *_background;
 	ImageButton _back, _next, _prev;
+	bool _loaded; ///< init() done
 };
 
 } // End of namespace Gearhead

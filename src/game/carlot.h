@@ -64,7 +64,7 @@ private:
 class CarLotScreen : public Pane {
 public:
 	CarLotScreen();
-	/** CarLot_loadAssets */
+	/** CarLot_loadAssets, done by the first activate() (the original's start-up does it) */
 	void init();
 	/** CarLot_setActive */
 	void activate();
@@ -101,6 +101,7 @@ private:
 	uint32 _lastDepart, _departDelay, _lastCrow, _crowDelay;
 	int _crowCount;
 	CarInstance *_lastHover; ///< g_CarLotLastHoverCar
+	bool _loaded; ///< init() done
 };
 
 } // End of namespace Gearhead

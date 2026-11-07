@@ -108,7 +108,7 @@ private:
 class JunkYardScreen : public Pane {
 public:
 	JunkYardScreen();
-	/** JunkYard_init */
+	/** JunkYard_init, done by the first activate() (the original's start-up does it) */
 	void init();
 	/** JunkYard_activate */
 	void activate();
@@ -145,6 +145,7 @@ private:
 	ImageButton _back, _left, _right, _up, _down;
 	PartList _cart;
 	std::vector<CartEntry> _entries;
+	bool _loaded; ///< init() done
 };
 
 } // End of namespace Gearhead

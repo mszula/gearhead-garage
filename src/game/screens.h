@@ -14,6 +14,7 @@ void drawMechanicHud();
 class CreditsScreen : public Pane {
 public:
 	CreditsScreen();
+	/** Done by the first show() (the original's start-up does it) */
 	void init();
 	void show();
 	void onKeyDown(int key) override;
@@ -26,6 +27,7 @@ private:
 
 	Surface *_background;
 	ImageButton _back;
+	bool _loaded; ///< init() done
 };
 
 } // End of namespace Gearhead

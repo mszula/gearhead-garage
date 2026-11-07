@@ -27,10 +27,13 @@ void drawMechanicHud() {
 
 // ---------------------------------------------------------------- Credits
 
-CreditsScreen::CreditsScreen() : _background(nullptr) {
+CreditsScreen::CreditsScreen() : _background(nullptr), _loaded(false) {
 }
 
 void CreditsScreen::init() {
+	if (_loaded)
+		return;
+	_loaded = true;
 	Resources *res = g_engine->_res;
 	setRect(0, 0, 640, 480);
 	_background = res->getImage("CreditsUP.tga");
@@ -40,6 +43,7 @@ void CreditsScreen::init() {
 }
 
 void CreditsScreen::show() {
+	init();
 	g_engine->_jukebox->playTrack(2);
 	g_engine->_gfx->blit(kPageBoth, *_background, 0, 0);
 	g_engine->_input->activateScreen(this);

@@ -476,7 +476,8 @@ void AuctionResultDialog::onOk(Button */*b*/) {
 // ---------------------------------------------------------------- AuctionScreen
 
 AuctionScreen::AuctionScreen() : _mode(kModeBuy), _state(kStateBidding), _background(nullptr), _soldDialog("Sold!"),
-	_winDialog("Winning Bid!"), _cancelDialog("Sale Cancelled"), _car(nullptr), _soldCar(nullptr), _nextCarPending(false), _chatter(nullptr) {
+	_winDialog("Winning Bid!"), _cancelDialog("Sale Cancelled"), _car(nullptr), _soldCar(nullptr), _nextCarPending(false), _chatter(nullptr),
+	_loaded(false) {
 	setRect(0, 0, 640, 480);
 	_back.setOnClick(makeCallback(this, &AuctionScreen::onBack));
 	_bid.setOnClick(makeCallback(this, &AuctionScreen::onBid));
@@ -492,8 +493,14 @@ AuctionScreen::~AuctionScreen() {
 }
 
 void AuctionScreen::init() {
-	Resources *res = g_engine->_res;
 	_auctioneer.createBidders(g_engine->_rnd);
+}
+
+void AuctionScreen::loadAssets() {
+	if (_loaded)
+		return;
+	_loaded = true;
+	Resources *res = g_engine->_res;
 	_background = res->getImage("Auction.tga");
 	// Button frames: up AuctionUP, pressed AuctionDN, disabled = the plain background (invisible)
 	const Surface &up = *res->getImage("AuctionUP.tga");
@@ -527,6 +534,7 @@ void AuctionScreen::releaseCars() {
 }
 
 void AuctionScreen::activate(int mode) {
+	loadAssets();
 	debugC(1, kDebugGame, "Setting Auction Active..");
 	Mechanic *m = g_engine->_mechanic;
 	releaseCars();
