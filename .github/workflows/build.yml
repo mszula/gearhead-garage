@@ -1,6 +1,8 @@
 # Every target builds and gets its package (tools/package.sh); the unit tests run where the target
 # runs, with a headless test of the platform layer (--hello, no game data needed). A pushed v* tag
 # attaches the packages to a GitHub Release, under the names the project's download page links to.
+# The browser version's package goes there too; its server and the game's data are set up by hand
+# (docs/WEB.md).
 name: build
 
 on:
@@ -92,6 +94,33 @@ jobs:
           name: package-macos
           path: dist/gearhead-garage-macos.zip
 
+  # The browser version: WebAssembly with Emscripten (pinned to the version it was tested with), its
+  # unit tests and its data loader's in Node, and the page's package. The repository variable
+  # GHG_WEB_DATA_URL says where the page finds data1.manifest and data1.cab (default data/).
+  web:
+    runs-on: ubuntu-24.04
+    container: emscripten/emsdk:5.0.7
+    env:
+      EMSCRIPTEN_ROOT: /emsdk/upstream/emscripten
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: apt-get update && apt-get install -y cmake zip
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: cmake --preset web-node && cmake --build build/web-node -j4
+      - run: node build/web-node/cxx-check.js
+      - run: node build/web-node/gearhead-tests.js
+      - run: node tests/web/data_test.js
+      - run: cmake --preset web && cmake --build build/web -j4 --target gearhead-garage
+      - run: tools/package.sh web
+        env:
+          GHG_WEB_DATA_URL: ${{ vars.GHG_WEB_DATA_URL }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-web
+          path: dist/gearhead-garage-web.zip
+
   package:
     needs: [linux, windows-mingw, miyoo-mini]
     runs-on: ubuntu-24.04
@@ -115,7 +144,7 @@ jobs:
           path: dist/*
 
   release:
-    needs: [package, macos]
+    needs: [package, macos, web]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
