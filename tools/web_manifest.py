@@ -2,7 +2,7 @@
 """The manifest of the browser version's data (docs/WEB.md): how to find the game's files in the
 CD's data1.cab, which the server keeps unchanged, and in which order to fetch its 16 KB blocks.
 
-  tools/web_manifest.py data1.cab OUT.manifest LOG [LOG...]
+  tools/web_manifest.py data1.cab OUT.manifest [--game DIR] LOG [LOG...]
 
 Each LOG is the log of a run with --read-log on an installed game (log.txt or log.txt.gz of
 tools/run_script.sh): the first one should be a normal start that signs in (the campaign's run),
@@ -10,10 +10,18 @@ as its reads up to the first screen make the start; the rest of it and of the ot
 order of first use. Every block of the needed files comes after them, so the background fetches
 all of them in the end; the 8-bit data, the help and the setup programs are never fetched.
 
+With --game, an installed game (tools/latest_game.sh: the CD with every official update): its
+needed files that the CD has not, or not alike, go into updates.cab next to OUT, in the cabinet's
+own form (10240-byte chunks, each [u16 size][raw DEFLATE]), and the manifest describes the two
+files one after the other as one whole (format 2); the runs of the logs are then that game's.
+
 The format, little-endian, read by src/platform/web_data.cpp and web/data.js:
-  "GHGWEB1\\0"
-  u32 cabinet size, 32 bytes its SHA-256, u32 block size, u32 block count, 32 bytes per block (SHA-256)
-  u16 + bytes: the cabinet's file name
+  "GHGWEB1\\0" (one cabinet) or "GHGWEB2\\0" (parts)
+  u32 the whole's size, 32 bytes its SHA-256, u32 block size, u32 block count, 32 bytes per block
+  (SHA-256; a part's last block is short)
+  1: u16 + bytes: the cabinet's file name
+  2: u32 part count, per part: u16 + bytes its file name, u32 size, u32 first block (the parts one
+     after the other, each from a block; the offsets below are in the whole)
   u32 file count, per file:
     u16 + bytes: its path in an installed game ('/' separated), u32 size,
     u32 cabinet offset of its first chunk, u32 bytes per chunk unpacked (the last one: the rest),
@@ -122,6 +130,32 @@ def clib_overlay(data):
     return out
 
 
+def pack(data):
+    """[(DEFLATE size, unpacked bytes)] and the bytes of @p data in the cabinet's form"""
+    chunks, out = [], bytearray()
+    for i in range(0, max(len(data), 1), 10240):
+        piece = data[i:i + 10240]
+        c = zlib.compressobj(9, zlib.DEFLATED, -15)
+        z = c.compress(piece) + c.flush()
+        chunks.append((len(z), piece))
+        out += struct.pack('<H', len(z)) + z
+    return chunks, bytes(out)
+
+
+def game_files(game):
+    """{lower-case path: (path, its bytes)} of the needed files of an installed game"""
+    out = {}
+    for d, _, names in os.walk(game):
+        rel = os.path.relpath(d, game).replace(os.sep, '\\')
+        rel = '' if rel == '.' else rel
+        for n in names:
+            if rel.lower() not in NEEDED_DIRS and (rel.lower(), n.lower()) not in NEEDED_FILES:
+                continue
+            path = (rel.replace('\\', '/') + '/' + n).lstrip('/')
+            out[path.lower()] = (path, open(os.path.join(d, n), 'rb').read())
+    return out
+
+
 def read_log(path):
     f = gzip.open(path, 'rt', errors='replace') if path.endswith('.gz') else open(path, errors='replace')
     with f:
@@ -134,9 +168,15 @@ def read_log(path):
 
 
 def main():
-    if len(sys.argv) < 4:
+    args = sys.argv[1:]
+    game = None
+    if '--game' in args:
+        i = args.index('--game')
+        game = args[i + 1]
+        del args[i:i + 2]
+    if len(args) < 3:
         sys.exit(__doc__)
-    cab_path, out_path, logs = sys.argv[1], sys.argv[2], sys.argv[3:]
+    cab_path, out_path, logs = args[0], args[1], args[2:]
     cab = open(cab_path, 'rb').read()
     files = []
     for f in cabinet_files(cab):
@@ -151,7 +191,46 @@ def main():
         if len(data) != f['size'] or any(len(c[2]) != 10240 for c in f['chunks'][:-1]):
             sys.exit('%s: the chunks are not 10240 bytes each' % f['path'])
         f['overlay'] = clib_overlay(data) if n.endswith('.dat') else []
+        f['data'] = data
         files.append(f)
+
+    # The parts: the cabinet from block 0, then what the installed game has that it has not
+    parts = [(os.path.basename(cab_path), cab)]
+    if game:
+        mine = {f['path'].lower(): f for f in files}
+        updates = bytearray()
+        start = (len(cab) + BLOCK - 1) // BLOCK * BLOCK
+        for key, (path, data) in sorted(game_files(game).items()):
+            old = mine.get(key)
+            if old is not None and old['data'] == data:
+                continue
+            chunks, raw = pack(data)
+            offset, pos = start + len(updates), start + len(updates)
+            f = dict(path=old['path'] if old else path, size=len(data), offset=offset, stored=len(raw), chunks=[],
+                     overlay=clib_overlay(data) if key.endswith('.dat') else [], data=data)
+            for n, piece in chunks:
+                f['chunks'].append((pos, n, piece))
+                pos += 2 + n
+            updates += raw
+            if old:
+                files[files.index(old)] = f
+            else:
+                files.append(f)
+            print('updates.cab: %s (%s)' % (f['path'], 'changed' if old else 'new'))
+        parts.append(('updates.cab', bytes(updates)))
+        open(os.path.join(os.path.dirname(os.path.abspath(out_path)), 'updates.cab'), 'wb').write(updates)
+    firsts, whole = [], bytearray()
+    for _, data in parts:
+        whole += b'\0' * ((len(whole) + BLOCK - 1) // BLOCK * BLOCK - len(whole))
+        firsts.append(len(whole) // BLOCK)
+        whole += data
+    whole = bytes(whole)
+    ends = [f * BLOCK + len(d) for f, (_, d) in zip(firsts, parts)]
+
+    def block_length(b):
+        end = next(e for e in ends if b * BLOCK < e)
+        return min(BLOCK, end - b * BLOCK)
+
     by_path = {f['path'].lower(): f for f in files}
 
     def blocks_of_read(name, off, n):
@@ -187,14 +266,19 @@ def main():
                 seen.add(b)
                 later.append(b)
 
-    nblocks = (len(cab) + BLOCK - 1) // BLOCK
-    out = bytearray(b'GHGWEB1\0')
-    out += struct.pack('<I', len(cab)) + hashlib.sha256(cab).digest()
+    nblocks = (len(whole) + BLOCK - 1) // BLOCK
+    out = bytearray(b'GHGWEB2\0' if len(parts) > 1 else b'GHGWEB1\0')
+    out += struct.pack('<I', len(whole)) + hashlib.sha256(b''.join(d for _, d in parts)).digest()
     out += struct.pack('<II', BLOCK, nblocks)
     for b in range(nblocks):
-        out += hashlib.sha256(cab[b * BLOCK:(b + 1) * BLOCK]).digest()
-    name = os.path.basename(cab_path).encode()
-    out += struct.pack('<H', len(name)) + name
+        out += hashlib.sha256(whole[b * BLOCK:b * BLOCK + block_length(b)]).digest()
+    if len(parts) > 1:
+        out += struct.pack('<I', len(parts))
+        for (name, data), first in zip(parts, firsts):
+            out += struct.pack('<H', len(name.encode())) + name.encode() + struct.pack('<II', len(data), first)
+    else:
+        name = os.path.basename(cab_path).encode()
+        out += struct.pack('<H', len(name)) + name
     out += struct.pack('<I', len(files))
     for f in files:
         p = f['path'].encode()
@@ -209,7 +293,7 @@ def main():
     open(out_path, 'wb').write(out)
 
     def kb(blocks):
-        return sum(min(BLOCK, len(cab) - b * BLOCK) for b in blocks) // 1024
+        return sum(block_length(b) for b in blocks) // 1024
     print('%s: %d files, %d bytes (%d gzipped); start %d blocks (%d KB), then %d blocks (%d KB)' % (
         out_path, len(files), len(out), len(zlib.compress(bytes(out), 9)), len(start), kb(start), len(later), kb(later)))
 
