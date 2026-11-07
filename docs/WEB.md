@@ -259,18 +259,30 @@ Done (W0, 2026-11-07; how to build: [BUILDING.md](BUILDING.md#browser-webassembl
   renderer's line. In Chrome the game starts, the workshop and the auction (loaded when first
   shown) play with the mouse.
 
-Left for the next phases:
+The data (W1) is in section 2; the saves (W2) in "The saves" below. Left: `showError` through the
+page instead of `SDL_ShowSimpleMessageBox` (W3).
 
-* `src/platform/web_data.cpp` (Emscripten only, W1): the data files from the manifest, reads through
-  the chunk cache, a miss waits on the page's loader (`EM_ASYNC_JS`); `openData`, `dataExists` and
-  `listData` go there under Emscripten.
-* `sdl2_platform.cpp` (W2): `prefDir()` a fixed folder that the page mounts as IDBFS (SDL's pref
-  path is a plain memory folder there), holding `gearhead.cfg` and `saves/` as on the PC (`-lidbfs.js`);
-  `showError` through the page instead of `SDL_ShowSimpleMessageBox`; exported functions for the
-  page (save now, write back).
-* `tools/web_manifest.py <data1.cab> <runs/batch.txt>` (W1): the manifest from the cabinet and the
-  read logs of a batch (the campaign gives the order of first use). Run before a release, with the
-  game's data, so not in CI; a stale manifest only fetches in a worse order, never wrongly.
+### The saves
+
+Done (W2, 2026-11-07):
+
+* `prefDir()` is `/persist/` in the browser, which the page mounts as IDBFS (`web/saves.js`) before
+  the game starts: `gearhead.cfg` and `saves/` as on a PC, kept in IndexedDB. Every finished write
+  and removed save tells the page (`fs.cpp`), which writes the folder back 300 ms later, one write
+  at a time.
+* When the page is hidden (`visibilitychange`, `pagehide`) it calls `ghg_page_hidden()`: between
+  two frames the game saves at once what closing the window saves (`saveAsOnClose()`: the
+  mechanic, unless a job is under way, and the settings); in the middle of a frame (waiting for
+  data) at its next `delay()`. The page writes the folder back at once.
+* The sign-in screen's Exit ends `main()`; `Platform::shutdown()` hands over to the page, which
+  writes the saves back and shows "Play again" (a reload).
+* The start screen exports the saves as a zip (stored, the PC's file names) and imports one, or
+  `.mek` files; the original's `N.mek` becomes `mechanicN.mek`, and replacing a save asks first.
+* Checked in Chrome: a save made by the hidden-page path and the settings survive a reload; a new
+  mechanic, Exit, "Play again"; an exported zip passes `zipfile`'s test and its mechanic signs in
+  in the PC build (`--load 0`); the import of the zip and of `3.mek`. The engine's test batch is
+  unchanged (31 of 31).
+* Not checked: a phone browser really killing a hidden tab, and Safari's storage (section 7).
 
 ### The page (`web/` in the repository)
 
@@ -285,9 +297,9 @@ Left for the next phases:
 * The canvas fills the window at 4:3 with black bars; device pixel ratio for sharp pixels; the
   scaling setting (sharp, integer, smooth) as before.
 * A small bar outside the picture: full screen, pause (the pause menu), sound, saves (export,
-  import), "forget the downloaded game".
-* The sign-in screen's Exit cannot close a tab: when `main()` returns, the page shows its start
-  screen again, with the saves already written back.
+  import; now only on the start screen), "forget the downloaded game".
+* The sign-in screen's Exit cannot close a tab: the page shows its start screen again ("Play
+  again"), with the saves written back (done, W2).
 * A web manifest and a service worker that caches the engine (the data is in IndexedDB already):
   the game plays offline once downloaded and can be put on a phone's home screen, which on an
   iPhone is also the only way to get the whole screen (Safari has no full-screen API there except
@@ -342,7 +354,7 @@ Left for the next phases:
 | --- | --- | --- |
 | W0. Build | preset `web`, link options, one thread by default, the `#ifdef`s, the Node targets, the read log | the preset builds; unit tests and the script batch in Node match the PC (but the GPU line): **done 2026-11-07** |
 | W1. Data from the server | `web_data.cpp`, the manifest tool, the loader with its queues and cache, a local range server | on a throttled line the game starts at once, plays the same, and a second visit fetches nothing: **done 2026-11-07** |
-| W2. Saves | IDBFS, writing back after saves, saving when the tab goes away, export/import, Exit | the saves survive a reload and a killed tab; an exported save loads in the PC build |
+| W2. Saves | IDBFS, writing back after saves, saving when the tab goes away, export/import, Exit | the saves survive a reload and a killed tab; an exported save loads in the PC build: **done 2026-11-07** (a real killed tab on a phone not tried) |
 | W3. Browsers and devices | frame pacing, keys and full screen, touch, pads, sound, PWA, the cost of a frame | the game plays through with a mouse in Chrome, Firefox and Safari, with touch on Android and iOS |
 | W4. Release | the domain and its host, CI, the deploy, the project page's link | a `v*` tag gives the browser version, deployed to the domain |
 | W5. Later (optional) | a smaller binary (Asyncify lists or JSPI), threads with cross-origin isolation, a WebGL 2 GPU renderer | each when there is a reason |
@@ -350,8 +362,9 @@ Left for the next phases:
 ## 6. To decide
 
 * **The domain and the host** (Cloudflare R2 with the domain, a VPS with nginx, ...).
-* **Saving when the tab goes away** (decision 8): it behaves like closing the window, which the
-  original only does at the end; without it a phone loses the progress since the last job.
+* **Saving when the tab goes away** (decision 8): built (W2) as recommended. It behaves like
+  closing the window, which the original only does at the end; without it a phone loses the
+  progress since the last job. Taking it out is one line of the page (`ghg_page_hidden()`).
 
 ## 7. Risks
 

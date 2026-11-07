@@ -125,6 +125,9 @@ tools/web_serve.py                          # http://localhost:8643/
 tools/web_serve.py --rate 1250 --latency 60 --fail 0.05   # 10 Mbit/s, a lost request in 20
 ```
 
+The saves and the settings stay in the browser (IndexedDB, `web/saves.js`): the start screen
+exports them as a zip of the PC version's files and imports one, or `.mek` files.
+
 `--web-data work/web-data/data1.manifest` makes the native build read its data the same way (the
 cabinet next to the manifest), and `GHG_WEB_DATA=<manifest> tools/web_tests.sh ...` the Node one.
 Without a manifest, a build with `-DGHG_WEB_DATA=/path/to/the/installed/game` packs that game into
