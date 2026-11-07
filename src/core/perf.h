@@ -58,6 +58,7 @@ struct Perf {
 	PerfStat view3d;  ///< a 3D view: beginFrame() .. endFrame() (wall time)
 	PerfStat view3dCpu; ///< the same in the CPU time of the main thread (steadier on a busy machine)
 	PerfStat readback;  ///< GPU renderer: drawing what is queued and reading the view back (wall time)
+	PerfStat present;   ///< showing a frame: Platform::present() (the copy, the cursor, the scaling; wall time)
 	/** In the rasteriser: the pixels inside the triangles, and those that passed the depth test */
 	uint64 triangles = 0, pixelsCovered = 0, pixelsDrawn = 0;
 

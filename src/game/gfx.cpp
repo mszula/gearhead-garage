@@ -3,6 +3,7 @@
 #include <memory>
 #include <vector>
 
+#include "core/perf.h"
 #include "formats/image.h"
 #include "game/base.h"
 #include "game/gfx.h"
@@ -142,7 +143,9 @@ void Gfx::withOverlay(Fn fn) {
 }
 
 void Gfx::present() {
+	const Stopwatch clock;
 	withOverlay([this]() { Platform::present((const uint16 *)_pages[1].getPixels(), _pages[1].pitch); });
+	perf().present.add(clock.ms());
 }
 
 bool Gfx::saveScreenshot(const std::string &hostPath) {

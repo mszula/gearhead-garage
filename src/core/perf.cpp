@@ -16,7 +16,7 @@ std::string Perf::report() const {
 	              "CPU %.2f ms; %.0f triangles, %.0f pixels covered, %.0f drawn per view",
 	              frame.average(), frame.max, (unsigned long long)frame.count, view3d.average(), view3d.max,
 	              (unsigned long long)view3d.count, view3dCpu.average(), triangles / views, pixelsCovered / views,
-	              pixelsDrawn / views) + gpu;
+	              pixelsDrawn / views) + gpu + format("; present %.2f ms avg, %.2f max", present.average(), present.max);
 }
 
 } // namespace Core

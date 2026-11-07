@@ -146,13 +146,16 @@ if(EMSCRIPTEN)
 		target_link_options(gearhead-garage PRIVATE -sENVIRONMENT=web -sASYNCIFY -sASYNCIFY_STACK_SIZE=131072
 		                    -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=1 -sFORCE_FILESYSTEM=1
 		                    -sINVOKE_RUN=0 -sEXPORTED_RUNTIME_METHODS=callMain,FS -lidbfs.js)
-		# The page, its data loader and its saves, next to the program
+		# The page (its data loader, its saves, its service worker and web manifest), next to the
+		# program, with the icons of the project's web page
 		set(_ghg_page_files)
-		foreach(f index.html data.js saves.js)
-			add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${f}
-				COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/web/${f} ${CMAKE_CURRENT_BINARY_DIR}/${f}
-				DEPENDS ${CMAKE_SOURCE_DIR}/web/${f})
-			list(APPEND _ghg_page_files ${CMAKE_CURRENT_BINARY_DIR}/${f})
+		foreach(f web/index.html web/data.js web/saves.js web/sw.js web/manifest.webmanifest
+		          site/icon-192.png site/icon-512.png site/apple-touch-icon.png site/favicon.svg)
+			get_filename_component(_name ${f} NAME)
+			add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${_name}
+				COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/${f} ${CMAKE_CURRENT_BINARY_DIR}/${_name}
+				DEPENDS ${CMAKE_SOURCE_DIR}/${f})
+			list(APPEND _ghg_page_files ${CMAKE_CURRENT_BINARY_DIR}/${_name})
 		endforeach()
 		add_custom_target(web-page ALL DEPENDS ${_ghg_page_files})
 		add_dependencies(gearhead-garage web-page)

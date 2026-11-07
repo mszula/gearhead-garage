@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The browser version's service worker (docs/WEB.md): the page, the engine and the data's manifest
+// come from the network when there is one and from this cache when there is not, so a game that was
+// downloaded plays offline (the cabinet's blocks are in IndexedDB: web/data.js, which this leaves be).
+'use strict';
+
+const CACHE = 'gearhead-garage';
+
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+
+self.addEventListener('fetch', e => {
+	const req = e.request;
+	const url = new URL(req.url);
+	if (req.method !== 'GET' || req.headers.has('range') || url.origin !== location.origin)
+		return;
+	// One copy of each file, whatever the page's ?args= or ?data= say
+	const key = url.origin + url.pathname;
+	e.respondWith((async () => {
+		const cache = await caches.open(CACHE);
+		try {
+			const res = await fetch(req);
+			if (res.ok && res.status === 200)
+				await cache.put(key, res.clone());
+			return res;
+		} catch (err) {
+			const kept = await cache.match(key);
+			if (kept)
+				return kept;
+			throw err;
+		}
+	})());
+});

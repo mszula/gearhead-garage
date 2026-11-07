@@ -196,6 +196,12 @@ void Controls::handleEvent(const InputEvent &e) {
 		if (!e.repeat)
 			typeChar(e.ascii);
 		break;
+	case InputEvent::kPauseMenu:
+		// F10 opens the menu; when it is open already (the Esc that left full screen reached the
+		// game too) it would close it
+		if (!_menu)
+			tapKey(kScanF10, 0);
+		break;
 	default:
 		break;
 	}

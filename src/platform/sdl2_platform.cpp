@@ -20,6 +20,44 @@ EM_JS(void, ghgExitToPage, (), {
 	if (Module.ghgExit)
 		Module.ghgExit();
 });
+
+// An error of the game, shown by the page instead of the browser's alert box
+EM_JS(void, ghgShowError, (const char *message), {
+	if (Module.ghgError)
+		Module.ghgError(UTF8ToString(message));
+	else
+		alert(UTF8ToString(message));
+});
+
+// Full screen is the whole page's: SDL's own request would wait for the next click or key. The
+// browser allows it for a moment after a click or a key, and the game asks within a frame.
+EM_JS(void, ghgSetFullscreen, (int on), {
+	if (on && !document.fullscreenElement && document.documentElement.requestFullscreen)
+		document.documentElement.requestFullscreen().catch(() => {});
+	else if (!on && document.fullscreenElement)
+		document.exitFullscreen().catch(() => {});
+});
+
+EM_JS(int, ghgIsFullscreen, (), {
+	return document.fullscreenElement ? 1 : 0;
+});
+
+// The browser's next display frame (requestAnimationFrame), which shows the frame just drawn. A
+// page without display frames (hidden, or in a view that is not shown) gets 25 a second from the
+// timer, or as few as the browser lets it have
+EM_ASYNC_JS(void, ghgNextFrame, (), {
+	await new Promise(resolve => {
+		let done = false;
+		const go = () => {
+			if (!done) {
+				done = true;
+				resolve();
+			}
+		};
+		requestAnimationFrame(go);
+		setTimeout(go, 40);
+	});
+});
 #endif
 
 #ifdef _WIN32
@@ -321,6 +359,11 @@ void drawPauseHint() {
 } // namespace
 
 bool init(const Options &opt) {
+#ifdef __EMSCRIPTEN__
+	// No sleep of SDL's own after each frame (it waits ~4 ms for nothing): delay() gives the browser
+	// its turn, once a frame
+	SDL_SetHint(SDL_HINT_EMSCRIPTEN_ASYNCIFY, "0");
+#endif
 	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_TIMER) != 0) {
 		std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
 		return false;
@@ -329,8 +372,13 @@ bool init(const Options &opt) {
 	g_virtualTime = opt.virtualTime;
 	g_virtualNow = 0;
 	Uint32 flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+#ifdef __EMSCRIPTEN__
+	if (opt.fullscreen)
+		ghgSetFullscreen(1); // (Play was clicked a moment ago)
+#else
 	if (opt.fullscreen)
 		flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+#endif
 	if (!opt.showWindow)
 		flags |= SDL_WINDOW_HIDDEN;
 	const char *virtualTouch = SDL_getenv("GHG_VIRTUAL_TOUCH");
@@ -463,8 +511,13 @@ void delay(std::uint32_t ms) {
 			if (g_pageHidden)
 				g_pageHidden();
 		}
+		// The main loop's wait (10 ms) is one display frame, so the frames follow the display; a
+		// longer wait takes as many as it needs
+		const std::uint32_t end = SDL_GetTicks() + ms;
 		g_inDelay = true;
-		SDL_Delay(ms);
+		do {
+			ghgNextFrame();
+		} while (ms > 20 && !SDL_TICKS_PASSED(SDL_GetTicks(), end));
 		g_inDelay = false;
 #else
 		SDL_Delay(ms);
@@ -536,12 +589,20 @@ void moveCursor(int x, int y) {
 }
 
 void setFullscreen(bool on) {
+#ifdef __EMSCRIPTEN__
+	ghgSetFullscreen(on);
+#else
 	if (g_window)
 		SDL_SetWindowFullscreen(g_window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+#endif
 }
 
 bool isFullscreen() {
+#ifdef __EMSCRIPTEN__
+	return ghgIsFullscreen() != 0;
+#else
 	return g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN_DESKTOP;
+#endif
 }
 
 void setScaleMode(ScaleMode mode) {
@@ -773,11 +834,15 @@ void showError(const char *message) {
 	// is no window yet (the game data is looked for first): the box stands alone.
 	if (!g_dialogs)
 		return;
+#ifdef __EMSCRIPTEN__
+	ghgShowError(message);
+#else
 	const char *driver = g_window ? SDL_GetCurrentVideoDriver() : SDL_getenv("SDL_VIDEODRIVER");
 	if ((g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_HIDDEN)) || (g_window && !driver) ||
 	    (driver && (!SDL_strcmp(driver, "dummy") || !SDL_strcmp(driver, "offscreen"))))
 		return;
 	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Gearhead Garage", message, g_window);
+#endif
 }
 
 } // namespace Platform
@@ -796,5 +861,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE int ghg_page_hidden() {
 	}
 	Platform::g_pageHidden();
 	return 1;
+}
+
+/** The page asks for the pause menu (it left full screen, where the browser takes Esc for itself) */
+extern "C" EMSCRIPTEN_KEEPALIVE void ghg_pause_menu() {
+	Platform::InputEvent e;
+	e.type = Platform::InputEvent::kPauseMenu;
+	Platform::pushEvent(e);
 }
 #endif

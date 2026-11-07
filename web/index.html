@@ -9,16 +9,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gearhead Garage</title>
+<!-- On a phone's home screen it opens without the browser around it (an iPhone's only full screen) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 :root { color-scheme: dark; --bg: #000; --fg: #d8d0b8; --dim: #8a826c; --plate: #c9952b; --plate-dark: #7a5a18; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif; }
 body { display: grid; place-items: center; overflow: hidden; }
-#canvas { display: block; width: min(100vw, calc(100vh * 4 / 3)); aspect-ratio: 4 / 3; image-rendering: pixelated;
-	background: #000; outline: none; }
+/* The whole window: SDL sizes the drawing buffer to it in device pixels and puts the 4:3 picture
+   in it with black bars, scaled as the scaling setting says, as on a PC */
+#canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; background: #000;
+	outline: none; touch-action: none; }
 #start { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
 	background: var(--bg); text-align: center; padding: 16px; }
 #start h1 { margin: 0; font-size: 28px; letter-spacing: 0.04em; }
@@ -61,8 +71,14 @@ const args = (params.get('args') || '').split(' ').filter(Boolean);
 const dataUrl = params.get('data') || 'data/';
 const mb = n => (n / 1048576).toFixed(1);
 let runtimeReady = false, dataReady = false, manifest = null, waitTimer = 0, saves = null, playing = false;
+let stopped = false, fullscreen = false;
 
+/** The start screen with @p message instead of Play (the first reason stays) */
 function stop(message) {
+	if (stopped)
+		return;
+	stopped = true;
+	playing = false;
 	start.hidden = false;
 	play.hidden = true;
 	status.textContent = message;
@@ -97,8 +113,19 @@ var Module = {
 		play.onclick = () => location.reload();
 		status.textContent = '';
 	},
+	// The game's own error message (Platform::showError)
+	ghgError: message => stop(message),
 	onAbort: what => stop('The game stopped: ' + what),
 };
+
+// Esc leaves full screen in a browser and does not always reach the game: leaving it opens the
+// game's pause menu, as Esc would
+document.addEventListener('fullscreenchange', () => {
+	const now = !!document.fullscreenElement;
+	if (fullscreen && !now && playing)
+		Module._ghg_pause_menu();
+	fullscreen = now;
+});
 
 // The game's data: the manifest, then the start's blocks while the player looks at this page
 (async () => {
@@ -167,6 +194,10 @@ importFiles.addEventListener('change', async () => {
 	}
 	importFiles.value = '';
 });
+
+// The page and the engine also offline (sw.js)
+if ('serviceWorker' in navigator)
+	navigator.serviceWorker.register('sw.js').catch(() => {});
 
 play.addEventListener('click', () => {
 	if (playing || play.textContent !== 'Play')

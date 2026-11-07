@@ -47,7 +47,8 @@ struct InputEvent {
 		kNone, kQuit, kMouseMove, kMouseDown, kMouseUp, kKeyDown, kKeyUp,
 		kPadDown, kPadUp, kPadAxis, ///< a game controller (pad = PadButton / PadAxis)
 		kTouchDown, kTouchMove, kTouchUp, ///< a finger of the touch screen
-		kText ///< a character typed on a system keyboard (also an on-screen one)
+		kText, ///< a character typed on a system keyboard (also an on-screen one)
+		kPauseMenu ///< the system asks for the pause menu (the browser page: leaving full screen)
 	};
 	Type type = kNone;
 	int x = 0, y = 0;   ///< pointer position in game pixels
