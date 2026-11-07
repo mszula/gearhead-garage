@@ -93,6 +93,38 @@ tools/build-miyoo-mini.sh
 GHG_DEVICE=pad GHG_SCRIPTS="signin_new pause_menu pad_dpad" tools/build-miyoo-mini.sh
 ```
 
+## Browser (WebAssembly)
+
+Emscripten with its SDL2 port (emcc fetches and builds the port on first use); the plan, the
+measurements and what is left are in [WEB.md](WEB.md). Homebrew's emscripten needs a Python 3.10 or
+newer for its scripts (macOS's own is 3.9):
+
+```bash
+brew install emscripten
+export EMSDK_PYTHON=/opt/homebrew/bin/python3.14
+export EMSCRIPTEN_ROOT=$(em-config EMSCRIPTEN_ROOT)
+cmake --preset web -DGHG_WEB_DATA=/path/to/the/installed/game
+cmake --build build/web --target gearhead-garage
+python3 -m http.server --directory build/web 8643   # then http://localhost:8643/
+```
+
+`build/web` gets `gearhead-garage.js` and `.wasm` (the game, with Asyncify for its loops and one
+thread) and `index.html`, the development page (`web/index.html`): Play starts the game, `?args=...`
+adds options (`?args=-CarID%204` starts in the workshop). Until the browser version fetches the
+CD's `data1.cab` from its server, `GHG_WEB_DATA` packs an installed game into
+`gearhead-garage.data` next to the page: for local tests only, never to be published.
+
+The `web-node` preset builds the null platform and the unit tests for Node instead, and
+`tools/web_tests.sh` runs them against a native batch (the same pictures, only the GPU renderer's
+menu line differs):
+
+```bash
+tools/web_tests.sh runs/batch-<native>.txt [--campaign] [script names...]
+```
+
+`--read-log` prints every read of the game data with its offset and length, among the debug
+lines: what the game reads and when, from which the browser version's downloads are ordered.
+
 ## Packages
 
 `tools/package.sh` makes the packages for the players in `dist/` from the builds above (each with
