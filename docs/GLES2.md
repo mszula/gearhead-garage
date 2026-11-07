@@ -163,13 +163,14 @@ the formats chosen.
 | `src/platform/gl_context.h` | a GL context of the renderer's own, without a window |
 | `src/platform/gl_context_cgl.cpp` | macOS: offscreen CGL, OpenGL 4.1 core. Needs no SDL, so it also works on the null platform and with SDL's dummy driver (the test scripts) |
 | `src/platform/gl_context_sdl2.cpp` | elsewhere: a hidden 1×1 SDL window, ES 2.0 if the system has it, else desktop GL (`GHG_GLES2_SDL_CONTEXT=ON` uses it on macOS too) |
+| `src/platform/gl_context_web.cpp` | the browser: WebGL 2 (else 1) on a hidden canvas of its own, next to SDL's context on the page's canvas (docs/WEB.md, "The GPU renderer") |
 | `tests/gles2/test_gles2.cpp` | the GPU against the rasteriser in `gearhead-tests` (macOS builds with the option; skipped without a GPU) |
 
 How it keeps the picture close to the rasteriser:
 
 * **Frame**: an RGB565 renderbuffer like the page, so blending reads RGB565 destinations as the
   rasteriser does. If that is unavailable it falls back to RGBA8 (`OES_rgb8_rgba8`), truncated to
-  565 when read. Depth is 24 bits (`OES_depth24`) or else 16. Dithering is off. The readback asks
+  565 when read. WebGL takes RGBA8 first: browsers read it straight and RGB565 slowly. Depth is 24 bits (`OES_depth24`) or else 16. Dithering is off. The readback asks
   for `GL_RGB`/`GL_UNSIGNED_SHORT_5_6_5` where `IMPLEMENTATION_COLOR_READ_FORMAT/TYPE` allow it,
   else for RGBA8888 with a conversion. Only the viewport rectangle is read.
 * **Geometry**: the device projects and clips on the CPU exactly like `Rasterizer::drawTriangle`

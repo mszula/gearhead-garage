@@ -144,6 +144,14 @@ menu line differs):
 tools/web_tests.sh runs/batch-<native>.txt [--campaign] [script names...]
 ```
 
+The browser build has the GPU renderer on WebGL 2. `tests/web/gpu_test.js` checks it in a
+headless Chrome (`$CHROME`, default Google Chrome) against `tools/web_serve.py`: "auto" on the
+machine's GPU and on SwiftShader, and `renderer=gles2` forced on SwiftShader against the rasteriser:
+
+```bash
+node tests/web/gpu_test.js [http://localhost:8643/]
+```
+
 `--read-log` prints every read of the game data with its offset and length, among the debug
 lines: what the game reads and when, from which the browser version's downloads are ordered.
 
@@ -244,8 +252,8 @@ pause menu's Graphics page changes them while the game runs. docs/GRAPHICS.md de
 ## GPU renderer (optional)
 
 `GHG_GLES2` builds a GPU renderer of the 3D views at the OpenGL ES 2.0 level; it is on by default in
-the desktop builds (macOS, Windows, Linux on x86_64) and off for the handhelds, the Miyoo Mini and
-the null platform. `renderer=auto` (the default) uses it where there is a GPU worth it, `gles2`
+the desktop builds (macOS, Windows, Linux on x86_64) and the browser's (WebGL 2), and off for the
+handhelds, the Miyoo Mini and the null platform. `renderer=auto` (the default) uses it where there is a GPU worth it, `gles2`
 always (without a GL context the game says so and the software rasteriser draws), `software` never;
 the software rasteriser stays the reference of the tests, which take the original's look for every
 `auto`. Each view is drawn into a framebuffer object and read back into the page, so the rest of

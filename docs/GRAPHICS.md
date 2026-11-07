@@ -7,7 +7,7 @@ each on its own, and the renderer can be the GPU:
 
 | Setting | Values | Software rasteriser | GPU renderer |
 | --- | --- | --- | --- |
-| `renderer` | `auto`, `software`, `gles2` | | `gles2` in builds with the GPU renderer (`GHG_GLES2`: the desktop builds) |
+| `renderer` | `auto`, `software`, `gles2` | | `gles2` in builds with the GPU renderer (`GHG_GLES2`: the desktop builds and the browser's) |
 | `antialiasing` | `auto`, `off`, `ssaa`, `msaa` | `ssaa`; `msaa` draws `ssaa` (a note) | all three; `msaa` falls back to `ssaa` (a note) where the GL has no multisampling |
 | `texture_filter` | `auto`, `original`, `trilinear`, `anisotropic` | `trilinear`; `anisotropic` draws trilinear | all three; `anisotropic` falls back to trilinear (a note) without `EXT_texture_filter_anisotropic` |
 | `lighting` | `auto`, `original`, `enhanced` | `original` only (`enhanced`: a note) | both |
@@ -15,7 +15,8 @@ each on its own, and the renderer can be the GPU:
 
 `auto`, the default of each, is the most the machine does well: when the views can be drawn on a
 GPU worth it (a working GL context that is not a GL in software such as Mesa's llvmpipe), the GPU
-with 4x MSAA, anisotropic textures, enhanced lighting and ray-traced photos; otherwise the software
+with 4x MSAA, anisotropic textures, enhanced lighting and ray-traced photos (where the ray tracer
+has threads: not in the browser, where a photo takes 4 s); otherwise the software
 rasteriser with the original's look, as on the handhelds and the Miyoo Mini, whose builds have no GPU
 renderer. Automated runs (a `--script`) always take the original's look for `auto`: the test
 scripts stay the same on every machine. `photo_samples` (default 16) sets the samples a pixel of a

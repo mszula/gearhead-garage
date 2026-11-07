@@ -8,7 +8,8 @@ game's code changed, so most of the work is around the engine: the data, the sav
 habits, and the release.
 
 **Recommendation**: Emscripten with SDL2 (its port), **Asyncify** for the game's loops, **one
-thread**, the **software rasteriser only**; the original **`data1.cab` unchanged** on the server
+thread**, the **software rasteriser**, and the **GPU renderer on WebGL 2** where the browser has a
+real GPU; the original **`data1.cab` unchanged** on the server
 with a small **manifest** next to it, read with HTTP range requests in 16 KB blocks, kept in the
 browser's storage; the page and the data on one origin of a **separate domain** (not GitHub Pages).
 No server code, no special HTTP headers.
@@ -218,8 +219,8 @@ directories is gone too: the manifest carries those directory entries (197 of 31
 
 1. **Emscripten + SDL2 port**, the same `sdl2_platform.cpp` with a few `#ifdef __EMSCRIPTEN__`
    (prefDir, the folder dialog, quitting). A preset `web` (`emcmake`), the link options in
-   `CMakeLists.txt` under `if(EMSCRIPTEN)`. `GHG_GLES2` is already off there by its computed
-   default (Emscripten's processor is `x86`).
+   `CMakeLists.txt` under `if(EMSCRIPTEN)`. `GHG_GLES2` is on by its computed default in `web`
+   (the GPU renderer on WebGL 2, decision 4) and off in `web-node` (the null platform: no WebGL).
 2. **Asyncify** for the loops, not a rewrite into a frame callback. The game has about ten nested
    loops (the original's modal dialogs and waits); turning them into states would touch the
    faithful structure of the engine for no gain the player sees. Asyncify also lets a file read
@@ -230,8 +231,11 @@ directories is gone too: the manifest carries those directory entries (197 of 31
    isolated (the COOP/COEP headers); one thread is fast enough (the table above) and keeps any
    static host possible. In code: `Core::kThreads` (false where `__EMSCRIPTEN_PTHREADS__` is
    undefined) keeps the rasteriser and the ray tracer on one thread; the unit tests pass so too.
-4. **The software rasteriser only**, like the handhelds: the original's look, "auto" settings
-   resolve to it. The ray-traced photo stays an option (slower on one thread; to measure).
+4. **Both renderers**: the software rasteriser, as on the handhelds, and the GPU renderer on
+   WebGL 2 (built after W4: "The GPU renderer" below). "auto" takes the GPU where the browser's
+   WebGL runs on a real one, the rasteriser where it is a GL in software (SwiftShader) or missing.
+   The ray-traced photo stays an option but is not part of "auto" there: 3.8 s on one thread
+   (3.2 s natively on one), against a fraction of a second on a PC's cores.
 5. **The data from the server** as in section 2: the original `data1.cab`, a manifest, 16 KB blocks,
    the start first, the rest in the background, kept in the browser.
 6. **A separate domain** for the page, the engine and the data; the project's web page (GitHub
@@ -255,7 +259,8 @@ Done (W0, 2026-11-07; how to build: [BUILDING.md](BUILDING.md#browser-webassembl
   tests in Node), with Emscripten's own toolchain file (`EMSCRIPTEN_ROOT`). SDL2 is Emscripten's
   port (`-sUSE_SDL=2`, `cmake/sdl2.cmake`). The game: `-sASYNCIFY` with a 128 KB Asyncify stack,
   a 1 MB stack, 64 MB of memory to start with (it grows), `-sINVOKE_RUN=0` and `callMain`, `FS`
-  exported, so that the page starts it after the Play click. 2.1 MB of WebAssembly.
+  exported, so that the page starts it after the Play click. WebGL 2 for the GPU renderer
+  (`-sMAX_WEBGL_VERSION=2 -sGL_ENABLE_GET_PROC_ADDRESS=1`). 2.25 MB of WebAssembly.
 * One thread: `Core::kThreads` is false without pthreads, and the rasteriser and the ray tracer
   then draw on one, whatever `render_threads` says (so the unit tests pass on one thread too).
 * `data_search.cpp`: no folder dialog and no disc search there (already so, without the warning).
@@ -358,6 +363,49 @@ Not checked here (no such browser or device in this environment), to do by hand 
 * Text typed by a tool that inserts text without key events (the browser pane's `type`) does not
   reach the game; real keys do. A phone's own keyboard is not used (the game's on-screen one is).
 
+### The GPU renderer
+
+Done after W4 (2026-11-07; W5's "WebGL 2 GPU renderer"), checked in headless Chrome on an M1 Pro
+(ANGLE on Metal) and with `--disable-gpu` (WebGL on SwiftShader):
+
+* **A context of its own**: `src/platform/gl_context_web.cpp` makes a WebGL 2 context (else 1) on a
+  hidden 1×1 canvas; the device draws into a framebuffer object and reads it back, as on the PC
+  (docs/GLES2.md). SDL's renderer keeps its WebGL 1 context on the page's canvas. The renderer's
+  context is current from a frame's first GL call to its readback, then SDL's again: `makeCurrent()`
+  is called many times a frame and only the first may remember SDL's (else the page's canvas
+  stops at the picture it had when the GPU renderer started).
+* **Emscripten's string cache**: `glGetString` answers come from one cache for every context, so
+  the device read SDL's WebGL 1 version and extensions as its own; the cache is forgotten at each
+  switch.
+* **WebGL 2 is OpenGL ES 3.0**: 24-bit depth and RGBA8 renderbuffers without the extensions of
+  ES 2.0, which the device asked for.
+* **An RGBA8 frame**: Chrome on ANGLE reads an RGB565 frame slowly (converted pixel by pixel):
+  3.5 to 6.3 ms a view, against 1.0 to 1.7 ms for RGBA8 read as RGBA8 (one row reads in ~1 ms
+  either way: the wait for the GPU). The device takes RGBA8 when its GL is WebGL; the picture
+  stays the same (truncated to RGB565 when read).
+* **"auto"** reads the GPU from `WEBGL_debug_renderer_info` (`GL_RENDERER` is just "WebKit
+  WebGL"): "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro...)" takes the GPU, "...SwiftShader..."
+  the rasteriser; `--debugflags graphics` says which and why.
+* **The ray-traced photo**, when chosen, gives the browser its turn after each pass
+  (`Platform::delay(0)`), so the passes show and the page does not hang.
+* **Speed** (headless Chrome on the M1 Pro, the bench's `perf` lines, ms a 3D view):
+
+  | Scene | software rasteriser | GPU: 4x MSAA, anisotropic, enhanced lighting | GPU with an RGB565 frame |
+  | --- | --- | --- | --- |
+  | Car Lot walk | 1.94 | 1.68 | 7.79 |
+  | JunkYard walk (2 views a frame) | 0.92 | 1.19 | 3.69 |
+  | workshop, turning car | 1.10 | 2.15 | 3.71 |
+
+  In a browser the GPU buys the look, not speed: a view costs about what the rasteriser's does,
+  most of it the readback.
+* **The pictures**: with the original's settings the GPU draws `render_views` like the
+  rasteriser, edges apart (0.1 to 0.3% of a car view's pixels off by more than one RGB565 step,
+  0.7% of the Car Lot on SwiftShader), and like the native macOS GPU (the Car Lot identical).
+
+Not checked: Firefox and Safari (their WebGL 2, and the renderer they report: a GL in software
+there may not be recognised), and phones (a weak GPU, where the rasteriser might be the better
+"auto").
+
 ### Tests
 
 * The unit tests in Node (`web-node`), in CI, among them those of `WebData` (a small cabinet made
@@ -372,6 +420,11 @@ Not checked here (no such browser or device in this environment), to do by hand 
   campaign included (W1: 31 of 31 natively, 30 of 31 in Node, the GPU renderer's menu line).
 * The page against `tools/web_serve.py --rate 1250 --latency 60 --fail 0.05` (10 Mbit/s, a lost
   request in 20): the game reaches the same screens, only later (section 2, "Measured").
+* `tests/web/gpu_test.js`: the GPU renderer in headless Chrome against `tools/web_serve.py` (needs
+  the data, so local only): "auto" takes the GPU on the machine's and the page keeps showing
+  frames, "auto" on SwiftShader takes the rasteriser, and `renderer=gles2` forced on SwiftShader
+  draws `render_views` (with `--virtual-time`) like the rasteriser; SwiftShader lets a machine
+  without a GPU test it. The rasteriser's shots there equal the native batch's to the pixel.
 * A browser smoke test without the data: `--hello --smoke N` in headless Chrome in CI.
 * By hand before a release: Chrome, Firefox and Safari on a desktop; Chrome on Android, Safari on
   an iPhone or iPad; a slow line (the browser's throttling); one game controller.
@@ -406,7 +459,7 @@ Left, waiting for the domain and its host (section 6):
 | W2. Saves | IDBFS, writing back after saves, saving when the tab goes away, export/import, Exit | the saves survive a reload and a killed tab; an exported save loads in the PC build: **done 2026-11-07** (a real killed tab on a phone not tried) |
 | W3. Browsers and devices | frame pacing, keys and full screen, touch, pads, sound, PWA, the cost of a frame | the game plays through with a mouse in Chrome, Firefox and Safari, with touch on Android and iOS: **Chrome done 2026-11-07**; Firefox, Safari, phones, pads and sound left to try by hand |
 | W4. Release | the domain and its host, CI, the deploy, the project page's link | a `v*` tag gives the browser version, deployed to the domain: **package and CI done 2026-11-07**; the domain, the deploy and the link wait for the host |
-| W5. Later (optional) | a smaller binary (Asyncify lists or JSPI), threads with cross-origin isolation, a WebGL 2 GPU renderer | each when there is a reason |
+| W5. Later (optional) | a smaller binary (Asyncify lists or JSPI), threads with cross-origin isolation, a WebGL 2 GPU renderer | each when there is a reason; **the GPU renderer done 2026-11-07** |
 
 ## 6. To decide
 
