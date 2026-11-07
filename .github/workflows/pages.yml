@@ -1,14 +1,14 @@
-# The project's web page (site/) on GitHub Pages: static files, no build step. The latest release
-# is read by the page itself from the GitHub API, so a new release needs no redeploy.
+# The project's web page (site/) on GitHub Pages, with the browser version under play/: its page and
+# engine built from main (tools/package.sh web), in the same container as the web job of build.yml.
+# The game's data comes from the data host that the repository variable GHG_WEB_DATA_URL names
+# (docs/WEB.md); without it play/ says the data is not there. The latest release is read by the page
+# itself from the GitHub API, so a new release needs no redeploy.
 # Needs Settings > Pages > Source: GitHub Actions.
 name: pages
 
 on:
   push:
     branches: [main]
-    paths:
-      - 'site/**'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -21,13 +21,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  play:
+    runs-on: ubuntu-24.04
+    container: emscripten/emsdk:5.0.7
+    env:
+      EMSCRIPTEN_ROOT: /emsdk/upstream/emscripten
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: apt-get update && apt-get install -y cmake zip
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: cmake --preset web && cmake --build build/web -j4 --target gearhead-garage
+      - run: tools/package.sh web
+        env:
+          GHG_WEB_DATA_URL: ${{ vars.GHG_WEB_DATA_URL }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play
+          path: dist/gearhead-garage-web.zip
+
   deploy:
+    needs: play
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: play
+      # The page and the engine only (the package's README, server configurations and LICENSE are
+      # for a server of its own)
+      - run: |
+          unzip -q gearhead-garage-web.zip
+          mkdir -p site/play
+          cd gearhead-garage-web
+          cp index.html gearhead-garage.js gearhead-garage.wasm data.js saves.js sw.js manifest.webmanifest \
+             icon-192.png icon-512.png apple-touch-icon.png favicon.svg ../site/play/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

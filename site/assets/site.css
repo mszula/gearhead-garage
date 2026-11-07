@@ -301,6 +301,38 @@ main { min-width: 0; padding: 0 clamp(1rem, 4vw, 3rem) 3rem; }
 
 .hero__actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
 .hero__actions .plate { min-width: 12rem; }
+.hero__actions .plate--go { min-width: 16rem; }
+
+/* Play: the plate that matters most, a shade brighter */
+.plate--go {
+	background-image: linear-gradient(180deg, #ecc35a 0%, #c99530 52%, #a87b20 100%);
+	box-shadow:
+		inset 2px 2px 0 rgba(255, 240, 185, .55),
+		inset -2px -2px 0 rgba(70, 46, 0, .5),
+		0 2px 0 rgba(0, 0, 0, .7),
+		0 0 18px rgba(236, 195, 90, .18);
+}
+
+.viewport__center { display: flex; flex-direction: column; align-items: center; gap: .5rem; min-width: 0; }
+
+/* The game in the Workshop view: play/ in a frame, 4:3 and as large as the window lets it */
+.viewport--game { padding: .75rem; }
+.viewport--game .viewport__hint,
+.viewport--game .viewport__canvas,
+.viewport--game .viewport__controls { display: none; }
+.viewport__game { display: grid; place-items: center; }
+.viewport__frame {
+	display: block;
+	width: min(100%, calc((100vh - var(--header-h) - 8rem) * 4 / 3));
+	width: min(100%, calc((100dvh - var(--header-h) - 8rem) * 4 / 3));
+	aspect-ratio: 4 / 3;
+	border: 0;
+	background: var(--viewport);
+}
+.viewport__bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: .75rem; }
+.viewport__bar-hint { flex: 1 1 16rem; font: 600 1rem/1.3 var(--label); color: #d4d4d4; text-shadow: 1px 1px 0 #222; }
+.viewport__bar .plate { min-width: 12rem; }
+.viewport__game[hidden], .viewport__bar[hidden] { display: none; }
 
 /* ------------------------------------------------------------ Car Lot gallery */
 

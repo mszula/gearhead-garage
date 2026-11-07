@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gearhead Garage port</title>
-<meta name="description" content="Gearhead Garage, the 1999 car-repair game, rebuilt to run on today's computers and handhelds. Bring your own copy of the game.">
+<title>Gearhead Garage: play it in your browser</title>
+<meta name="description" content="Gearhead Garage, the 1999 car-repair game, rebuilt to play in your browser and on today's computers and handhelds.">
 <meta name="theme-color" content="#262626">
 <link rel="canonical" href="https://mszula.github.io/gearhead-garage/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -13,8 +13,8 @@
 <link rel="manifest" href="site.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Gearhead Garage port">
-<meta property="og:title" content="Gearhead Garage, rebuilt for today's computers and handhelds">
-<meta property="og:description" content="The 1999 car-repair game on Windows, macOS, Linux and handhelds. Free; bring your own copy of the game.">
+<meta property="og:title" content="Gearhead Garage, rebuilt to play in your browser">
+<meta property="og:description" content="The 1999 car-repair game in your browser, and on Windows, macOS, Linux and handhelds. Free and open source.">
 <meta property="og:url" content="https://mszula.github.io/gearhead-garage/">
 <meta property="og:image" content="https://mszula.github.io/gearhead-garage/og.png">
 <meta property="og:image:width" content="1200">
@@ -33,7 +33,7 @@
 	<a class="wordmark" href="#top">Gearhead Garage</a>
 	<div class="topbar__status">
 		<span class="topbar__status-label" id="status-label">Port status:</span>
-		<span class="topbar__status-value" id="status-value">Playable on macOS and Windows</span>
+		<span class="topbar__status-value" id="status-value">Playable in your browser</span>
 	</div>
 	<div class="screen-title" id="screen-title" aria-hidden="true">Workshop</div>
 </header>
@@ -49,16 +49,16 @@
 					<span class="logo__line logo__line--2" data-text="Garage"><span class="logo__fill">Garage</span></span>
 				</h1>
 				<div class="hero__intro">
-					<p class="hero__lede">The 1999 car-repair game, rebuilt to run on today's computers and handhelds. Fix up wrecks, buy parts from the catalog and the junkyard, paint the bodywork and sell the cars at auction. Download the port, give it your copy of the game and play.</p>
-					<p class="hero__note">You need the original CD or an installed copy. The port contains none of the game's files.</p>
+					<p class="hero__lede">The 1999 car-repair game, rebuilt to play in your browser. Fix up wrecks, buy parts from the catalog and the junkyard, paint the bodywork and sell the cars at auction.</p>
+					<p class="hero__note">Press Play and the garage opens right here, in Chrome, Firefox or Safari on a computer. The first start fetches about 8&nbsp;MB, and your mechanics are kept in the browser. Rather have an app? The downloads for Windows, macOS, Linux and handhelds play your own copy of the game.</p>
 					<div class="hero__actions">
+						<a class="plate plate--go" href="play/" data-play>Play In Your Browser <span class="plate__chev" aria-hidden="true">›</span></a>
 						<a class="plate" href="#download">Download <span class="plate__chev" aria-hidden="true">›</span></a>
-						<a class="plate" href="https://github.com/mszula/gearhead-garage">Source Code <span class="plate__chev" aria-hidden="true">›</span></a>
 					</div>
 				</div>
 			</div>
 
-			<figure class="viewport">
+			<figure class="viewport" id="viewport">
 				<div class="viewport__hint" aria-hidden="true">
 					<svg width="34" height="22" viewBox="0 0 34 22"><g fill="#d8d8d8" stroke="#222" stroke-width="1"><rect x="12.5" y=".5" width="9" height="9"/><rect x=".5" y="11.5" width="9" height="9"/><rect x="12.5" y="11.5" width="9" height="9"/><rect x="24.5" y="11.5" width="9" height="9"/></g></svg>
 					Use arrow keys to rotate view
@@ -69,10 +69,20 @@
 					<button class="arrow" type="button" id="car-left" aria-label="Turn the car left">
 						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 1v14L3 8z"/></svg>
 					</button>
-					<figcaption class="viewport__caption">Frames rendered by the port. Drag the car to turn it.</figcaption>
+					<div class="viewport__center">
+						<a class="plate plate--big plate--go" href="play/" data-play>Play In Your Browser <span class="plate__chev" aria-hidden="true">›</span></a>
+						<figcaption class="viewport__caption">Frames rendered by the port. Drag the car to turn it.</figcaption>
+					</div>
 					<button class="arrow" type="button" id="car-right" aria-label="Turn the car right">
 						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1v14l9-7z"/></svg>
 					</button>
+				</div>
+				<!-- The game itself, here once Play is pressed (play/ in a frame of its own) -->
+				<div class="viewport__game" id="game" hidden></div>
+				<div class="viewport__bar" id="game-bar" hidden>
+					<span class="viewport__bar-hint">F10 or Esc: the pause menu. Your mechanics stay in this browser.</span>
+					<button class="plate plate--small" type="button" id="game-full">Full Screen <span class="plate__chev" aria-hidden="true">›</span></button>
+					<a class="plate plate--small" href="play/" id="game-window">Play In A Tab Of Its Own <span class="plate__chev" aria-hidden="true">›</span></a>
 				</div>
 			</figure>
 		</section>
@@ -349,6 +359,13 @@
 					<svg class="help__icon" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="10.5" y="8" width="3" height="14" rx="1"/><path d="M7 2h3v4.5h4V2h3v4a5 5 0 0 1-10 0z"/></g></svg>
 					Job Help
 				</div>
+				<details class="faq" id="faq-browser">
+					<summary class="faq__q">Where does the browser keep my game?</summary>
+					<div class="faq__a">
+						<p>In the browser’s own storage for this site: your mechanics and settings, and the parts of the game it has fetched, so a second start downloads nothing. Clearing this site’s data in the browser clears them too.</p>
+						<p>The game’s <a href="play/">own page</a> exports the mechanics as a zip and imports them again, in another browser or in the app: they are the same <code>mechanicN.mek</code> files the downloads write. It imports the original game’s <code>Data\Mechanics</code> files as well.</p>
+					</div>
+				</details>
 				<details class="faq" id="faq-not-found">
 					<summary class="faq__q">The port can’t find my game</summary>
 					<div class="faq__a">
@@ -571,6 +588,7 @@
 			<span class="cash__note">Free software, GPL-3.0</span>
 		</div>
 		<nav class="rack__nav" aria-label="Sections">
+			<a class="plate plate--go" href="play/" data-play>Play <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#screens" data-for="screens">Screens <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#download" data-for="download">Download <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#help" data-for="help">Help <span class="plate__chev" aria-hidden="true">›</span></a>
@@ -671,6 +689,62 @@
 		while (dragX - e.clientX >= px) { step(-1); dragX -= px; }
 	});
 	['pointerup', 'pointercancel'].forEach((n) => canvas.addEventListener(n, () => { dragX = null; }));
+
+	/* ---------------------------------------------------- the game in the Workshop view */
+	// Play opens play/ in a frame here (same origin: one set of saves and of downloaded data), which
+	// starts the game as soon as it is loaded; a phone gets play/ on the whole screen instead
+	const viewport = document.getElementById('viewport');
+	const gameBox = document.getElementById('game');
+	const gameBar = document.getElementById('game-bar');
+	const narrow = matchMedia('(max-width: 760px), (max-height: 520px)');
+	let game = null, gameFull = false;
+	const toGame = (msg) => { if (game) game.contentWindow.postMessage(msg, location.origin); };
+	const startGame = (e) => {
+		if (narrow.matches || e.metaKey || e.ctrlKey || e.shiftKey) return; // (the link: play/ itself)
+		e.preventDefault();
+		if (!game) {
+			game = document.createElement('iframe');
+			game.className = 'viewport__frame';
+			// (the page's own ?args= go to the game too: options for a test)
+			const args = new URLSearchParams(location.search).get('args');
+			game.src = 'play/?embed=1' + (args ? '&args=' + encodeURIComponent(args) : '');
+			game.title = 'Gearhead Garage';
+			game.allow = 'fullscreen; autoplay; gamepad';
+			game.allowFullscreen = true;
+			gameBox.appendChild(game);
+			gameBox.hidden = gameBar.hidden = false;
+			viewport.classList.add('viewport--game');
+			game.addEventListener('load', () => game.contentWindow.focus());
+		}
+		viewport.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+		game.focus();
+	};
+	document.querySelectorAll('[data-play]').forEach((a) => a.addEventListener('click', startGame));
+	document.getElementById('game-full').addEventListener('click', () => {
+		if (game && game.requestFullscreen)
+			game.requestFullscreen().then(() => game.contentWindow.focus()).catch(() => {});
+	});
+	// Its own tab: the game writes its saves first, then this page goes to play/
+	document.getElementById('game-window').addEventListener('click', (e) => {
+		if (!game || e.metaKey || e.ctrlKey || e.shiftKey) return;
+		e.preventDefault();
+		const go = () => { location.href = 'play/'; };
+		const timer = setTimeout(go, 1500);
+		addEventListener('message', (m) => {
+			if (m.source === game.contentWindow && m.data && m.data.ghg === 'saved') { clearTimeout(timer); go(); }
+		});
+		toGame({ ghg: 'save' });
+	});
+	// Esc leaves the frame's full screen without reaching the game: its pause menu then, as in play/
+	document.addEventListener('fullscreenchange', () => {
+		const now = !!game && document.fullscreenElement === game;
+		if (gameFull && !now) toGame({ ghg: 'pause' });
+		gameFull = now;
+	});
+	addEventListener('message', (m) => {
+		if (!game || m.source !== game.contentWindow || !m.data) return;
+		viewport.dataset.game = m.data.ghg; // loading, playing, ended, error
+	});
 
 	/* ---------------------------------------------------- Car Lot gallery */
 	const shots = [
