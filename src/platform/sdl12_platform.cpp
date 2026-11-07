@@ -465,6 +465,9 @@ void allowDialogs(bool on) {
 	g_dialogs = on;
 }
 
+void setPageHiddenHandler(const std::function<void()> &) {
+}
+
 void attachConsole() {
 }
 

@@ -12,6 +12,16 @@
 #include "platform/mixer.h"
 #include "platform/platform.h"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+// The game has ended: a tab cannot be closed, so the page takes over again (web/index.html)
+EM_JS(void, ghgExitToPage, (), {
+	if (Module.ghgExit)
+		Module.ghgExit();
+});
+#endif
+
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -38,6 +48,11 @@ std::deque<InputEvent> g_queue;
 std::vector<std::uint16_t> g_frame(kScreenWidth * kScreenHeight);
 int g_mouseX = 0, g_mouseY = 0;
 std::vector<SDL_GameController *> g_pads;
+std::function<void()> g_pageHidden;
+#ifdef __EMSCRIPTEN__
+bool g_inDelay = false;       ///< waiting between two frames: the game is at rest
+bool g_hiddenPending = false; ///< the page was hidden in the middle of a frame
+#endif
 bool g_textInput = false;
 bool g_keyRepeat = false; ///< the last key down was a repeat: so is the text it typed
 bool g_pauseHint = false;
@@ -428,6 +443,9 @@ void shutdown() {
 	g_window = nullptr;
 	SDL_DelEventWatch(fingerWatch, nullptr);
 	SDL_Quit();
+#ifdef __EMSCRIPTEN__
+	ghgExitToPage();
+#endif
 }
 
 std::uint32_t millis() {
@@ -435,10 +453,23 @@ std::uint32_t millis() {
 }
 
 void delay(std::uint32_t ms) {
-	if (g_virtualTime)
+	if (g_virtualTime) {
 		g_virtualNow += ms;
-	else
+	} else {
+#ifdef __EMSCRIPTEN__
+		// Hidden while a frame waited for its data: the game saves now, at rest
+		if (g_hiddenPending) {
+			g_hiddenPending = false;
+			if (g_pageHidden)
+				g_pageHidden();
+		}
+		g_inDelay = true;
 		SDL_Delay(ms);
+		g_inDelay = false;
+#else
+		SDL_Delay(ms);
+#endif
+	}
 	followClock();
 }
 
@@ -701,10 +732,15 @@ bool pollEvent(InputEvent &out) {
 }
 
 std::string prefDir() {
+#ifdef __EMSCRIPTEN__
+	// The page keeps this folder in IndexedDB (IDBFS) and writes it back after every change
+	return "/persist/";
+#else
 	char *p = SDL_GetPrefPath("", "gearhead-garage");
 	std::string s = p ? p : "";
 	SDL_free(p);
 	return s;
+#endif
 }
 
 std::string baseDir() {
@@ -716,6 +752,10 @@ std::string baseDir() {
 
 void allowDialogs(bool on) {
 	g_dialogs = on;
+}
+
+void setPageHiddenHandler(const std::function<void()> &handler) {
+	g_pageHidden = handler;
 }
 
 void attachConsole() {
@@ -741,3 +781,20 @@ void showError(const char *message) {
 }
 
 } // namespace Platform
+
+#ifdef __EMSCRIPTEN__
+/**
+ * The page calls it when it is hidden: 1 when the game saved at once (between two frames), 0
+ * when it will at its next delay() (in the middle of a frame, waiting for data)
+ */
+extern "C" EMSCRIPTEN_KEEPALIVE int ghg_page_hidden() {
+	if (!Platform::g_pageHidden)
+		return 0;
+	if (!Platform::g_inDelay) {
+		Platform::g_hiddenPending = true;
+		return 0;
+	}
+	Platform::g_pageHidden();
+	return 1;
+}
+#endif

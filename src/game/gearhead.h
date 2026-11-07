@@ -179,6 +179,8 @@ private:
 	void startGame();
 	/** A load from the menu, done at the start of a frame (it is requested from inside the event polling) */
 	void loadPendingSlot();
+	/** What closing the window saves (Alt+F4): the mechanic, unless a job is under way */
+	void saveAsOnClose();
 
 	/** Which build ghg.exe is (PE time stamp); no ghg.exe: SP1 when random.dat is there, else 1.0 */
 	GameVersion detectVersion();

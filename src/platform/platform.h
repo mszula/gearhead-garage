@@ -5,6 +5,7 @@
 #define PLATFORM_PLATFORM_H
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace Platform {
@@ -107,6 +108,13 @@ void showError(const char *message);
 void allowDialogs(bool on);
 /** Windows: the game is a window program; started from a console without redirection, it prints there */
 void attachConsole();
+/**
+ * The browser version: @p handler runs when the page is hidden (its tab closed or put behind
+ * another, a phone's other app), at the next moment between two frames. The game saves there
+ * what closing the window saves, and the page writes the files back (docs/WEB.md). The other
+ * platforms never call it.
+ */
+void setPageHiddenHandler(const std::function<void()> &handler);
 
 } // namespace Platform
 

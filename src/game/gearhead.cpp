@@ -528,23 +528,34 @@ bool GearheadEngine::run() {
 	}
 
 	importOriginalSaves();
+	// A hidden browser page may be closed or killed at any moment: it saves as closing the window does
+	Platform::setPageHiddenHandler([this]() {
+		saveAsOnClose();
+		Core::config().save();
+	});
 	runStartup();
 
 	while (runFrame()) {
 	}
 
+	Platform::setPageHiddenHandler(nullptr);
+	if (_saveOnQuit)
+		saveAsOnClose();
+	return true;
+}
+
+void GearheadEngine::saveAsOnClose() {
 	// Alt+F4 saves the current mechanic when no job is active. The original
 	// does not check for the dev mechanics (CarDev/JobDev); the Exit button
 	// of the sign-in screen and a normal shutdown save nothing.
-	if (_saveOnQuit && _mechanic && !_mechanic->_job && !(_fixOriginalBugs && _mechanic->isDev())) {
-		WriteStream *ws = createMechanic(_mechanic->_id);
-		if (ws) {
-			_mechanic->save(*ws);
-			ws->finalize();
-			delete ws;
-		}
+	if (!_mechanic || _mechanic->_job || (_fixOriginalBugs && _mechanic->isDev()))
+		return;
+	WriteStream *ws = createMechanic(_mechanic->_id);
+	if (ws) {
+		_mechanic->save(*ws);
+		ws->finalize();
+		delete ws;
 	}
-	return true;
 }
 
 } // End of namespace Gearhead

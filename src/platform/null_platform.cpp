@@ -148,6 +148,9 @@ std::string baseDir() {
 void allowDialogs(bool) {
 }
 
+void setPageHiddenHandler(const std::function<void()> &) {
+}
+
 void attachConsole() {
 }
 
