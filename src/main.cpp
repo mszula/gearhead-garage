@@ -195,7 +195,12 @@ int main(int argc, char **argv) {
 
 	// The browser version's data: the files of an installed game, made from the CD's cabinet
 	if (!webData.empty()) {
-		if (!Platform::mountWebData(webData)) {
+#if defined(__EMSCRIPTEN__) && defined(GHG_PLATFORM_SDL2)
+		const bool mounted = Platform::mountWebData(webData, Platform::pageCabinetReader());
+#else
+		const bool mounted = Platform::mountWebData(webData);
+#endif
+		if (!mounted) {
 			const std::string msg = "Cannot read the game data described by " + webData;
 			std::fprintf(stderr, "%s\n", msg.c_str());
 			Platform::showError(msg.c_str());

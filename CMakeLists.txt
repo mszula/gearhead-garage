@@ -142,17 +142,23 @@ if(EMSCRIPTEN)
 	if(TARGET gearhead-garage AND GHG_PLATFORM STREQUAL "sdl2")
 		# Asyncify: the game's loops (and later its file reads) wait by giving the browser its
 		# turn; the page starts main() (callMain) after the click that allows sound
+		target_sources(gearhead-garage PRIVATE src/platform/web_page.cpp)
 		target_link_options(gearhead-garage PRIVATE -sENVIRONMENT=web -sASYNCIFY -sASYNCIFY_STACK_SIZE=131072
 		                    -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=1 -sFORCE_FILESYSTEM=1
 		                    -sINVOKE_RUN=0 -sEXPORTED_RUNTIME_METHODS=callMain,FS)
-		# The page, next to the program
-		add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/index.html
-			COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/web/index.html ${CMAKE_CURRENT_BINARY_DIR}/index.html
-			DEPENDS ${CMAKE_SOURCE_DIR}/web/index.html)
-		add_custom_target(web-page ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/index.html)
+		# The page and its data loader, next to the program
+		set(_ghg_page_files)
+		foreach(f index.html data.js)
+			add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${f}
+				COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/web/${f} ${CMAKE_CURRENT_BINARY_DIR}/${f}
+				DEPENDS ${CMAKE_SOURCE_DIR}/web/${f})
+			list(APPEND _ghg_page_files ${CMAKE_CURRENT_BINARY_DIR}/${f})
+		endforeach()
+		add_custom_target(web-page ALL DEPENDS ${_ghg_page_files})
 		add_dependencies(gearhead-garage web-page)
 		# Local tests only, never to be published: an installed game packed into gearhead-garage.data
-		# and found at /data (the browser version will fetch the CD's data1.cab instead: W1)
+		# and found at /data, for a page without a manifest (the browser version fetches the CD's
+		# data1.cab instead: web/data.js)
 		set(GHG_WEB_DATA "" CACHE PATH "WebAssembly, local tests only: the installed game to pack next to the page")
 		if(GHG_WEB_DATA)
 			target_link_options(gearhead-garage PRIVATE "SHELL:--preload-file ${GHG_WEB_DATA}/Data@/data/Data"

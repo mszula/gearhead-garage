@@ -72,10 +72,16 @@ private:
 
 /**
  * Mounts at kWebDataMount the files the manifest @p path describes, the cabinet's bytes coming
- * from @p reader; without one, from the cabinet next to the manifest (tests of this layer:
- * --web-data). False when the manifest or the cabinet cannot be read.
+ * from @p reader: pageCabinetReader() in the browser; without one, from the cabinet next to the
+ * manifest (tests of this layer: --web-data). False when the manifest or the cabinet cannot be read.
  */
 bool mountWebData(const std::string &path, const CabinetReader &reader = CabinetReader());
+
+/**
+ * The browser version only (web_page.cpp): the page's loader (web/data.js) gives the cabinet's
+ * bytes, from its cache or fetched, and the game waits for them (Asyncify)
+ */
+CabinetReader pageCabinetReader();
 
 } // namespace Platform
 
