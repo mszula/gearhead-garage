@@ -19,6 +19,8 @@ namespace Platform {
 
 namespace {
 
+bool g_readLog = false;
+
 #ifdef _WIN32
 std::wstring widen(const std::string &s) {
 	if (s.empty())
@@ -48,13 +50,16 @@ FILE *openFileRaw(const std::string &path, const char *mode) {
 
 class StdioReadStream : public Core::SeekableReadStream {
 public:
-	explicit StdioReadStream(FILE *f) : _f(f), _eos(false) {
+	/** @p logName: the name its reads are logged with (setReadLog), or empty */
+	explicit StdioReadStream(FILE *f, const std::string &logName = std::string()) : _f(f), _eos(false), _logName(logName) {
 		std::fseek(_f, 0, SEEK_END);
 		_size = std::ftell(_f);
 		std::fseek(_f, 0, SEEK_SET);
 	}
 	~StdioReadStream() override { std::fclose(_f); }
 	uint32 read(void *p, uint32 n) override {
+		if (g_readLog && !_logName.empty())
+			std::printf("READ\t%s\t%ld\t%u\n", _logName.c_str(), std::ftell(_f), n);
 		const size_t got = std::fread(p, 1, n, _f);
 		if (got < n)
 			_eos = true;
@@ -77,6 +82,7 @@ private:
 	FILE *_f;
 	int64 _size;
 	bool _eos;
+	std::string _logName;
 };
 
 /** Writes to <path>.tmp, renamed over <path> when finalized */
@@ -317,7 +323,14 @@ const std::string &dataDir() {
 
 Core::SeekableReadStream *openData(const std::string &relPath) {
 	const std::string path = resolveData(relPath, false);
-	return path.empty() ? nullptr : openFile(path);
+	if (path.empty())
+		return nullptr;
+	FILE *f = openFileRaw(path, "rb");
+	return f ? new StdioReadStream(f, relPath) : nullptr;
+}
+
+void setReadLog(bool on) {
+	g_readLog = on;
 }
 
 bool dataExists(const std::string &relPath) {

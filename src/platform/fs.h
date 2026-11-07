@@ -24,6 +24,12 @@ Core::SeekableReadStream *openData(const std::string &relPath);
 bool dataExists(const std::string &relPath);
 /** Names of the files in data directory @p relDir matching @p pattern ('*' and '?', case-insensitive) */
 std::vector<std::string> listData(const std::string &relDir, const std::string &pattern);
+/**
+ * The read log (--read-log): every read of a data file as "READ <path> <offset> <length>"
+ * (tab separated) on the standard output, among the debug lines. What the game reads and
+ * when: tools/web_manifest.py orders the browser version's downloads by it (docs/WEB.md).
+ */
+void setReadLog(bool on);
 
 void setSaveDir(const std::string &dir);
 const std::string &saveDir();
