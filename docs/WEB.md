@@ -193,6 +193,31 @@ What is left before the sign-in screen is the splash screens and their music, th
 the dialogs, the jobs and decals. The 1.0 MB of chunks read only to walk the archives'
 directories is gone too: the manifest carries those directory entries (197 of 316 bytes).
 
+### The newest version (done 2026-11-08)
+
+The browser version plays the newest game with every official update (docs/re/UPDATES.md), as an
+installed game that took them all: Service Pack 1's data (its random jobs, `Data\Jobs\random.dat`
+with 29 customer faces; the new job fees in the `.jpk` files; the reworked dune buggy and the
+Indycar's sounds; "Impact Wrench" in the workshop's pictures), the Santa car, and the 2002
+`ghg.exe`, from which "auto" takes the 2002 rules. They are not on the CD:
+
+* `tools/latest_game.sh` applies the updates (`work/updates`) to the installed CD game
+  (`work/game/Latest`); `tools/web_manifest.py --game` puts the needed files that differ from the
+  CD's (16: three cars, `Gfx24.dat`, `Sound16.dat`, `Scenes.dat`, eight `.jpk`, `random.dat`,
+  `santa.car`, `ghg.exe`) into `updates.cab`, 23.7 MB, in the cabinet's own form (10240-byte raw
+  DEFLATE chunks), and describes both files in a manifest of format 2: the parts one after the
+  other from a block, so the engine sees one cabinet (`src/platform/web_data.cpp`: the offsets are
+  in the whole; the native reader opens a file per part), and the loader fetches each block from
+  its part's file, a request never crossing two (`web/data.js`).
+* SP1 rewrote whole archives (their bytes differ from byte 78 on, the same content scrambled
+  anew), so the updates are whole files, not differences; the manifest's overlays could not carry
+  them.
+* The start stays 6.0 MB (385 blocks, from a campaign run on the updated game); the rest is
+  18.7 MB instead of 15.3 MB, in the background.
+* Checked: the 31 scripts on the updated game and from the format-2 manifest (`--web-data`) give
+  the same pictures and logs (only the read lines differ); in Chrome the game reports "2002" and
+  the Santa car, the GPU with every extra.
+
 ### The server
 
 * Any static host that answers range requests (`Accept-Ranges: bytes`, `206`), serves
@@ -235,10 +260,12 @@ directories is gone too: the manifest carries those directory entries (197 of 31
 4. **Both renderers**: the software rasteriser, as on the handhelds, and the GPU renderer on
    WebGL 2 (built after W4: "The GPU renderer" below). "auto" takes the GPU where the browser's
    WebGL runs on a real one, the rasteriser where it is a GL in software (SwiftShader) or missing.
-   The ray-traced photo stays an option but is not part of "auto" there: 3.8 s on one thread
-   (3.2 s natively on one), against a fraction of a second on a PC's cores.
-5. **The data from the server** as in section 2: the original `data1.cab`, a manifest, 16 KB blocks,
-   the start first, the rest in the background, kept in the browser.
+   With the GPU "auto" takes every extra, the ray-traced photo too (2026-11-08: the browser
+   version serves the newest with everything): 3.8 s on one thread (3.2 s natively on one)
+   against a fraction of a second on a PC's cores, its passes shown as they come.
+5. **The data from the server** as in section 2: the original `data1.cab` and `updates.cab` with
+   the official updates' files (the newest version), a manifest, 16 KB blocks, the start first,
+   the rest in the background, kept in the browser.
 6. **The game on the project's web page, the data on a host of its own** (changed 2026-11-07, the
    project going browser first; it was a separate domain for all three): the page and the engine
    under `play/` of GitHub Pages, built from main by its deploy, and started right in the home
@@ -442,8 +469,8 @@ Done after W4 (2026-11-07; W5's "WebGL 2 GPU renderer"), checked in headless Chr
   Renderer: Apple M1 Pro...)" takes the GPU, "...SwiftShader..." the rasteriser. Firefox masks the
   name ("Apple M1, or similar") and Safari gives "Apple GPU", hence the first sign.
   `--debugflags graphics` says which and why.
-* **The ray-traced photo**, when chosen, gives the browser its turn after each pass
-  (`Platform::delay(0)`), so the passes show and the page does not hang.
+* **The ray-traced photo** (part of "auto" with the GPU) gives the browser its turn after each
+  pass (`Platform::delay(0)`), so the passes show and the page does not hang.
 * **Speed** (headless Chrome on the M1 Pro, the bench's `perf` lines, ms a 3D view):
 
   | Scene | software rasteriser | GPU: 4x MSAA, anisotropic, enhanced lighting | GPU with an RGB565 frame |
@@ -509,9 +536,9 @@ Done (W4, 2026-11-07), as far as it goes without the domain:
 
 Left, waiting for the data host (section 6):
 
-* `data1.cab` with its manifest (made by `tools/web_manifest.py`, as BUILDING.md tells) on the
-  data host, with CORS for the project page's origin, once, by hand, and its URL in the
-  repository variable `GHG_WEB_DATA_URL`. Until then `play/` says the data is not there.
+* `data1.cab`, `updates.cab` and the manifest (made by `tools/web_manifest.py`, as BUILDING.md
+  tells) on the data host, with CORS for the project page's origin, once, by hand, and its URL in
+  the repository variable `GHG_WEB_DATA_URL`. Until then `play/` says the data is not there.
 
 ## 5. Phases
 
@@ -526,8 +553,9 @@ Left, waiting for the data host (section 6):
 
 ## 6. To decide
 
-* **The data host**: an object store for the 28 MB cabinet and its manifest (Cloudflare R2 with a
-  subdomain, CORS for the project page's origin: `r2-cors.json`), or a small server of its own.
+* **The data host**: an object store for the 28 MB cabinet, the 24 MB `updates.cab` and the
+  manifest (Cloudflare R2 with a subdomain, CORS for the project page's origin: `r2-cors.json`),
+  or a small server of its own.
   The page and the engine are on the project's web page now (decision 6).
 * **Saving when the tab goes away** (decision 8): built (W2) as recommended. It behaves like
   closing the window, which the original only does at the end; without it a phone loses the

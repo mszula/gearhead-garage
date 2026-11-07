@@ -113,16 +113,19 @@ saves (`saves.js`), a service worker for playing offline (`sw.js`) and a web man
 project page's icons.
 Play starts the game, `?args=...` adds options (`?args=-CarID%204` starts in the workshop).
 
-The game data comes from the CD's `data1.cab`, unchanged, and a manifest that tells where each
-file's pieces are and in which order to fetch them (docs/WEB.md). The manifest is made from the
-cabinet and the read logs of a batch run with `--read-log` on an installed game, the campaign's
-first; the page finds both under `data/` (`tools/web_serve.py` serves `work/web-data` there, with
-range requests, and can be slow on purpose):
+The game data is the newest version: the CD's `data1.cab`, unchanged, and `updates.cab` with the
+files of every official update (Service Pack 1's data, the 2002 `ghg.exe`, the Santa car), with a
+manifest that tells where each file's pieces are and in which order to fetch them (docs/WEB.md).
+`tools/latest_game.sh` applies the updates (`work/updates`, docs/re/UPDATES.md) to the installed
+CD game; the manifest is made from the cabinet, that game and the read logs of a batch run on it
+with `--read-log`, the campaign's first; the page finds them under `data/` (`tools/web_serve.py`
+serves `work/web-data` there, with range requests, and can be slow on purpose):
 
 ```bash
-GHG_ARGS=--read-log tests/run_all.sh --campaign
-tools/web_manifest.py work/iso/data1.cab work/web-data/data1.manifest runs/<campaign>/log.txt runs/<other runs>/log.txt ...
-ln -s ../iso/data1.cab work/web-data/data1.cab
+tools/latest_game.sh                        # work/game/Everything + the updates -> work/game/Latest
+GHG_DATA=work/game/Latest GHG_ARGS=--read-log tests/run_all.sh --campaign
+tools/web_manifest.py work/iso/data1.cab work/web-data/data1.manifest --game work/game/Latest runs/<campaign>/log.txt runs/<other runs>/log.txt ...
+ln -s ../iso/data1.cab work/web-data/data1.cab   # (updates.cab is written next to the manifest)
 tools/web_serve.py                          # http://localhost:8643/
 tools/web_serve.py --rate 1250 --latency 60 --fail 0.05   # 10 Mbit/s, a lost request in 20
 tools/web_serve.py --port 8646 --root work/web-data --cors # a data domain for a page served elsewhere
@@ -133,7 +136,8 @@ The saves and the settings stay in the browser (IndexedDB, `web/saves.js`): the 
 exports them as a zip of the PC version's files and imports one, or `.mek` files.
 
 `--web-data work/web-data/data1.manifest` makes the native build read its data the same way (the
-cabinet next to the manifest), and `GHG_WEB_DATA=<manifest> tools/web_tests.sh ...` the Node one.
+cabinet's files next to the manifest; with `GHG_DATA=/data` for the test scripts, whose `--data`
+would win), and `GHG_WEB_DATA=<manifest> tools/web_tests.sh ...` the Node one.
 Without a manifest, a build with `-DGHG_WEB_DATA=/path/to/the/installed/game` packs that game into
 `gearhead-garage.data` next to the page instead: for local tests only, never to be published.
 

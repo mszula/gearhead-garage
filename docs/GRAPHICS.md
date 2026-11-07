@@ -15,8 +15,8 @@ each on its own, and the renderer can be the GPU:
 
 `auto`, the default of each, is the most the machine does well: when the views can be drawn on a
 GPU worth it (a working GL context that is not a GL in software such as Mesa's llvmpipe), the GPU
-with 4x MSAA, anisotropic textures, enhanced lighting and ray-traced photos (where the ray tracer
-has threads: not in the browser, where a photo takes 4 s); otherwise the software
+with 4x MSAA, anisotropic textures, enhanced lighting and ray-traced photos (in a browser too,
+where a photo takes about 4 s on one thread, its passes shown as they come); otherwise the software
 rasteriser with the original's look, as on the handhelds and the Miyoo Mini, whose builds have no GPU
 renderer. Automated runs (a `--script`) always take the original's look for `auto`: the test
 scripts stay the same on every machine. `photo_samples` (default 16) sets the samples a pixel of a
