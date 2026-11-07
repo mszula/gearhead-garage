@@ -9,7 +9,7 @@ habits, and the release.
 
 **Recommendation**: Emscripten with SDL2 (its port), **Asyncify** for the game's loops, **one
 thread**, the **software rasteriser only**; the original **`data1.cab` unchanged** on the server
-with a small **manifest** next to it, read with HTTP range requests in 64 KB blocks, kept in the
+with a small **manifest** next to it, read with HTTP range requests in 16 KB blocks, kept in the
 browser's storage; the page and the data on one origin of a **separate domain** (not GitHub Pages).
 No server code, no special HTTP headers.
 
@@ -96,40 +96,64 @@ need 4.2 MB and the sign-in screen 5.8 MB.
 
 ### The design
 
+Built in W1 (2026-11-07): `tools/web_manifest.py`, `src/platform/web_data.cpp` (with
+`web_page.cpp`, its bridge to the page), `web/data.js`, `tools/web_serve.py`.
+
 * **The server keeps `data1.cab` as it is** (byte for byte the CD's file, checked by its SHA-256)
-  and `data1.manifest.json` next to it. Nothing else of the game is there, and nothing is
-  repacked. Both live under a path with the cabinet's hash in it, cached for good.
-* **The manifest** is made by a tool of this repository (`tools/web_manifest.py`) from the
-  cabinet and a read log of the game, and lives next to the cabinet on the data domain. It holds
-  no pictures or sounds: the cabinet's size and hash, the file table (name, directory, offset, the
-  chunk sizes), the SHA-256 of each 64 KB block, the archives' directory entries (so that opening
-  an archive fetches nothing: 1.0 MB less before the sign-in screen), and the **orders of first
-  use**: the blocks of the start in the order the game reads them, then those of each screen and
-  of the jobs in the campaign's order. About 100 KB compressed.
-* **Blocks of 64 KB** of the cabinet are the unit of fetching and of caching (the 21.7 MB used are
-  about 340 of them): consecutive blocks go in one range request, identical ranges for every
-  player (good for a CDN cache), and a chunk that straddles two blocks just needs both.
-* **The engine sees an installed game**: the web platform's file layer shows `Data\Gfx24.dat`,
-  `Data\Cars\*.car` and the rest as files (listings from the manifest's file table), and a read of
-  a byte range inflates the chunks under it (the port's `inflateRawFlushed`). The engine itself
-  keeps its installed-game path and is not changed for this.
-* **Three queues** in the page's data loader, at most 4 to 6 requests at a time:
-  1. *The start*: from the first moment, the start's blocks in the game's reading order. The game
-     starts at once and waits only where it gets ahead of the stream; the original's own progress
-     bar then shows real progress.
-  2. *A miss*: a read of a block not there yet (Asyncify lets the C++ read wait on a `fetch`)
-     goes before everything else; after 150 ms the page shows a small "Loading" sign over the
-     picture.
-  3. *The background*: the rest in the order of first use (the next screens, the jobs' sounds),
-     paused while the game waits for a miss, off when the browser asks to save data
-     (`navigator.connection.saveData`) or the player turns it off; then only the start and the
-     misses are fetched.
-* **The browser keeps every block it got** (IndexedDB, keyed by the cabinet's hash and the block),
-  checked against the manifest's hashes, and asks for persistent storage. A second visit fetches
-  nothing; a new cabinet hash (another CD) starts a new cache. The engine's chunks are inflated in
-  memory as read (all the used data is 22 MB unpacked, which fits).
-* **Fallback**: the same loader reads blocks from a `data1.cab` the player chooses
+  and `data1.manifest` next to it. Nothing else of the game is there, and nothing is repacked.
+  Both should live under a path with the cabinet's hash in it, cached for good.
+* **The manifest** is made by `tools/web_manifest.py` from the cabinet and the read logs of the
+  campaign and the test scripts (`--read-log`); it lives next to the cabinet. It is binary, read
+  by both the engine and the page, and holds no pictures or sounds: the cabinet's size and hash,
+  the SHA-256 of every block, the file table of the 30 files the game reads (path, size, the
+  cabinet offset and the size of each chunk), the cLib archives' banners and directory entries
+  (so that opening an archive fetches nothing), and the **orders of first use**: the start's
+  blocks in the order the campaign reads them up to the sign-in screen, then every other block of
+  the needed files in the order the campaign and the scripts first read them. 130 KB (123 KB
+  gzipped).
+* **Blocks of 16 KB** of the cabinet are the unit of fetching, checking and caching (1362 of
+  them for the 21.7 MB used). 64 KB blocks would make the start 7.1 MB instead of 6.0 (the
+  members the start reads lie apart, and every one rounds up to whole blocks) for a 40 KB smaller
+  manifest. Consecutive blocks go in one range request of up to 512 KB.
+* **The engine sees an installed game**: `--web-data MANIFEST` mounts the files at `/data`
+  (`Platform::mountVirtualFiles`, under the file layer's host functions), so the data detection,
+  the archives and the listings run as on a PC. A read inflates only the chunks under it (the
+  port's `inflateRawFlushed`) and keeps them; the engine itself is not changed for this. Outside
+  the browser the same layer reads the cabinet next to the manifest, which lets every test script
+  run through it, natively and in Node.
+* **The queues** of the page's loader, at most 4 requests at a time:
+  1. *A miss*: the game reads a block that is not there; the read waits for it (Asyncify), its
+     request goes first and takes the needed blocks after it along; after 150 ms the page shows
+     a "Loading" sign over the picture.
+  2. *The start*: from the page's first moment, the start's blocks in the game's reading order.
+     The player can press Play at once: the game waits only where it gets ahead of the stream.
+  3. *The background*: everything else the game may read, in the order of first use. It waits
+     while any start or miss block is wanted, so as not to share the line, and stays off when
+     the browser asks to save data (`navigator.connection.saveData`).
+* **Retries and checks**: a failed request is tried again 4 times (0.5, 1, 2, 4 s later); every
+  block is checked against its SHA-256; a server that ignores ranges sends the whole cabinet once,
+  and it is all kept.
+* **The browser keeps every block** (IndexedDB, keyed by the cabinet's hash and the block) and
+  asks for persistent storage at Play. A later visit fetches nothing and reads the start's blocks
+  in one transaction before the player presses Play; another cabinet (hash) gets a cache of its
+  own. Without IndexedDB (a private window) the blocks come from the network every time.
+* **Fallback** (not built yet): the same loader reading a `data1.cab` the player chooses
   (`File.slice` instead of `fetch`), for when the data domain is down or gone.
+
+### Measured in the browser
+
+Chrome, `tools/web_serve.py` on this machine, a fresh profile (nothing kept), Play pressed as soon
+as it can be:
+
+| Line | To the sign-in screen after Play | Everything the game reads |
+| --- | --- | --- |
+| local, unthrottled | under 2 s | a few seconds |
+| 10 Mbit/s, 60 ms per request, 5 % of requests failing | 5.7 s (the game waited 4.0 s for data in 20 waits) | 18 s after Play |
+| a later visit (all kept) | 1.8 s, nothing fetched | |
+
+1.5 s of each of these is the Mekada logo, which the original shows that long. Straight into the
+workshop (`-CarID 4`) on the slow line: 7.9 s, the workshop's pictures and the car fetched as
+misses. The start's 382 blocks alone took 6.2 s on that line from the page's load.
 
 ### First visit (bandwidth only, the engine's ~0.6 MB included)
 
@@ -137,7 +161,7 @@ need 4.2 MB and the sign-in screen 5.8 MB.
 | --- | --- | --- | --- |
 | like the original: 15.4 MB | 13 s | 2.6 s | 0.6 s |
 | with E1 and E2: 6.8 MB | 5.9 s | 1.2 s | 0.3 s |
-| and the directories in the manifest: 5.8 MB | 5.1 s | 1.0 s | 0.3 s |
+| and the directories in the manifest (built): 6.0 MB in 16 KB blocks | 5.3 s | 1.1 s | 0.3 s |
 
 Every later visit: nothing from the server. The loading screen and its music come within the
 first 3.4 MB, so even on a slow line the player sees and hears the game start at once.
@@ -164,9 +188,8 @@ skill 3, the same `.mek` byte for byte). The native start (to a script's first c
   areas, the auction block) now appear when those screens are first shown, or not at all.
 
 What is left before the sign-in screen is the splash screens and their music, the sign-in screen,
-the dialogs, the jobs and decals, and 1.0 MB of chunks read only to walk the archives'
-directories. The manifest can carry those directory entries (197 entries of 316 bytes) so that
-opening the archives fetches nothing; that belongs to W1.
+the dialogs, the jobs and decals. The 1.0 MB of chunks read only to walk the archives'
+directories is gone too: the manifest carries those directory entries (197 of 316 bytes).
 
 ### The server
 
@@ -201,7 +224,7 @@ opening the archives fetches nothing; that belongs to W1.
    undefined) keeps the rasteriser and the ray tracer on one thread; the unit tests pass so too.
 4. **The software rasteriser only**, like the handhelds: the original's look, "auto" settings
    resolve to it. The ray-traced photo stays an option (slower on one thread; to measure).
-5. **The data from the server** as in section 2: the original `data1.cab`, a manifest, 64 KB blocks,
+5. **The data from the server** as in section 2: the original `data1.cab`, a manifest, 16 KB blocks,
    the start first, the rest in the background, kept in the browser.
 6. **A separate domain** for the page, the engine and the data; the project's web page (GitHub
    Pages) links to it.
@@ -253,9 +276,12 @@ Left for the next phases:
 
 * Its own HTML, in the look of `site/` (the game's screens, the ochre plates): a start screen with
   "Play" (the click the browser needs before it allows sound and full screen) while the start's
-  blocks already download, with the progress in bytes; on later visits it is all there.
-* The data loader of section 2: the three queues, the IndexedDB cache, the hash checks, a "Loading" sign
-  for misses, a setting to fetch only what is played; and the fallback "use my own data1.cab".
+  blocks already download, with the progress in bytes; on later visits it is all there. The
+  development page (`web/index.html`) already does this plainly: the manifest from `data/` (or
+  `?data=`), the progress under Play, the "Loading" sign.
+* The data loader of section 2 is there (`web/data.js`); left: a setting to fetch only what is
+  played (now only the browser's save-data hint), "forget the downloaded game" (`clear()` exists),
+  and the fallback "use my own data1.cab".
 * The canvas fills the window at 4:3 with black bars; device pixel ratio for sharp pixels; the
   scaling setting (sharp, integer, smooth) as before.
 * A small bar outside the picture: full screen, pause (the pause menu), sound, saves (export,
@@ -286,13 +312,18 @@ Left for the next phases:
 
 ### Tests
 
-* The unit tests in Node (`web-node`), in CI; also the manifest's chunk arithmetic and the
-  block cache (no game data needed: a small cabinet made in the test).
+* The unit tests in Node (`web-node`), in CI, among them those of `WebData` (a small cabinet made
+  in the test, overlays, reads across chunks, the mount); `tests/web/data_test.js`, the page's
+  loader in Node with a made-up cabinet and a fetch that answers ranges, the whole file, fails now
+  and then or sends a wrong block, and the start before the background. Neither needs the game's
+  data.
 * `tools/web_tests.sh`: the script batch with the WebAssembly null build in Node, compared with the
   native batch by `tests/compare_batches.py` (needs the game's data, so local only, like the
-  native batch).
-* The data loader against a local server that throttles and drops requests: the game must reach
-  the same pictures, only later.
+  native batch); with `GHG_WEB_DATA=<manifest>` it reads the data from the cabinet as the browser
+  does. Both (and `--web-data` with the native build) give the native batch's pictures, the
+  campaign included (W1: 31 of 31 natively, 30 of 31 in Node, the GPU renderer's menu line).
+* The page against `tools/web_serve.py --rate 1250 --latency 60 --fail 0.05` (10 Mbit/s, a lost
+  request in 20): the game reaches the same screens, only later (section 2, "Measured").
 * A browser smoke test without the data: `--hello --smoke N` in headless Chrome in CI.
 * By hand before a release: Chrome, Firefox and Safari on a desktop; Chrome on Android, Safari on
   an iPhone or iPad; a slow line (the browser's throttling); one game controller.
@@ -310,7 +341,7 @@ Left for the next phases:
 | Phase | Scope | Done when |
 | --- | --- | --- |
 | W0. Build | preset `web`, link options, one thread by default, the `#ifdef`s, the Node targets, the read log | the preset builds; unit tests and the script batch in Node match the PC (but the GPU line): **done 2026-11-07** |
-| W1. Data from the server | `web_data.cpp`, the manifest tool, the loader with its queues and cache, a local range server | on a throttled line the game starts at once, plays the same, and a second visit fetches nothing |
+| W1. Data from the server | `web_data.cpp`, the manifest tool, the loader with its queues and cache, a local range server | on a throttled line the game starts at once, plays the same, and a second visit fetches nothing: **done 2026-11-07** |
 | W2. Saves | IDBFS, writing back after saves, saving when the tab goes away, export/import, Exit | the saves survive a reload and a killed tab; an exported save loads in the PC build |
 | W3. Browsers and devices | frame pacing, keys and full screen, touch, pads, sound, PWA, the cost of a frame | the game plays through with a mouse in Chrome, Firefox and Safari, with touch on Android and iOS |
 | W4. Release | the domain and its host, CI, the deploy, the project page's link | a `v*` tag gives the browser version, deployed to the domain |

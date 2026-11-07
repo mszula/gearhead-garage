@@ -103,16 +103,32 @@ newer for its scripts (macOS's own is 3.9):
 brew install emscripten
 export EMSDK_PYTHON=/opt/homebrew/bin/python3.14
 export EMSCRIPTEN_ROOT=$(em-config EMSCRIPTEN_ROOT)
-cmake --preset web -DGHG_WEB_DATA=/path/to/the/installed/game
+cmake --preset web
 cmake --build build/web --target gearhead-garage
-python3 -m http.server --directory build/web 8643   # then http://localhost:8643/
 ```
 
 `build/web` gets `gearhead-garage.js` and `.wasm` (the game, with Asyncify for its loops and one
-thread) and `index.html`, the development page (`web/index.html`): Play starts the game, `?args=...`
-adds options (`?args=-CarID%204` starts in the workshop). Until the browser version fetches the
-CD's `data1.cab` from its server, `GHG_WEB_DATA` packs an installed game into
-`gearhead-garage.data` next to the page: for local tests only, never to be published.
+thread), `index.html`, the development page (`web/index.html`), and `data.js`, its data loader.
+Play starts the game, `?args=...` adds options (`?args=-CarID%204` starts in the workshop).
+
+The game data comes from the CD's `data1.cab`, unchanged, and a manifest that tells where each
+file's pieces are and in which order to fetch them (docs/WEB.md). The manifest is made from the
+cabinet and the read logs of a batch run with `--read-log` on an installed game, the campaign's
+first; the page finds both under `data/` (`tools/web_serve.py` serves `work/web-data` there, with
+range requests, and can be slow on purpose):
+
+```bash
+GHG_ARGS=--read-log tests/run_all.sh --campaign
+tools/web_manifest.py work/iso/data1.cab work/web-data/data1.manifest runs/<campaign>/log.txt runs/<other runs>/log.txt ...
+ln -s ../iso/data1.cab work/web-data/data1.cab
+tools/web_serve.py                          # http://localhost:8643/
+tools/web_serve.py --rate 1250 --latency 60 --fail 0.05   # 10 Mbit/s, a lost request in 20
+```
+
+`--web-data work/web-data/data1.manifest` makes the native build read its data the same way (the
+cabinet next to the manifest), and `GHG_WEB_DATA=<manifest> tools/web_tests.sh ...` the Node one.
+Without a manifest, a build with `-DGHG_WEB_DATA=/path/to/the/installed/game` packs that game into
+`gearhead-garage.data` next to the page instead: for local tests only, never to be published.
 
 The `web-node` preset builds the null platform and the unit tests for Node instead, and
 `tools/web_tests.sh` runs them against a native batch (the same pictures, only the GPU renderer's

@@ -45,7 +45,7 @@ What the port is for, the decisions it rests on, its phases, and what is left.
 | prepared | PS Vita | VitaSDK + SDL2 | preset only (no VitaSDK here) |
 | prepared | Nintendo Switch (homebrew) | devkitPro / libnx + SDL2 | preset only (no devkitPro here) |
 | prepared | Miyoo Mini / Mini Plus (OnionOS) | Docker, Miyoo toolchain, SDL 1.2 | package; runs under ARMv7 emulation; not tried on a device |
-| maybe | a browser (its own domain, with the data) | Emscripten + SDL2, Asyncify (presets `web`, `web-node`) | builds and plays in Chrome with local data; tests pass in Node; plan in [WEB.md](WEB.md) |
+| maybe | a browser (its own domain, with the data) | Emscripten + SDL2, Asyncify (presets `web`, `web-node`) | plays in Chrome with the data fetched from the CD's cabinet as it is read; tests pass in Node; plan in [WEB.md](WEB.md) |
 
 The game is 640×480 (4:3): integer scaling where it fits, otherwise smooth scaling with black bars.
 The 3D views take only part of the screen (the car view 380×257, the scenes about 500×190), so the
