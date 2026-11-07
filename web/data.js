@@ -23,6 +23,7 @@ class GhgData {
 		this.order = 0;
 		this.waiting = 0;
 		this.startDone = 0;
+		this.held = false;         // the page frozen in the back-forward cache: nothing kept meanwhile
 		this.background = !(navigator.connection && navigator.connection.saveData);
 		this.retryDelay = 500; // ms before the first retry of a failed request, doubled for each next
 	}
@@ -312,7 +313,7 @@ class GhgData {
 
 	got(index, block, fetched) {
 		this.blocks.set(index, block);
-		if (fetched && this.db) {
+		if (fetched && this.db && !this.held) {
 			try {
 				this.store('readwrite').put(block.buffer.byteLength === block.length ? block.buffer : block.slice().buffer,
 				                            [this.cabKey, index]);

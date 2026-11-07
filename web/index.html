@@ -75,7 +75,21 @@ const args = (params.get('args') || '').split(' ').filter(Boolean);
 const dataUrl = params.get('data') || document.querySelector('meta[name="ghg-data"]').content || 'data/';
 const mb = n => (n / 1048576).toFixed(1);
 let runtimeReady = false, dataReady = false, manifest = null, waitTimer = 0, saves = null, playing = false;
-let stopped = false, fullscreen = false;
+let stopped = false, fullscreen = false, frozen = false;
+
+// The page's IndexedDB transactions still open (the saves, the blocks of data being kept), which a
+// page going into the back-forward cache aborts (see pagehide below)
+const transactions = new Set();
+if (window.IDBDatabase) {
+	const transaction = IDBDatabase.prototype.transaction;
+	IDBDatabase.prototype.transaction = function (...a) {
+		const t = transaction.apply(this, a);
+		transactions.add(t);
+		t.addEventListener('complete', () => transactions.delete(t));
+		t.addEventListener('abort', () => transactions.delete(t));
+		return t;
+	};
+}
 
 /** The start screen with @p message instead of Play (the first reason stays) */
 function stop(message) {
@@ -164,7 +178,7 @@ document.addEventListener('fullscreenchange', () => {
 // Hidden (the tab closed or put behind another, a phone's other app): the game saves what closing
 // its window saves, and the saves are written back now, as the page may not come back
 function hidden() {
-	if (!saves)
+	if (!saves || frozen)
 		return;
 	if (playing)
 		Module._ghg_page_hidden();
@@ -174,7 +188,39 @@ document.addEventListener('visibilitychange', () => {
 	if (document.visibilityState === 'hidden')
 		hidden();
 });
-window.addEventListener('pagehide', hidden);
+// Left for another page, Safari keeps this one in its back-forward cache, frozen when the next page
+// comes, a moment after pagehide (and after a visibilitychange it sends later than other browsers): a
+// transaction open there would hold IndexedDB, and the game's next page would wait for its saves
+// forever. So a page going into that cache aborts its transactions and starts none (a write frozen
+// there would never end anyway), and writes the saves back if it comes back
+window.addEventListener('pagehide', e => {
+	if (!e.persisted) {
+		hidden();
+		return;
+	}
+	frozen = true;
+	if (saves)
+		saves.hold();
+	if (Module.ghgData)
+		Module.ghgData.held = true;
+	for (const t of transactions) {
+		try {
+			t.abort();
+		} catch (err) {
+			// finished in the meantime
+		}
+	}
+	transactions.clear();
+});
+window.addEventListener('pageshow', e => {
+	if (!e.persisted)
+		return;
+	frozen = false;
+	if (Module.ghgData)
+		Module.ghgData.held = false;
+	if (saves)
+		saves.release();
+});
 
 exportButton.addEventListener('click', () => {
 	const zip = saves.exportZip();

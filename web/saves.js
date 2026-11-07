@@ -14,6 +14,7 @@ class GhgSaves {
 		this.syncing = null;
 		this.again = false;
 		this.timer = 0;
+		this.held = false;
 	}
 
 	/** Mounts the folder and reads what IndexedDB keeps of it */
@@ -40,6 +41,8 @@ class GhgSaves {
 
 	/** Writes the folder back to IndexedDB; one write at a time, and a change during one is written after it */
 	sync() {
+		if (this.held)
+			return Promise.resolve();
 		if (this.syncing) {
 			this.again = true;
 			return this.syncing;
@@ -56,6 +59,20 @@ class GhgSaves {
 			}
 		});
 		return this.syncing;
+	}
+
+	/**
+	 * No writes while the page is frozen in the back-forward cache (an unfinished one would hold
+	 * IndexedDB from the game's next page); release() writes what changed meanwhile
+	 */
+	hold() {
+		this.held = true;
+		clearTimeout(this.timer);
+	}
+
+	release() {
+		this.held = false;
+		return this.sync();
 	}
 
 	/** After a change: written back shortly (several files at once are one write) */
