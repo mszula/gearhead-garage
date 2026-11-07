@@ -17,6 +17,7 @@
 #include "game/snapshot.h"
 #include "game/sound.h"
 #include "platform/fs.h"
+#include "platform/platform.h"
 #include "render/raytracer.h"
 
 namespace Gearhead {
@@ -158,6 +159,8 @@ Surface *CameraTool::rayTracePicture(const Vec3 &clearColour) {
 			showPicture(picture);
 			gfx->present();
 		}
+		// A browser's turn (it shows the passes and does not hang); elsewhere a yield at most
+		Platform::delay(0);
 		return true;
 	});
 	debugC(1, kDebugGame, "Ray-traced photo: %d triangles, %d samples a pixel, %.2f s", (int)scene.triangles.size(), passes,

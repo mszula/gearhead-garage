@@ -834,14 +834,18 @@ bool GLES2Device::Impl::init(void *(*getProc)(const char *), Api a) {
 	gl.BindFramebuffer(FRAMEBUFFER, fbo);
 	gl.GenRenderbuffers(1, &colourRb);
 	gl.GenRenderbuffers(1, &depthRb);
-	depth24 = !es || hasExtension(ext, "GL_OES_depth24");
+	// (OpenGL ES 3.0, WebGL 2 too, has them without the extensions of ES 2.0)
+	depth24 = !es || version >= 30 || hasExtension(ext, "GL_OES_depth24");
 	gl.BindRenderbuffer(RENDERBUFFER, depthRb);
 	gl.RenderbufferStorage(RENDERBUFFER, depth24 ? DEPTH_COMPONENT24 : DEPTH_COMPONENT16, w, h);
 	gl.FramebufferRenderbuffer(FRAMEBUFFER, DEPTH_ATTACHMENT, RENDERBUFFER, depthRb);
-	const GLenum formats[2] = { RGB565, RGBA8 };
+	// A browser the other way round: WebGL reads RGBA8 straight and RGB565 slowly (Chrome on ANGLE
+	// converts it pixel by pixel: 4-6 ms a view against 1-1.7 ms on an M1, docs/WEB.md)
+	const bool webgl = std::strstr(versionString, "WebGL") != nullptr;
+	const GLenum formats[2] = { webgl ? RGBA8 : RGB565, webgl ? RGB565 : RGBA8 };
 	bool complete = false;
 	for (int i = 0; i < 2 && !complete; i++) {
-		if (formats[i] == RGBA8 && es && !hasExtension(ext, "GL_OES_rgb8_rgba8") && !hasExtension(ext, "GL_ARM_rgba8"))
+		if (formats[i] == RGBA8 && es && version < 30 && !hasExtension(ext, "GL_OES_rgb8_rgba8") && !hasExtension(ext, "GL_ARM_rgba8"))
 			continue;
 		clearErrors();
 		gl.BindRenderbuffer(RENDERBUFFER, colourRb);

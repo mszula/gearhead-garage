@@ -155,8 +155,9 @@ std::string Renderer3D::applySettings() {
 				debugC(1, kDebugGraphics, "renderer=auto: no GPU (%s), the software rasteriser draws", why.c_str());
 		}
 #ifdef GHG_GLES2
-		if (_gpu && renderer < 0 && softwareGL(_gpu->device.describe())) {
-			debugC(1, kDebugGraphics, "renderer=auto: %s is a GL in software, the rasteriser draws", _gpu->device.describe().c_str());
+		if (_gpu && renderer < 0 && softwareGL(_gpu->device.describe() + "; " + _gpu->context->hardware())) {
+			debugC(1, kDebugGraphics, "renderer=auto: %s (%s) is a GL in software, the rasteriser draws",
+			       _gpu->device.describe().c_str(), _gpu->context->hardware().c_str());
 			_gpu.reset();
 		}
 #endif
@@ -178,7 +179,8 @@ std::string Renderer3D::applySettings() {
 		                                                                    : GraphicsOptions::kAAOff;
 		_options.textureFilter = d.textureFilter();
 		_options.enhancedLighting = _gpuWanted.enhancedLighting && d.canLight();
-		debugC(1, kDebugGraphics, "3D views on the GPU: %s", d.describe().c_str());
+		debugC(1, kDebugGraphics, "3D views on the GPU: %s%s%s", d.describe().c_str(), _gpu->context->hardware().empty() ? "" : "; ",
+		       _gpu->context->hardware().c_str());
 	}
 #endif
 	if (!gpu) {
@@ -190,7 +192,8 @@ std::string Renderer3D::applySettings() {
 		_options.antialiasing = aa <= 0 ? GraphicsOptions::kAAOff : GraphicsOptions::kAASupersample;
 		_options.textureFilter = filter <= 0 ? Render::kFilterOriginal : Render::kFilterTrilinear;
 	}
-	_options.raytracedPhotos = photo == 1 || (photo < 0 && gpu);
+	// (A ray-traced photo takes about 4 s on one thread: "auto" only where it can use the cores)
+	_options.raytracedPhotos = photo == 1 || (photo < 0 && gpu && Core::kThreads);
 	_raster.setSupersample(!gpu && _options.antialiasing != GraphicsOptions::kAAOff ? 2 : 1);
 	_raster.setTextureFilter(gpu ? Render::kFilterOriginal : _options.textureFilter);
 	debugC(1, kDebugGraphics, "Graphics: %s, %s, %s textures, %s lighting, %s photos", gpu ? "GPU" : "software rasteriser",
