@@ -66,6 +66,16 @@ public:
 	/** parse() plus a check of the root id and VERSION == 1 */
 	static TLVChunk *parseFile(SeekableReadStream &stream, uint rootId);
 
+	/**
+	 * The children @p ids of the list @p listId under the root, as parseFile() and find()
+	 * give them (the first list, the first child of each id), reading only the chunk
+	 * headers on the way and stopping when all are found: a car's name without its 3D
+	 * data. Returns that list with only those children (without their own children), or
+	 * nullptr where parseFile() finds no valid root, or there is no such list. Unlike
+	 * parseFile(), it does not notice a file broken after the part it reads.
+	 */
+	static TLVChunk *parseHeader(SeekableReadStream &stream, uint rootId, uint listId, const std::vector<uint> &ids);
+
 private:
 	static bool parseRange(SeekableReadStream &stream, uint32 end, std::vector<TLVChunk *> &out, int depth);
 };

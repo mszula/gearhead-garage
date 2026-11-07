@@ -121,6 +121,82 @@ TLVChunk *TLVReader::parseFile(SeekableReadStream &stream, uint rootId) {
 	return root;
 }
 
+TLVChunk *TLVReader::parseHeader(SeekableReadStream &stream, uint rootId, uint listId, const std::vector<uint> &ids) {
+	const int64 fileSize = stream.size();
+	if (fileSize < 8 || !stream.seek(0))
+		return nullptr;
+	const TLVChunk root(stream.readUint32LE());
+	const uint32 rootSize = stream.readUint32LE();
+	if (root.id() != rootId || !root.isList() || (int64)rootSize > fileSize - 8)
+		return nullptr;
+	// The root's children until VERSION and the list are found (getInt and find take the first)
+	const uint32 rootEnd = 8 + rootSize;
+	int32 version = -1;
+	bool versionFound = false;
+	TLVChunk *list = nullptr;
+	uint32 listBody = 0, listEnd = 0;
+	uint32 pos = 8;
+	while (pos + 8 <= rootEnd && (!versionFound || !list)) {
+		stream.seek(pos);
+		const uint32 tag = stream.readUint32LE();
+		const uint32 size = stream.readUint32LE();
+		const uint32 body = pos + 8;
+		if (size > rootEnd - body) {
+			delete list;
+			return nullptr;
+		}
+		const TLVChunk c(tag);
+		if (!versionFound && c.id() == kTag_VERSION) {
+			versionFound = true;
+			byte b[4];
+			version = !c.isList() && size >= 4 && stream.read(b, 4) == 4 ? (int32)readLE32(b) : 0;
+		} else if (!list && c.id() == listId) {
+			list = new TLVChunk(tag);
+			listBody = body;
+			listEnd = body + size;
+		}
+		pos = body + size;
+	}
+	if (version != 1 || !list) {
+		delete list;
+		return nullptr;
+	}
+	if (!list->isList())
+		return list;
+	// The list's children until each of @p ids is found
+	std::vector<bool> found(ids.size(), false);
+	size_t left = ids.size();
+	pos = listBody;
+	while (left && pos + 8 <= listEnd) {
+		stream.seek(pos);
+		const uint32 tag = stream.readUint32LE();
+		const uint32 size = stream.readUint32LE();
+		const uint32 body = pos + 8;
+		if (size > listEnd - body) {
+			delete list;
+			return nullptr;
+		}
+		for (size_t i = 0; i < ids.size(); i++) {
+			if (found[i] || ids[i] != (tag & 0x0FFFFFFF))
+				continue;
+			found[i] = true;
+			left--;
+			TLVChunk *c = new TLVChunk(tag);
+			list->_children.push_back(c);
+			if (!c->isList()) {
+				c->_data.resize(size);
+				if (size && stream.read(c->_data.data(), size) != size) {
+					delete list;
+					return nullptr;
+				}
+			}
+			break;
+		}
+		pos = body + size;
+	}
+	return list;
+}
+
 void TLVWriter::put32(uint32 v) {
 	byte b[4];
 	writeLE32(b, v);

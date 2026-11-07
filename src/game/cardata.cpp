@@ -223,18 +223,17 @@ bool CarModel::loadHeader(Resources &res, const std::string &path) {
 	SeekableReadStream *s = res.open(path);
 	if (!s)
 		return false;
-	TLVChunk *root = TLVReader::parseFile(*s, kTag_CARFILE);
+	// Only the three values, first in every car's CARDATA: the 3D data is read when the car is
+	// loaded (the original parses the whole file here)
+	TLVChunk *cd = TLVReader::parseHeader(*s, kTag_CARFILE, kTag_CARDATA, { kTag_CD_ID, kTag_CD_NAME, kTag_CD_MINSKILL });
 	delete s;
-	if (!root)
+	if (!cd)
 		return false;
-	const TLVChunk *cd = root->find(kTag_CARDATA);
-	if (cd) {
-		_id = cd->getInt(kTag_CD_ID, -1);
-		_name = cd->getString(kTag_CD_NAME);
-		_minSkill = cd->getInt(kTag_CD_MINSKILL);
-	}
-	delete root;
-	return cd != nullptr;
+	_id = cd->getInt(kTag_CD_ID, -1);
+	_name = cd->getString(kTag_CD_NAME);
+	_minSkill = cd->getInt(kTag_CD_MINSKILL);
+	delete cd;
+	return true;
 }
 
 Mesh3D *CarModel::readMesh(const TLVChunk &c) {

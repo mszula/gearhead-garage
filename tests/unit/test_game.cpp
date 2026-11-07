@@ -48,6 +48,59 @@ TEST(tlv_roundtrip) {
 	delete root;
 }
 
+TEST(tlv_parse_header) {
+	// A car's layout: the values first in CARDATA, the bulk after them
+	TLVWriter w;
+	w.open(kTag_CARFILE);
+	w.begin(kTag_CARDATA);
+	w.writeInt(kTag_CD_ID, 7);
+	w.writeString(kTag_CD_NAME, "Coupe");
+	w.writeInt(kTag_CD_ID, 99); // find() takes the first
+	w.begin(0x300);
+	w.writeInt(0x301, 1);
+	w.end();
+	w.writeInt(kTag_CD_MINSKILL, 2);
+	const std::vector<byte> bulk(1000, 0xAB);
+	w.writeBlob(0x302, bulk.data(), (uint32)bulk.size());
+	w.end();
+	MemoryWriteStream out;
+	CHECK(w.close(out));
+	std::vector<byte> data(out.getData(), out.getData() + out.size());
+	const std::vector<uint> ids = { kTag_CD_ID, kTag_CD_NAME, kTag_CD_MINSKILL };
+
+	MemoryReadStream full(data.data(), (uint32)data.size());
+	TLVChunk *root = TLVReader::parseFile(full, kTag_CARFILE);
+	MemoryReadStream in(data.data(), (uint32)data.size());
+	TLVChunk *head = TLVReader::parseHeader(in, kTag_CARFILE, kTag_CARDATA, ids);
+	CHECK(root != nullptr && head != nullptr);
+	if (root && head) {
+		const TLVChunk *cd = root->find(kTag_CARDATA);
+		CHECK_EQ(head->getInt(kTag_CD_ID, -1), cd->getInt(kTag_CD_ID, -1));
+		CHECK_EQ(head->getInt(kTag_CD_ID, -1), 7);
+		CHECK_EQ(head->getString(kTag_CD_NAME), std::string("Coupe"));
+		CHECK_EQ(head->getInt(kTag_CD_MINSKILL), cd->getInt(kTag_CD_MINSKILL));
+		CHECK_EQ(head->children().size(), (size_t)3);
+	}
+	delete root;
+	delete head;
+
+	// Broken after the values: parseFile() rejects the file, parseHeader() never reads that far
+	const size_t blobSize = data.size() - bulk.size() - 4;
+	data[blobSize + 3] = 0x7F;
+	MemoryReadStream broken(data.data(), (uint32)data.size());
+	CHECK(TLVReader::parseFile(broken, kTag_CARFILE) == nullptr);
+	MemoryReadStream broken2(data.data(), (uint32)data.size());
+	head = TLVReader::parseHeader(broken2, kTag_CARFILE, kTag_CARDATA, ids);
+	CHECK(head != nullptr && head->getInt(kTag_CD_MINSKILL) == 2);
+	delete head;
+
+	// No such list, another root: nothing, as loadHeader() fails on both
+	MemoryReadStream other(data.data(), (uint32)data.size());
+	CHECK(TLVReader::parseHeader(other, kTag_CARFILE, 0x555, ids) == nullptr);
+	MemoryReadStream other2(data.data(), (uint32)data.size());
+	CHECK(TLVReader::parseHeader(other2, kTag_CARDATA, kTag_CARDATA, ids) == nullptr);
+}
+
 static std::vector<std::uint8_t> wav(int bits, int channels, int rate, const std::vector<int> &samples) {
 	std::vector<std::uint8_t> d;
 	auto put = [&](const void *p, size_t n) { d.insert(d.end(), (const std::uint8_t *)p, (const std::uint8_t *)p + n); };
