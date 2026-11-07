@@ -12,6 +12,8 @@
 #include <unistd.h>
 #endif
 
+#include <memory>
+
 #include "core/stream.h"
 #include "platform/fs.h"
 
@@ -20,6 +22,26 @@ namespace Platform {
 namespace {
 
 bool g_readLog = false;
+std::string g_mountPoint;
+std::unique_ptr<VirtualFiles> g_mounted;
+
+/** The mounted tree, with @p path relative to it, if @p path is under its mount point */
+VirtualFiles *mounted(const std::string &path, std::string &rel) {
+	if (!g_mounted || path.compare(0, g_mountPoint.size(), g_mountPoint) != 0)
+		return nullptr;
+	size_t i = g_mountPoint.size();
+	if (i < path.size() && path[i] != '/' && path[i] != '\\')
+		return nullptr;
+	while (i < path.size() && (path[i] == '/' || path[i] == '\\'))
+		i++;
+	rel = path.substr(i);
+	for (char &c : rel)
+		if (c == '\\')
+			c = '/';
+	while (!rel.empty() && rel.back() == '/')
+		rel.pop_back();
+	return g_mounted.get();
+}
 
 #ifdef _WIN32
 std::wstring widen(const std::string &s) {
@@ -234,7 +256,19 @@ bool matchPattern(const char *str, const char *pattern) {
 	return !*p;
 }
 
+void mountVirtualFiles(const std::string &mountPoint, VirtualFiles *files) {
+	std::lock_guard<std::mutex> l(g_cacheLock);
+	g_mounted.reset(files);
+	g_mountPoint = mountPoint;
+	while (g_mountPoint.size() > 1 && (g_mountPoint.back() == '/' || g_mountPoint.back() == '\\'))
+		g_mountPoint.pop_back();
+	g_dirCache.clear();
+}
+
 std::vector<std::string> listDirectory(const std::string &path) {
+	std::string rel;
+	if (VirtualFiles *v = mounted(path, rel))
+		return v->list(rel);
 	std::vector<std::string> names;
 #ifdef _WIN32
 	WIN32_FIND_DATAW fd;
@@ -262,6 +296,9 @@ std::vector<std::string> listDirectory(const std::string &path) {
 }
 
 bool isDirectory(const std::string &path) {
+	std::string rel;
+	if (const VirtualFiles *v = mounted(path, rel))
+		return v->isDirectory(rel);
 #ifdef _WIN32
 	const DWORD a = GetFileAttributesW(widen(path).c_str());
 	return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
@@ -272,6 +309,9 @@ bool isDirectory(const std::string &path) {
 }
 
 bool fileExists(const std::string &path) {
+	std::string rel;
+	if (const VirtualFiles *v = mounted(path, rel))
+		return v->isFile(rel) || v->isDirectory(rel);
 #ifdef _WIN32
 	return GetFileAttributesW(widen(path).c_str()) != INVALID_FILE_ATTRIBUTES;
 #else
@@ -301,6 +341,9 @@ bool makeDirectories(const std::string &path) {
 }
 
 Core::SeekableReadStream *openFile(const std::string &path) {
+	std::string rel;
+	if (VirtualFiles *v = mounted(path, rel))
+		return v->open(rel);
 	FILE *f = openFileRaw(path, "rb");
 	return f ? new StdioReadStream(f) : nullptr;
 }
@@ -325,6 +368,9 @@ Core::SeekableReadStream *openData(const std::string &relPath) {
 	const std::string path = resolveData(relPath, false);
 	if (path.empty())
 		return nullptr;
+	std::string rel;
+	if (VirtualFiles *v = mounted(path, rel))
+		return v->open(rel);
 	FILE *f = openFileRaw(path, "rb");
 	return f ? new StdioReadStream(f, relPath) : nullptr;
 }

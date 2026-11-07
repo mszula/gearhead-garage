@@ -48,6 +48,23 @@ bool makeDirectories(const std::string &path);
 /** File names in a directory (no "." / ".."); empty if it cannot be read */
 std::vector<std::string> listDirectory(const std::string &path);
 
+/**
+ * A read-only tree of files that answers instead of the host for the paths under its mount
+ * point: openFile(), fileExists(), isDirectory() and listDirectory() go to it (the browser
+ * version's data: web_data.h). Its paths are relative to the mount point, '/' separated, ""
+ * for the mount point itself.
+ */
+class VirtualFiles {
+public:
+	virtual ~VirtualFiles() {}
+	virtual bool isDirectory(const std::string &rel) const = 0;
+	virtual bool isFile(const std::string &rel) const = 0;
+	virtual std::vector<std::string> list(const std::string &rel) const = 0;
+	virtual Core::SeekableReadStream *open(const std::string &rel) = 0;
+};
+/** Puts @p files (owned) at @p mountPoint, instead of what was mounted before; nullptr unmounts */
+void mountVirtualFiles(const std::string &mountPoint, VirtualFiles *files);
+
 /** '*' and '?' wildcards, case-insensitive */
 bool matchPattern(const char *str, const char *pattern);
 std::string joinPath(const std::string &dir, const std::string &name);

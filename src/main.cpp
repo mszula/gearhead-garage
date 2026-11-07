@@ -18,6 +18,7 @@
 #include "platform/main.h"
 #include "platform/mixer.h"
 #include "platform/platform.h"
+#include "platform/web_data.h"
 
 namespace {
 
@@ -33,6 +34,8 @@ const char kUsage[] =
 	"  --console          read console commands from the terminal\n"
 	"  --fullscreen, --window, --novsync, --mute, --hidden\n"
 	"  --read-log         print every read of the game data (offset and length)\n"
+	"  --web-data FILE    the game data from the CD's cabinet as the manifest FILE\n"
+	"                     describes (the browser version's way; tools/web_manifest.py)\n"
 	"  --virtual-time     the clock moves only when the game waits (automation:\n"
 	"                     repeatable and fast runs)\n"
 	"  -d N, --debuglevel N, --debugflags A,B,...  debug output (flags: all,\n"
@@ -61,7 +64,7 @@ int main(int argc, char **argv) {
 	Platform::attachConsole();
 	Core::Config &cfg = Core::config();
 	Platform::Options popt;
-	std::string dataDir, saveDir, configFile, value;
+	std::string dataDir, saveDir, configFile, value, webData;
 	bool hello = false, terminal = false, windowModeSet = false;
 	int smoke = 0;
 	Core::setDebugChannels(Gearhead::kDebugChannels);
@@ -114,6 +117,9 @@ int main(int argc, char **argv) {
 			popt.mute = true;
 		} else if (!std::strcmp(a, "--hidden")) {
 			popt.showWindow = false;
+		} else if (!std::strcmp(a, "--web-data")) {
+			if (!takeArg(argc, argv, i, webData))
+				return 2;
 		} else if (!std::strcmp(a, "--read-log")) {
 			Platform::setReadLog(true);
 		} else if (!std::strcmp(a, "--virtual-time")) {
@@ -185,6 +191,18 @@ int main(int argc, char **argv) {
 		const int rc = Platform::runHello(smoke);
 		Platform::shutdown();
 		return rc;
+	}
+
+	// The browser version's data: the files of an installed game, made from the CD's cabinet
+	if (!webData.empty()) {
+		if (!Platform::mountWebData(webData)) {
+			const std::string msg = "Cannot read the game data described by " + webData;
+			std::fprintf(stderr, "%s\n", msg.c_str());
+			Platform::showError(msg.c_str());
+			return 1;
+		}
+		if (dataDir.empty())
+			dataDir = Platform::kWebDataMount;
 	}
 
 	// The game data, before the window opens: without it the player is asked for the folder,
