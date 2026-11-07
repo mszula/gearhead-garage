@@ -1,62 +1,190 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The development page of the browser version (docs/WEB.md): the game in a canvas, started by a
-     click (the browser allows sound only after one). The game's data comes from data/ next to the
-     page (data1.manifest and the CD's data1.cab: web/data.js fetches what the game reads), or from
-     the ghg-data meta tag below, or from ?data=URL/; without a manifest the game looks for the files
-     GHG_WEB_DATA packed in.
+<!-- The page of the browser version (docs/WEB.md): play/ on the project's web page, where the home
+     page also shows it in its Workshop view (?embed=1: started by the click there, nothing else
+     around the game). A bar shows the engine and the start's data coming in; the game starts when
+     both are here, by Play or at once when embedded (the browser allows sound after the first click
+     in the game). The game's data comes from data/ next to the page (data1.manifest and the CD's
+     data1.cab: web/data.js fetches what the game reads), or from the ghg-data meta tag below, or
+     from ?data=URL/; without a manifest the game looks for the files GHG_WEB_DATA packed in.
      ?args=... adds command-line options, e.g. ?args=-CarID%204 starts in the workshop. The saves
      and the settings stay in the browser (web/saves.js) and can be exported and imported here. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Gearhead Garage</title>
+<title>Play Gearhead Garage</title>
+<meta name="description" content="Gearhead Garage, the 1999 car-repair game, in your browser.">
 <!-- On a phone's home screen it opens without the browser around it (an iPhone's only full screen) -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#262626">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <!-- Where data1.manifest and data1.cab are, relative to the page or a whole URL (tools/package.sh
      writes GHG_WEB_DATA_URL here; ?data= overrides it) -->
 <meta name="ghg-data" content="data/">
+<!-- The engine's size in bytes, for the bar when the server compresses it (tools/package.sh) -->
+<meta name="ghg-engine" content="">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root { color-scheme: dark; --bg: #000; --fg: #d8d0b8; --dim: #8a826c; --plate: #c9952b; --plate-dark: #7a5a18; }
+/* The project's web page's look (site/assets/site.css): the game's own screens */
+:root {
+	color-scheme: dark;
+	--steel-950: #121212; --steel-900: #1b1b1b; --steel-800: #252525; --steel-700: #2e2e2e;
+	--steel-300: #a4a29d; --steel-100: #dedbd3; --viewport: #4a494a;
+	--ochre: #b88a28; --ochre-rim: #2f2810; --ochre-ink: #17130a;
+	--logo-top: #ffe766; --logo-mid: #ffb62b; --logo-bot: #e8650c; --ok: #8fd07f; --no: #ff8a7a;
+	--display: "Anton", Impact, "Arial Narrow Bold", sans-serif;
+	--label: "Barlow Condensed", "Arial Narrow", sans-serif;
+	--body: "Barlow", "Segoe UI", system-ui, sans-serif;
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif; }
-body { display: grid; place-items: center; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: #000; color: var(--steel-100); font: 400 16px/1.5 var(--body); }
+body { overflow: hidden; }
 /* The whole window: SDL sizes the drawing buffer to it in device pixels and puts the 4:3 picture
    in it with black bars, scaled as the scaling setting says, as on a PC */
 #canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; background: #000;
 	outline: none; touch-action: none; }
-#start { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
-	background: var(--bg); text-align: center; padding: 16px; }
-#start h1 { margin: 0; font-size: 28px; letter-spacing: 0.04em; }
-#play { font: inherit; font-weight: 700; font-size: 18px; padding: 10px 36px; border: 2px solid var(--plate-dark);
-	border-radius: 4px; color: #1a1408; background: linear-gradient(#e2b04a, var(--plate)); cursor: pointer; }
-#play:disabled { opacity: 0.5; cursor: default; }
-#status { color: var(--dim); font-size: 13px; min-height: 1.4em; max-width: 36em; }
-#saves { display: flex; gap: 16px; font-size: 13px; color: var(--dim); }
-#saves button { font: inherit; color: var(--fg); background: none; border: 0; padding: 0; text-decoration: underline;
-	cursor: pointer; }
-#saves button:disabled { color: var(--dim); text-decoration: none; cursor: default; }
-#wait { position: fixed; top: 12px; right: 12px; padding: 4px 10px; border-radius: 4px; font-size: 13px;
-	color: #1a1408; background: var(--plate); pointer-events: none; }
+
+/* Before the game: the garage's dark steel, or embedded the Workshop's grey car view */
+.start {
+	position: fixed; inset: 0; overflow: auto;
+	display: grid; place-items: center; padding: 1.25rem;
+	background: radial-gradient(ellipse at 50% 30%, #3b3b3b 0%, var(--steel-800) 55%, var(--steel-950) 100%);
+}
+.embed .start { background: var(--viewport); }
+.panel { width: min(31rem, 100%); display: grid; justify-items: center; gap: 1.1rem; text-align: center; }
+
+.logo {
+	margin: 0 0 .4rem;
+	font: 400 clamp(2.8rem, 11vw, 4.6rem)/.92 var(--display);
+	letter-spacing: .012em;
+	transform: skewX(-8deg);
+	justify-self: center;
+}
+.logo__line { position: relative; display: block; width: max-content; }
+.logo__line--2 { margin-left: .9em; }
+.logo__line::before {
+	content: attr(data-text);
+	position: absolute; left: 0; top: 0;
+	color: #120b03;
+	-webkit-text-stroke: .1em #120b03;
+	text-shadow: .045em .07em 0 rgba(0, 0, 0, .6);
+}
+.logo__fill {
+	position: relative;
+	background: linear-gradient(180deg, var(--logo-top) 8%, var(--logo-mid) 52%, var(--logo-bot) 96%);
+	-webkit-background-clip: text; background-clip: text;
+	color: transparent;
+}
+.embed .logo, .is-message .logo { display: none; }
+.title { display: none; margin: 0; font: 700 1.6rem/1 var(--label); letter-spacing: .02em; color: #efece6; text-shadow: 2px 2px 0 #000; }
+.embed .title, .is-message .title { display: block; }
+/* An error, or the game ended: a line and a button instead of the bar */
+.is-message .gauge, .is-message .gauge__text, .is-message .steps { display: none; }
+.is-message .title { order: -2; }
+.is-message .status { order: -1; }
+
+/* The bar: a gauge in a sunken slot, ochre like the game's plates */
+.gauge {
+	width: 100%; height: 1.75rem; padding: 3px;
+	background: var(--steel-950);
+	border: 2px solid; border-color: #0c0c0c #4c4c4c #4c4c4c #0c0c0c;
+}
+.gauge__fill {
+	height: 100%; width: 0;
+	background-image:
+		repeating-linear-gradient(90deg, transparent 0 13px, rgba(23, 19, 10, .32) 13px 15px),
+		linear-gradient(180deg, #ecc35a 0%, #c49530 55%, #8e6618 100%);
+	box-shadow: inset 1px 1px 0 rgba(255, 236, 170, .55), inset -1px -1px 0 rgba(70, 46, 0, .5);
+	transition: width .3s ease-out;
+}
+.gauge.is-busy .gauge__fill { width: 100%; opacity: .45; animation: crawl .9s linear infinite; }
+@keyframes crawl { to { background-position: 30px 0, 0 0; } }
+.gauge__text {
+	width: 100%; margin-top: -.55rem;
+	display: flex; justify-content: space-between; gap: 1rem;
+	font: 700 1.05rem/1.2 var(--label); letter-spacing: .02em; color: #e6e6e6; text-shadow: 1px 1px 0 #111;
+}
+.gauge__amount { color: var(--steel-300); font-variant-numeric: tabular-nums; }
+.steps { display: flex; gap: 1.4rem; margin: 0; padding: 0; list-style: none; font: 600 1rem/1 var(--label); color: var(--steel-300); }
+.steps li::before { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-right: .4rem; vertical-align: .1em;
+	border: 1px solid #111; background: #5a5a5a; }
+.steps li.is-done { color: #e6e6e6; }
+.steps li.is-done::before { background: var(--ok); box-shadow: 0 0 6px rgba(143, 208, 127, .6); }
+
+/* The game's buttons */
+.plate {
+	display: inline-flex; align-items: center; justify-content: space-between; gap: 1.5rem;
+	min-width: 14rem; min-height: 3rem; padding: .35rem .8rem .35rem 1rem;
+	font: 700 1.4rem/1 var(--label); letter-spacing: .005em;
+	color: var(--ochre-ink); text-decoration: none; text-shadow: 0 1px 0 rgba(255, 228, 150, .35);
+	background-color: var(--ochre);
+	background-image: linear-gradient(180deg, #d4a640 0%, #b88a28 52%, #a07620 100%);
+	border: 2px solid var(--ochre-rim);
+	box-shadow: inset 2px 2px 0 rgba(255, 236, 170, .45), inset -2px -2px 0 rgba(70, 46, 0, .5), 0 2px 0 rgba(0, 0, 0, .7);
+	cursor: pointer;
+}
+.plate:hover { filter: brightness(1.07); }
+.plate:active { transform: translateY(1px); background-image: linear-gradient(180deg, #96701e 0%, #87641a 100%); }
+.plate:disabled { filter: grayscale(.6) brightness(.75); cursor: default; transform: none; }
+.plate:focus-visible { outline: 3px solid #ffd84a; outline-offset: 3px; }
+.plate__chev { font-size: 1.5rem; }
+.embed #play { display: none; }
+.embed .is-message #play { display: inline-flex; }
+
+.status { min-height: 1.5em; max-width: 30rem; margin: 0; color: var(--steel-300); font-size: .95rem; }
+.status.is-error { color: var(--no); }
+.saves { display: flex; gap: 1rem; font: 600 1rem/1 var(--label); color: var(--steel-300); }
+.saves button { font: inherit; color: #e6e6e6; background: none; border: 0; padding: 0; text-decoration: underline;
+	text-underline-offset: 3px; cursor: pointer; }
+.saves button:disabled { color: var(--steel-300); text-decoration: none; cursor: default; }
+.embed .saves { display: none; }
+.home { font: 600 1rem/1 var(--label); color: var(--steel-300); }
+.home a { color: inherit; }
+.embed .home { display: none; }
+
+/* In the game: a moment's wait for data it has not got yet */
+#wait {
+	position: fixed; top: 12px; right: 12px; padding: 4px 10px;
+	font: 700 1rem/1.2 var(--label); color: var(--ochre-ink);
+	background: linear-gradient(180deg, #d4a640, #a07620); border: 2px solid var(--ochre-rim);
+	pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) { .gauge__fill { transition: none; } .gauge.is-busy .gauge__fill { animation: none; } }
 </style>
 </head>
 <body>
 <!-- SDL2's Emscripten port finds its canvas by this id -->
 <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
-<div id="start">
-	<h1>Gearhead Garage</h1>
-	<button id="play" disabled>Play</button>
-	<div id="status">Loading…</div>
-	<div id="saves">Saves: <button id="export" disabled>export</button> <button id="import" disabled>import</button></div>
-	<input id="import-files" type="file" accept=".zip,.mek" multiple hidden>
+<div class="start" id="start">
+	<div class="panel">
+		<h1 class="logo" aria-label="Gearhead Garage">
+			<span class="logo__line" data-text="Gearhead"><span class="logo__fill">Gearhead</span></span>
+			<span class="logo__line logo__line--2" data-text="Garage"><span class="logo__fill">Garage</span></span>
+		</h1>
+		<p class="title" id="title">Opening the garage</p>
+		<div class="gauge is-busy" id="gauge" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100">
+			<div class="gauge__fill" id="gauge-fill"></div>
+		</div>
+		<div class="gauge__text"><span id="phase">Loading the engine</span><span class="gauge__amount" id="amount"></span></div>
+		<ul class="steps">
+			<li id="step-engine">Engine</li>
+			<li id="step-data">Game data</li>
+			<li id="step-saves">Saves</li>
+		</ul>
+		<button class="plate" id="play" type="button">Play <span class="plate__chev" aria-hidden="true">›</span></button>
+		<p class="status" id="status" role="status"></p>
+		<div class="saves">Saves: <button id="export" type="button" disabled>export</button> <button id="import" type="button" disabled>import</button></div>
+		<input id="import-files" type="file" accept=".zip,.mek" multiple hidden>
+		<p class="home"><a id="home" href="../">About the game and the downloads</a></p>
+	</div>
 </div>
 <div id="wait" hidden>Loading…</div>
 <script src="data.js"></script>
@@ -67,15 +195,24 @@ const start = document.getElementById('start');
 const play = document.getElementById('play');
 const status = document.getElementById('status');
 const wait = document.getElementById('wait');
+const gauge = document.getElementById('gauge');
 const exportButton = document.getElementById('export');
 const importButton = document.getElementById('import');
 const importFiles = document.getElementById('import-files');
 const params = new URLSearchParams(location.search);
 const args = (params.get('args') || '').split(' ').filter(Boolean);
 const dataUrl = params.get('data') || document.querySelector('meta[name="ghg-data"]').content || 'data/';
+const engineSize = Number(document.querySelector('meta[name="ghg-engine"]').content) || 0;
+// In the home page's Workshop view: its click started the game, which starts as soon as it is here
+const embedded = params.has('embed') && window.parent !== window;
+document.documentElement.classList.toggle('embed', embedded);
 const mb = n => (n / 1048576).toFixed(1);
+// (play/ of the project's web page has it one folder up; a server of its own, at its address)
+if (!/\/play\/(index\.html)?$/.test(location.pathname))
+	document.getElementById('home').href = 'https://mszula.github.io/gearhead-garage/';
 let runtimeReady = false, dataReady = false, manifest = null, waitTimer = 0, saves = null, playing = false;
-let stopped = false, fullscreen = false, frozen = false;
+let stopped = false, fullscreen = false, frozen = false, wanted = embedded;
+const engine = { done: 0, total: 0, here: false };
 
 // The page's IndexedDB transactions still open (the saves, the blocks of data being kept), which a
 // page going into the back-forward cache aborts (see pagehide below)
@@ -91,21 +228,65 @@ if (window.IDBDatabase) {
 	};
 }
 
-/** The start screen with @p message instead of Play (the first reason stays) */
+/** Tells the home page around this one (embedded) where the game is: loading, playing, ended, error */
+function tellHome(state) {
+	if (embedded)
+		parent.postMessage({ ghg: state }, location.origin);
+}
+
+/** The start screen with @p message instead of the bar (the first reason stays) */
 function stop(message) {
 	if (stopped)
 		return;
 	stopped = true;
 	playing = false;
 	start.hidden = false;
-	play.hidden = true;
+	start.classList.add('is-message');
+	document.getElementById('title').textContent = 'The garage could not open';
 	status.textContent = message;
+	status.classList.add('is-error');
+	play.disabled = false;
+	play.firstChild.textContent = 'Try Again ';
+	play.onclick = () => location.reload();
+	tellHome('error');
 }
 
-function ready() {
-	if (runtimeReady && dataReady && play.disabled) {
+/** Everything the game needs to start: the engine, the saves, and the data it reads first */
+function loaded() {
+	return runtimeReady && dataReady && (!Module.ghgData || Module.ghgData.startDone >= Module.ghgData.startTotal);
+}
+
+/** The bar, the steps and Play from what has come so far; starts the game once it is all here if asked */
+function progress() {
+	if (stopped || playing)
+		return;
+	const data = Module.ghgData;
+	const dataDone = data ? Math.min(data.startDone, data.startTotal) : 0, dataTotal = data ? data.startTotal : 0;
+	// (the engine's size is known from the server or the page; else a guess until it is all here)
+	const engineTotal = engine.total || (engine.here ? engine.done : Math.max(engine.done * 1.25, 2.4e6));
+	const done = engine.done + dataDone, total = engineTotal + dataTotal;
+	const known = engine.total > 0 && (dataReady || data);
+	gauge.classList.toggle('is-busy', !known);
+	if (known) {
+		const share = Math.min(1, done / total);
+		document.getElementById('gauge-fill').style.width = (share * 100).toFixed(1) + '%';
+		gauge.setAttribute('aria-valuenow', Math.round(share * 100));
+		document.getElementById('amount').textContent = `${mb(done)} of ${mb(total)} MB`;
+	}
+	document.getElementById('step-engine').classList.toggle('is-done', engine.here);
+	document.getElementById('step-data').classList.toggle('is-done', dataReady && (!data || dataDone >= dataTotal));
+	document.getElementById('step-saves').classList.toggle('is-done', runtimeReady);
+	const phase = document.getElementById('phase');
+	if (loaded()) {
+		phase.textContent = wanted ? 'Starting the game' : 'Ready';
 		play.disabled = false;
-		play.focus();
+		play.firstChild.textContent = 'Play ';
+		if (wanted)
+			begin();
+		else if (document.activeElement === document.body)
+			play.focus();
+	} else {
+		phase.textContent = !engine.here ? 'Loading the engine' : data && dataDone < dataTotal ? 'Loading the game data' : 'Opening the saves';
 	}
 }
 
@@ -113,28 +294,77 @@ var Module = {
 	canvas: canvas,
 	print: text => console.log(text),
 	printErr: text => console.warn(text),
-	setStatus: text => { if (text && !manifest) status.textContent = text; },
+	// (only the files GHG_WEB_DATA packed in, a local test, report this way; "Running..." is no news)
+	setStatus: text => { if (text && !manifest && !/^Running/.test(text)) status.textContent = text; },
 	onRuntimeInitialized: async () => {
 		saves = new GhgSaves(Module.FS);
 		await saves.mount();
 		Module.ghgFilesChanged = () => saves.soon();
 		exportButton.disabled = importButton.disabled = false;
 		runtimeReady = true;
-		ready();
+		progress();
 	},
 	// The game ended (the sign-in screen's Exit): its saves are written back, and it starts again from here
 	ghgExit: async () => {
 		playing = false;
 		await saves.sync();
 		start.hidden = false;
-		play.textContent = 'Play again';
+		start.classList.add('is-message');
+		document.getElementById('title').textContent = 'See you in the garage';
+		play.disabled = false;
+		play.firstChild.textContent = 'Play Again ';
 		play.onclick = () => location.reload();
 		status.textContent = '';
+		tellHome('ended');
 	},
 	// The game's own error message (Platform::showError)
 	ghgError: message => stop(message),
 	onAbort: what => stop('The game stopped: ' + what),
 };
+
+// The engine with the bar moving: fetched here (Emscripten would fetch it without telling how far it
+// got) and handed to its loader, which then starts at once
+(async () => {
+	try {
+		const res = await fetch('gearhead-garage.wasm');
+		if (!res.ok)
+			throw new Error('HTTP ' + res.status);
+		// (a compressed answer's length is not the engine's: the page's own number then)
+		const length = Number(res.headers.get('Content-Length')) || 0;
+		engine.total = engineSize || (res.headers.get('Content-Encoding') ? 0 : length);
+		let bytes;
+		if (res.body && res.body.getReader) {
+			const reader = res.body.getReader(), parts = [];
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done)
+					break;
+				parts.push(value);
+				engine.done += value.length;
+				progress();
+			}
+			bytes = new Uint8Array(engine.done);
+			let at = 0;
+			for (const p of parts) {
+				bytes.set(p, at);
+				at += p.length;
+			}
+		} else {
+			bytes = new Uint8Array(await res.arrayBuffer());
+			engine.done = bytes.length;
+		}
+		engine.total = engine.done;
+		engine.here = true;
+		Module.wasmBinary = bytes;
+		const script = document.createElement('script');
+		script.src = 'gearhead-garage.js';
+		script.onerror = () => stop('The engine could not be loaded.');
+		document.body.appendChild(script);
+		progress();
+	} catch (e) {
+		stop('The engine could not be loaded: ' + e.message);
+	}
+})();
 
 // Esc leaves full screen in a browser and does not always reach the game: leaving it opens the
 // game's pause menu, as Esc would
@@ -145,16 +375,30 @@ document.addEventListener('fullscreenchange', () => {
 	fullscreen = now;
 });
 
-// The game's data: the manifest, then the start's blocks while the player looks at this page
+// The home page around this one: the same for its own full screen button, and the saves written
+// before it leaves for this page on its own
+window.addEventListener('message', async e => {
+	if (!embedded || e.source !== parent || e.origin !== location.origin || !e.data)
+		return;
+	if (e.data.ghg === 'pause' && playing)
+		Module._ghg_pause_menu();
+	if (e.data.ghg === 'save') {
+		if (playing && saves) {
+			Module._ghg_page_hidden();
+			await saves.sync();
+		}
+		tellHome('saved');
+	}
+});
+
+// The game's data: the manifest, then the start's blocks while the bar moves
 (async () => {
 	try {
 		const res = await fetch(dataUrl + 'data1.manifest');
 		if (res.ok) {
 			manifest = await res.arrayBuffer();
 			Module.ghgData = new GhgData(manifest, dataUrl, {
-				onProgress: (done, total) => {
-					status.textContent = done < total ? `Downloading the game: ${mb(done)} of ${mb(total)} MB` : '';
-				},
+				onProgress: () => progress(),
 				onWait: waiting => {
 					clearTimeout(waitTimer);
 					if (waiting)
@@ -166,13 +410,18 @@ document.addEventListener('fullscreenchange', () => {
 			});
 			await Module.ghgData.open();
 			Module.ghgData.begin();
+		} else {
+			// No manifest: only a local test build has the game packed in (GHG_WEB_DATA)
+			const packed = await fetch('gearhead-garage.data', { method: 'HEAD' }).then(r => r.ok, () => false);
+			if (!packed)
+				throw new Error(`${dataUrl}data1.manifest is not there (HTTP ${res.status})`);
 		}
 	} catch (e) {
 		stop('The game data could not be loaded: ' + e.message);
 		return;
 	}
 	dataReady = true;
-	ready();
+	progress();
 })();
 
 // Hidden (the tab closed or put behind another, a phone's other app): the game saves what closing
@@ -249,8 +498,9 @@ importFiles.addEventListener('change', async () => {
 if ('serviceWorker' in navigator)
 	navigator.serviceWorker.register('sw.js').catch(() => {});
 
-play.addEventListener('click', () => {
-	if (playing || play.textContent !== 'Play')
+/** Starts the game (once) */
+function begin() {
+	if (playing || stopped)
 		return;
 	let options = args;
 	if (manifest) {
@@ -263,9 +513,25 @@ play.addEventListener('click', () => {
 	start.hidden = true;
 	playing = true;
 	canvas.focus();
+	tellHome('playing');
 	Module.callMain(options);
+}
+
+// Play before it is all here starts the game when it is
+play.addEventListener('click', () => {
+	if (play.onclick)
+		return;
+	wanted = true;
+	if (loaded()) {
+		begin();
+	} else {
+		play.disabled = true;
+		play.firstChild.textContent = 'Starting Soon ';
+		progress();
+	}
 });
+tellHome('loading');
+progress();
 </script>
-<script async src="gearhead-garage.js"></script>
 </body>
 </html>

@@ -159,8 +159,13 @@ for target in "$@"; do
 			need "$B/$f"
 			cp "$B/$f" "$d/"
 		done
-		sed "s|<meta name=\"ghg-data\" content=\"data/\">|<meta name=\"ghg-data\" content=\"$data_url\">|" "$B/index.html" > "$d/index.html"
+		# Where the data is, and the engine's size for the loading bar (a server may compress it)
+		engine_size=$(wc -c < "$B/gearhead-garage.wasm" | tr -d ' ')
+		sed -e "s|<meta name=\"ghg-data\" content=\"data/\">|<meta name=\"ghg-data\" content=\"$data_url\">|" \
+			-e "s|<meta name=\"ghg-engine\" content=\"\">|<meta name=\"ghg-engine\" content=\"$engine_size\">|" \
+			"$B/index.html" > "$d/index.html"
 		grep -q "content=\"$data_url\"" "$d/index.html" || { echo "index.html has no ghg-data tag to set"; exit 1; }
+		grep -q "content=\"$engine_size\"" "$d/index.html" || { echo "index.html has no ghg-engine tag to set"; exit 1; }
 		sed -e "s|@VERSION@|$VERSION|" -e "s|@DATAURL@|$data_url|" "$P/web/README.txt" > "$d/README.txt"
 		cp "$P/web/nginx.conf" "$P/web/r2-cors.json" "$d/"
 		cp "$ROOT/LICENSE" "$d/LICENSE"

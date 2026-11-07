@@ -30,16 +30,33 @@ EM_JS(void, ghgShowError, (const char *message), {
 });
 
 // Full screen is the whole page's: SDL's own request would wait for the next click or key. The
-// browser allows it for a moment after a click or a key, and the game asks within a frame.
+// browser allows it for a moment after a click or a key, and the game asks within a frame. In the
+// home page's Workshop view (a frame of the same origin), its button may put the frame full screen
+// instead, which counts the same.
 EM_JS(void, ghgSetFullscreen, (int on), {
-	if (on && !document.fullscreenElement && document.documentElement.requestFullscreen)
+	let host = null;
+	try {
+		if (window.frameElement && parent.document.fullscreenElement === window.frameElement)
+			host = parent.document;
+	} catch (e) {
+		// (a frame of another origin)
+	}
+	if (on && !document.fullscreenElement && !host && document.documentElement.requestFullscreen)
 		document.documentElement.requestFullscreen().catch(() => {});
 	else if (!on && document.fullscreenElement)
 		document.exitFullscreen().catch(() => {});
+	else if (!on && host)
+		host.exitFullscreen().catch(() => {});
 });
 
 EM_JS(int, ghgIsFullscreen, (), {
-	return document.fullscreenElement ? 1 : 0;
+	if (document.fullscreenElement)
+		return 1;
+	try {
+		return window.frameElement && parent.document.fullscreenElement === window.frameElement ? 1 : 0;
+	} catch (e) {
+		return 0;
+	}
 });
 
 // The browser's next display frame (requestAnimationFrame), which shows the frame just drawn. A

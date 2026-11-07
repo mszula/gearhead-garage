@@ -86,8 +86,9 @@ async function play(chrome, args, script, done) {
 	await chrome.send('Page.navigate', { url: url + '?args=' + encodeURIComponent(args) });
 	await sleep(500);
 	await chrome.evaluate(`(async () => {
+		// (everything here: the engine, the saves and the start's data; the page's own test)
 		const play = document.getElementById('play'), t0 = performance.now();
-		while ((!play || play.disabled) && performance.now() - t0 < 30000)
+		while (!(typeof loaded === 'function' && loaded()) && performance.now() - t0 < 30000)
 			await new Promise(r => setTimeout(r, 50));
 		${script ? `Module.FS.mkdir('/shots'); Module.FS.writeFile('/t.txt', ${JSON.stringify(script)});` : ''}
 		play.click();
