@@ -2,8 +2,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The development page of the browser version (docs/WEB.md): the game in a canvas, started by a
      click (the browser allows sound only after one). The game's data comes from data/ next to the
-     page (data1.manifest and the CD's data1.cab: web/data.js fetches what the game reads), or
-     from ?data=URL/; without a manifest the game looks for the files GHG_WEB_DATA packed in.
+     page (data1.manifest and the CD's data1.cab: web/data.js fetches what the game reads), or from
+     the ghg-data meta tag below, or from ?data=URL/; without a manifest the game looks for the files
+     GHG_WEB_DATA packed in.
      ?args=... adds command-line options, e.g. ?args=-CarID%204 starts in the workshop. The saves
      and the settings stay in the browser (web/saves.js) and can be exported and imported here. -->
 <html lang="en">
@@ -19,6 +20,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<!-- Where data1.manifest and data1.cab are, relative to the page or a whole URL (tools/package.sh
+     writes GHG_WEB_DATA_URL here; ?data= overrides it) -->
+<meta name="ghg-data" content="data/">
 <style>
 :root { color-scheme: dark; --bg: #000; --fg: #d8d0b8; --dim: #8a826c; --plate: #c9952b; --plate-dark: #7a5a18; }
 * { box-sizing: border-box; }
@@ -68,7 +72,7 @@ const importButton = document.getElementById('import');
 const importFiles = document.getElementById('import-files');
 const params = new URLSearchParams(location.search);
 const args = (params.get('args') || '').split(' ').filter(Boolean);
-const dataUrl = params.get('data') || 'data/';
+const dataUrl = params.get('data') || document.querySelector('meta[name="ghg-data"]').content || 'data/';
 const mb = n => (n / 1048576).toFixed(1);
 let runtimeReady = false, dataReady = false, manifest = null, waitTimer = 0, saves = null, playing = false;
 let stopped = false, fullscreen = false;

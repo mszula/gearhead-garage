@@ -6,7 +6,11 @@
 #   gearhead-garage-linux-x86_64.tar.gz   build/linux-x86_64 (tools/build-linux.sh x86_64)
 #   gearhead-garage-portmaster.zip        build/linux-arm64 and build/linux-armhf (tools/build-linux.sh)
 #   gearhead-garage-miyoo-mini.zip        build/miyoo-mini (tools/build-miyoo-mini.sh): an OnionOS app
-# Build them first; each package has the program, README.txt, LICENSE and an empty data folder.
+#   gearhead-garage-web.zip               build/web (the web preset, without GHG_WEB_DATA): the page and
+#                                         the engine for a web server; GHG_WEB_DATA_URL says where the
+#                                         page finds data1.manifest and data1.cab (default data/)
+# Build them first; each package has the program, README.txt, LICENSE and an empty data folder (the
+# browser's: its server's set-up instead).
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 P="$ROOT/tools/package"
@@ -14,7 +18,7 @@ DIST="$ROOT/dist"
 VERSION="$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo dev)"
 STRIP_ELF="$(command -v llvm-strip || ls /opt/homebrew/opt/llvm/bin/llvm-strip 2>/dev/null || true)"
 mkdir -p "$DIST"
-[ $# -gt 0 ] || set -- windows macos linux portmaster miyoo
+[ $# -gt 0 ] || set -- windows macos linux portmaster miyoo web
 
 # readme TARGET OUT WHERE...: README.txt with the target's own "where the game looks" lines
 readme() {
@@ -144,8 +148,27 @@ for target in "$@"; do
 		out="$DIST/gearhead-garage-miyoo-mini.zip"; rm -f "$out"
 		(cd "$work" && zip -qr "$out" App)
 		;;
+	web)
+		B="$ROOT/build/web"
+		need "$B/gearhead-garage.wasm"
+		[ ! -f "$B/gearhead-garage.data" ] || { echo "build/web packs a game (GHG_WEB_DATA): build it without one"; exit 1; }
+		data_url="${GHG_WEB_DATA_URL:-data/}"
+		d="$work/gearhead-garage-web"; mkdir -p "$d"
+		for f in gearhead-garage.js gearhead-garage.wasm data.js saves.js sw.js manifest.webmanifest \
+			icon-192.png icon-512.png apple-touch-icon.png favicon.svg; do
+			need "$B/$f"
+			cp "$B/$f" "$d/"
+		done
+		sed "s|<meta name=\"ghg-data\" content=\"data/\">|<meta name=\"ghg-data\" content=\"$data_url\">|" "$B/index.html" > "$d/index.html"
+		grep -q "content=\"$data_url\"" "$d/index.html" || { echo "index.html has no ghg-data tag to set"; exit 1; }
+		sed -e "s|@VERSION@|$VERSION|" -e "s|@DATAURL@|$data_url|" "$P/web/README.txt" > "$d/README.txt"
+		cp "$P/web/nginx.conf" "$P/web/r2-cors.json" "$d/"
+		cp "$ROOT/LICENSE" "$d/LICENSE"
+		out="$DIST/gearhead-garage-web.zip"; rm -f "$out"
+		(cd "$work" && zip -qr "$out" gearhead-garage-web)
+		;;
 	*)
-		echo "unknown package $target (windows, macos, linux, portmaster, miyoo)"; exit 1 ;;
+		echo "unknown package $target (windows, macos, linux, portmaster, miyoo, web)"; exit 1 ;;
 	esac
 	rm -rf "$work"
 	echo "$out ($(du -h "$out" | cut -f1))"

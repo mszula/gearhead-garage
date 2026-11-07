@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["https://the-page's-origin"],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["Range"],
+    "ExposeHeaders": ["Content-Range", "Content-Length", "ETag"],
+    "MaxAgeSeconds": 86400
+  }
+]

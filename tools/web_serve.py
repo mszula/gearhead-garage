@@ -4,7 +4,7 @@
 optionally a slow, late or unreliable line to test the data loader (web/data.js) on.
 
   tools/web_serve.py [--port 8643] [--root build/web] [--data work/web-data]
-                     [--rate KB/s] [--latency ms] [--fail 0.05] [--no-ranges]
+                     [--rate KB/s] [--latency ms] [--fail 0.05] [--no-ranges] [--cors]
 """
 import argparse
 import os
@@ -26,6 +26,7 @@ def main():
     ap.add_argument('--latency', type=float, default=0, help='ms before each data answer')
     ap.add_argument('--fail', type=float, default=0, help='the share of data requests answered 503')
     ap.add_argument('--no-ranges', action='store_true', help='answer every request with the whole file')
+    ap.add_argument('--cors', action='store_true', help='let pages of other origins fetch the data (a data domain)')
     opt = ap.parse_args()
     line = {'lock': threading.Lock(), 'free': 0.0}
 
@@ -56,7 +57,15 @@ def main():
         def end_headers(self):
             self.send_header('Cache-Control', 'no-store')
             self.send_header('Accept-Ranges', 'none' if opt.no_ranges else 'bytes')
+            if opt.cors:
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.send_header('Access-Control-Allow-Headers', 'Range')
+                self.send_header('Access-Control-Expose-Headers', 'Content-Range, Content-Length')
             super().end_headers()
+
+        def do_OPTIONS(self):
+            self.send_response(204 if opt.cors else 405)
+            self.end_headers()
 
         def do_GET(self):
             data = self.path.startswith('/data/')
