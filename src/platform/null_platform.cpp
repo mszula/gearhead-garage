@@ -23,7 +23,6 @@ bool g_virtualTime = false;
 std::uint32_t g_virtualNow = 0;
 std::uint32_t g_lastMix = 0;
 std::deque<InputEvent> g_queue;
-int g_mouseX = 0, g_mouseY = 0;
 bool g_fullscreen = false;
 ScaleMode g_scale = kScaleSharp;
 
@@ -77,14 +76,10 @@ void setCursor(const std::uint16_t *, int, int, int, int, int, std::uint16_t) {
 void showCursor(bool) {
 }
 
-void warpMouse(int x, int y) {
-	g_mouseX = x;
-	g_mouseY = y;
+void warpMouse(int, int) {
 }
 
-void moveCursor(int x, int y) {
-	g_mouseX = x;
-	g_mouseY = y;
+void moveCursor(int, int) {
 }
 
 void setFullscreen(bool on) {
@@ -129,10 +124,6 @@ bool pollEvent(InputEvent &out) {
 		return false;
 	out = g_queue.front();
 	g_queue.pop_front();
-	if (out.type == InputEvent::kMouseMove || out.type == InputEvent::kMouseDown || out.type == InputEvent::kMouseUp) {
-		g_mouseX = out.x;
-		g_mouseY = out.y;
-	}
 	return true;
 }
 

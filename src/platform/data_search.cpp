@@ -26,24 +26,17 @@ void addChildren(const std::string &parent, std::vector<std::string> &out) {
 }
 #endif
 
-#if !defined(_WIN32)
+#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
 /** The first line a command prints, without the line end and a trailing slash */
 std::string firstLine(const std::string &command) {
-#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
 	FILE *p = popen(command.c_str(), "r");
-#else
-	FILE *p = nullptr;
-	(void)command;
-#endif
 	if (!p)
 		return std::string();
 	char buf[2048];
 	std::string line;
 	if (std::fgets(buf, sizeof(buf), p))
 		line = buf;
-#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
 	pclose(p);
-#endif
 	while (!line.empty() && (line.back() == '\n' || line.back() == '\r'))
 		line.pop_back();
 	while (line.size() > 1 && line.back() == '/')
