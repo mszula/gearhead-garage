@@ -192,8 +192,8 @@ std::string Renderer3D::applySettings() {
 		_options.antialiasing = aa <= 0 ? GraphicsOptions::kAAOff : GraphicsOptions::kAASupersample;
 		_options.textureFilter = filter <= 0 ? Render::kFilterOriginal : Render::kFilterTrilinear;
 	}
-	// (A ray-traced photo takes about 4 s on one thread: "auto" only where it can use the cores)
-	_options.raytracedPhotos = photo == 1 || (photo < 0 && gpu && Core::kThreads);
+	// (in a browser on one thread too: a photo takes about 4 s there, its passes shown as they come)
+	_options.raytracedPhotos = photo == 1 || (photo < 0 && gpu);
 	_raster.setSupersample(!gpu && _options.antialiasing != GraphicsOptions::kAAOff ? 2 : 1);
 	_raster.setTextureFilter(gpu ? Render::kFilterOriginal : _options.textureFilter);
 	debugC(1, kDebugGraphics, "Graphics: %s, %s, %s textures, %s lighting, %s photos", gpu ? "GPU" : "software rasteriser",
