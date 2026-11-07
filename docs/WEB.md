@@ -287,6 +287,18 @@ Done (W2, 2026-11-07):
   two frames the game saves at once what closing the window saves (`saveAsOnClose()`: the
   mechanic, unless a job is under way, and the settings); in the middle of a frame (waiting for
   data) at its next `delay()`. The page writes the folder back at once.
+* **Safari's back-forward cache**: a page left for another one is kept frozen in it, and frozen
+  only when the next page comes, a moment after `pagehide`; Safari also sends the
+  `visibilitychange` after `pagehide`, the other way round from Chrome. The page then started its
+  write-back in that moment, the write froze half done, and IndexedDB stayed held: the game's next
+  page in that tab never mounted its saves (Play stayed disabled), whether the game had been
+  started or not, until the frozen page came back. A page going into that cache
+  (`pagehide` with `persisted`) now aborts its open transactions and starts none (`GhgSaves.hold()`,
+  `GhgData.held`); coming back (`pageshow`) it writes the saves (`release()`). A write frozen there
+  would never have ended anyway, so nothing is lost that was kept before. Checked in Safari: three
+  rounds of leaving the game for another page in the same tab, each next page ready at once, and a
+  mechanic made just before leaving, written when the page came back and read by the next one.
+  Chrome keeps the game's page out of its cache (`persisted` false) and goes the old way.
 * The sign-in screen's Exit ends `main()`; `Platform::shutdown()` hands over to the page, which
   writes the saves back and shows "Play again" (a reload).
 * The start screen exports the saves as a zip (stored, the PC's file names) and imports one, or
@@ -295,7 +307,11 @@ Done (W2, 2026-11-07):
   mechanic, Exit, "Play again"; an exported zip passes `zipfile`'s test and its mechanic signs in
   in the PC build (`--load 0`); the import of the zip and of `3.mek`. The engine's test batch is
   unchanged (31 of 31).
-* Not checked: a phone browser really killing a hidden tab, and Safari's storage (section 7).
+* A change in the last 0.3 s before the page is left (the write-back's delay) is lost: a page
+  that goes away does not finish a write it starts then (seen in Chrome, a new mechanic and at once
+  another address).
+* Not checked: a phone browser really killing a hidden tab, and Safari keeping the storage for
+  more than 7 days without a visit (section 7).
 
 ### The page (`web/` in the repository)
 
@@ -350,10 +366,27 @@ through its DevTools protocol):
 * **Phone sizes**: in landscape the picture fills the height with bars at the sides; the start
   screen fits.
 
+**Firefox** (151, headless, driven through WebDriver BiDi, 2026-11-07): the game starts and
+fetches its data, the mouse and the keys work (the arrows, typing a name, F10 and Esc for the
+pause menu), a new mechanic is still there after a reload (IndexedDB), the service worker takes
+the page over, the sound's AudioContext runs (48 kHz), and the page logs no warnings. Alt+Enter
+asks the page for full screen; a headless Firefox refuses every full screen, so that is to see in
+a window. Its display gave 117 frames a second, and the game drew as many: a 120 Hz screen in any
+browser does the same, which changes nothing of the game's pace (the car turns and the walks move
+by the time a frame took, as natively, where the loop runs at about 100 frames a second).
+
+**Safari** (18.1, through `safaridriver`, a window of its own, 2026-11-07): the game starts on the
+GPU ("Apple GPU"), the canvas takes the screen's pixels (2560x1536 for a 1280x768 window), the
+keys work (the arrows, F10 and Esc), Alt+Enter goes to full screen, and Esc leaves it and opens the
+pause menu; the sound's AudioContext runs, a new mechanic is still there after a reload, the
+service worker takes the page over, and the page logs no warnings. `navigator.storage.persisted()`
+is false (Safari grants it only to a page on the home screen). Its WebDriver gives the mouse only
+while Safari is the active app, so the clicks of the test were sent by the page's script (SDL
+takes them alike). It found the back-forward cache's hold on the saves ("The saves" above).
+
 Not checked here (no such browser or device in this environment), to do by hand before a release:
 
-* **Firefox and Safari** on a desktop (the canvas sizing, full screen, F10 kept from Firefox's
-  menu bar, IndexedDB and the service worker in Safari).
+* **Full screen in Firefox** in a window (a headless one refuses it).
 * **Touch** on Android and iOS: SDL gives finger events, so the touch profile, the pause sign in
   the bars and the on-screen keyboard should work as on Android; the browser pane's phone mode
   sends clicks, not touches.
@@ -383,9 +416,13 @@ Done after W4 (2026-11-07; W5's "WebGL 2 GPU renderer"), checked in headless Chr
   3.5 to 6.3 ms a view, against 1.0 to 1.7 ms for RGBA8 read as RGBA8 (one row reads in ~1 ms
   either way: the wait for the GPU). The device takes RGBA8 when its GL is WebGL; the picture
   stays the same (truncated to RGB565 when read).
-* **"auto"** reads the GPU from `WEBGL_debug_renderer_info` (`GL_RENDERER` is just "WebKit
-  WebGL"): "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro...)" takes the GPU, "...SwiftShader..."
-  the rasteriser; `--debugflags graphics` says which and why.
+* **"auto"** has two signs of a GL in software. The context is asked first with
+  `failIfMajorPerformanceCaveat`, which the browser refuses where it would draw in software
+  (Chrome on SwiftShader); a context made only without it says "in software". And the name from
+  `WEBGL_debug_renderer_info` (`GL_RENDERER` is just "WebKit WebGL"): "ANGLE (Apple, ANGLE Metal
+  Renderer: Apple M1 Pro...)" takes the GPU, "...SwiftShader..." the rasteriser. Firefox masks the
+  name ("Apple M1, or similar") and Safari gives "Apple GPU", hence the first sign.
+  `--debugflags graphics` says which and why.
 * **The ray-traced photo**, when chosen, gives the browser its turn after each pass
   (`Platform::delay(0)`), so the passes show and the page does not hang.
 * **Speed** (headless Chrome on the M1 Pro, the bench's `perf` lines, ms a 3D view):
@@ -397,14 +434,17 @@ Done after W4 (2026-11-07; W5's "WebGL 2 GPU renderer"), checked in headless Chr
   | workshop, turning car | 1.10 | 2.15 | 3.71 |
 
   In a browser the GPU buys the look, not speed: a view costs about what the rasteriser's does,
-  most of it the readback.
+  most of it the readback. Firefox (headless, the same bench; its clock counts whole ms): the
+  rasteriser 2.26, 1.02 and 1.35 ms, the GPU 3.31, 1.84 and 3.28 ms (its readback is slower).
 * **The pictures**: with the original's settings the GPU draws `render_views` like the
   rasteriser, edges apart (0.1 to 0.3% of a car view's pixels off by more than one RGB565 step,
   0.7% of the Car Lot on SwiftShader), and like the native macOS GPU (the Car Lot identical).
 
-Not checked: Firefox and Safari (their WebGL 2, and the renderer they report: a GL in software
-there may not be recognised), and phones (a weak GPU, where the rasteriser might be the better
-"auto").
+Firefox takes the GPU too (WebGL 2, its GPU named "Apple M1, or similar"); with WebGL turned off
+(`webgl.forbid-hardware`) the rasteriser draws. Safari takes it (WebGL 2, "Apple GPU"; a view
+costs 3.14, 2.36 and 2.22 ms there, at 59 frames a second). Not checked: a real GL in software
+in Firefox or Safari (on this Mac Firefox's "software" WebGL is the GPU still), and phones (a weak
+GPU, where the rasteriser might be the better "auto").
 
 ### Tests
 
@@ -457,7 +497,7 @@ Left, waiting for the domain and its host (section 6):
 | W0. Build | preset `web`, link options, one thread by default, the `#ifdef`s, the Node targets, the read log | the preset builds; unit tests and the script batch in Node match the PC (but the GPU line): **done 2026-11-07** |
 | W1. Data from the server | `web_data.cpp`, the manifest tool, the loader with its queues and cache, a local range server | on a throttled line the game starts at once, plays the same, and a second visit fetches nothing: **done 2026-11-07** |
 | W2. Saves | IDBFS, writing back after saves, saving when the tab goes away, export/import, Exit | the saves survive a reload and a killed tab; an exported save loads in the PC build: **done 2026-11-07** (a real killed tab on a phone not tried) |
-| W3. Browsers and devices | frame pacing, keys and full screen, touch, pads, sound, PWA, the cost of a frame | the game plays through with a mouse in Chrome, Firefox and Safari, with touch on Android and iOS: **Chrome done 2026-11-07**; Firefox, Safari, phones, pads and sound left to try by hand |
+| W3. Browsers and devices | frame pacing, keys and full screen, touch, pads, sound, PWA, the cost of a frame | the game plays through with a mouse in Chrome, Firefox and Safari, with touch on Android and iOS: **Chrome, Firefox and Safari done 2026-11-07** (Firefox's full screen in a window left); phones, pads and hearing the sound left to try by hand |
 | W4. Release | the domain and its host, CI, the deploy, the project page's link | a `v*` tag gives the browser version, deployed to the domain: **package and CI done 2026-11-07**; the domain, the deploy and the link wait for the host |
 | W5. Later (optional) | a smaller binary (Asyncify lists or JSPI), threads with cross-origin isolation, a WebGL 2 GPU renderer | each when there is a reason; **the GPU renderer done 2026-11-07** |
 
