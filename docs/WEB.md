@@ -195,16 +195,24 @@ directories is gone too: the manifest carries those directory entries (197 of 31
 
 * Any static host that answers range requests (`Accept-Ranges: bytes`, `206`), serves
   `data1.cab` without `Content-Encoding` (it is compressed already) and
-  `Cache-Control: public, max-age=31536000, immutable` under its hashed path. For example
-  Cloudflare R2 behind the domain (no egress fees, ranges served from the cache), or nginx on a
-  small VPS.
-* The page, the engine and the data on the same origin: no CORS. If the data moves to another
-  origin (a CDN), it needs `Access-Control-Allow-Origin` and `Access-Control-Expose-Headers:
-  Content-Range`.
+  `Cache-Control: public, max-age=31536000, immutable`; the page and the engine with
+  `Cache-Control: no-cache` (revalidated, so a new version reaches the players at once), the
+  engine as `application/wasm`; and https (the service worker, IndexedDB and the hash checks need
+  a secure context). `data1.cab` is 28 MB, more than some static hosts take (Cloudflare Pages: 25
+  MB a file).
+* Two layouts, both in the release package (`tools/package/web/`: README.txt, nginx.conf,
+  r2-cors.json):
+  1. *One server* (nginx on a small VPS): the page at the root, the data in `data/`; no CORS.
+  2. *The page on a static host, the data on an object store* (for example Cloudflare Pages and
+     Cloudflare R2 with a subdomain: no egress fees, ranges from the cache): the data's origin
+     allows the page's with CORS (the `Range` header). The package takes the data's URL
+     (`GHG_WEB_DATA_URL`, written into the page's `ghg-data` tag). Tried locally: the package's
+     page on one origin and the data on another (`tools/web_serve.py --cors`) reach the sign-in
+     screen.
 * Serving `data1.cab` publishes the game's copyrighted data (Ratloop, published by Mekada; "Snap-on"
   is a trademark). The separate domain keeps the engine's repository, its releases and the
-  project's web page apart from it; if the data has to go, the page keeps working with the
-  player's own `data1.cab` (the fallback).
+  project's web page apart from it; if the data has to go, the page would keep working with the
+  player's own `data1.cab` (the fallback, not built yet).
 
 ## 3. Decisions
 
@@ -370,11 +378,24 @@ Not checked here (no such browser or device in this environment), to do by hand 
 
 ### The release
 
-* A CI job with emsdk pinned to the version tested here (5.0.7) builds the page and the engine
-  (versioned file names) as a release asset; it is copied to the domain by hand or by a deploy
-  step with the domain's credentials. `data1.cab` and its manifest are uploaded once, by hand.
+Done (W4, 2026-11-07), as far as it goes without the domain:
+
+* `tools/package.sh web` makes `gearhead-garage-web.zip` (768 KB): the page, the engine, the data
+  loader, the saves, the service worker, the web manifest with the project page's icons, and the
+  server's set-up (README.txt with `@DATAURL@` filled in, nginx.conf, r2-cors.json). It refuses a
+  build that packs a game (`GHG_WEB_DATA`).
+* The CI job `web` (`.github/workflows/build.yml`) builds it in `emscripten/emsdk:5.0.7`, runs the
+  unit tests and the loader's in Node, and the release job attaches the zip to a `v*` tag's
+  release with the other packages; the repository variable `GHG_WEB_DATA_URL` sets the data's URL.
+  Not run yet: the repository has no remote, and the image's tag was not pulled here.
+
+Left, waiting for the domain and its host (section 6):
+
+* Copying the package to the host, and `data1.cab` with its manifest (made by
+  `tools/web_manifest.py`, as BUILDING.md tells) to the data's place, once, by hand. A deploy step
+  in CI would need the host's credentials as secrets.
 * On the project's web page: a "Play in the browser" link in the Download machine picker, and FAQ
-  entries (what is downloaded and kept, how to forget it).
+  entries (what is downloaded and kept, how to forget it). `site/` is the web page's own work.
 
 ## 5. Phases
 
@@ -384,12 +405,14 @@ Not checked here (no such browser or device in this environment), to do by hand 
 | W1. Data from the server | `web_data.cpp`, the manifest tool, the loader with its queues and cache, a local range server | on a throttled line the game starts at once, plays the same, and a second visit fetches nothing: **done 2026-11-07** |
 | W2. Saves | IDBFS, writing back after saves, saving when the tab goes away, export/import, Exit | the saves survive a reload and a killed tab; an exported save loads in the PC build: **done 2026-11-07** (a real killed tab on a phone not tried) |
 | W3. Browsers and devices | frame pacing, keys and full screen, touch, pads, sound, PWA, the cost of a frame | the game plays through with a mouse in Chrome, Firefox and Safari, with touch on Android and iOS: **Chrome done 2026-11-07**; Firefox, Safari, phones, pads and sound left to try by hand |
-| W4. Release | the domain and its host, CI, the deploy, the project page's link | a `v*` tag gives the browser version, deployed to the domain |
+| W4. Release | the domain and its host, CI, the deploy, the project page's link | a `v*` tag gives the browser version, deployed to the domain: **package and CI done 2026-11-07**; the domain, the deploy and the link wait for the host |
 | W5. Later (optional) | a smaller binary (Asyncify lists or JSPI), threads with cross-origin isolation, a WebGL 2 GPU renderer | each when there is a reason |
 
 ## 6. To decide
 
-* **The domain and the host** (Cloudflare R2 with the domain, a VPS with nginx, ...).
+* **The domain and the host**: one VPS with nginx (simplest, one origin), or a static host for
+  the page and an object store for the 28 MB cabinet (Cloudflare Pages + R2, with CORS). Both are
+  ready in the release package.
 * **Saving when the tab goes away** (decision 8): built (W2) as recommended. It behaves like
   closing the window, which the original only does at the end; without it a phone loses the
   progress since the last job. Taking it out is one line of the page (`ghg_page_hidden()`).

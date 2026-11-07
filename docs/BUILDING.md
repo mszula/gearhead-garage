@@ -125,6 +125,7 @@ tools/web_manifest.py work/iso/data1.cab work/web-data/data1.manifest runs/<camp
 ln -s ../iso/data1.cab work/web-data/data1.cab
 tools/web_serve.py                          # http://localhost:8643/
 tools/web_serve.py --rate 1250 --latency 60 --fail 0.05   # 10 Mbit/s, a lost request in 20
+tools/web_serve.py --port 8646 --root work/web-data --cors # a data domain for a page served elsewhere
 ```
 
 The saves and the settings stay in the browser (IndexedDB, `web/saves.js`): the start screen
@@ -158,6 +159,7 @@ the program, README.txt, LICENSE and an empty `data` folder for the game):
 | `gearhead-garage-linux-x86_64.tar.gz` | `build/linux-x86_64` | `gearhead-garage/` (needs the system's SDL2) |
 | `gearhead-garage-portmaster.zip` | `build/linux-arm64`, `build/linux-armhf` | `Gearhead Garage.sh`, `gearheadgarage/` with both programs and port.json |
 | `gearhead-garage-miyoo-mini.zip` | `build/miyoo-mini` | `App/GearheadGarage/` for OnionOS (launch.sh, config.json) |
+| `gearhead-garage-web.zip` | `build/web` | `gearhead-garage-web/`: the page and the engine for a web server, its set-up (README.txt, nginx.conf, r2-cors.json); `GHG_WEB_DATA_URL` sets where it finds the data |
 
 The CI (`.github/workflows/build.yml`) builds them all and attaches them to a GitHub Release when a
 `v*` tag is pushed.
