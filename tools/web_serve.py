@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""A local server for the browser version (docs/WEB.md): the page from build/web and the game data
+(data1.manifest, data1.cab) under data/, with range requests as the real host answers them, and
+optionally a slow, late or unreliable line to test the data loader (web/data.js) on.
+
+  tools/web_serve.py [--port 8643] [--root build/web] [--data work/web-data]
+                     [--rate KB/s] [--latency ms] [--fail 0.05] [--no-ranges]
+"""
+import argparse
+import os
+import random
+import re
+import threading
+import time
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--port', type=int, default=8643)
+    ap.add_argument('--root', default=os.path.join(ROOT, 'build', 'web'))
+    ap.add_argument('--data', default=os.path.join(ROOT, 'work', 'web-data'))
+    ap.add_argument('--rate', type=float, default=0, help='KB per second of the data, all requests together (0: as fast as it goes)')
+    ap.add_argument('--latency', type=float, default=0, help='ms before each data answer')
+    ap.add_argument('--fail', type=float, default=0, help='the share of data requests answered 503')
+    ap.add_argument('--no-ranges', action='store_true', help='answer every request with the whole file')
+    opt = ap.parse_args()
+    line = {'lock': threading.Lock(), 'free': 0.0}
+
+    def throttle(n):
+        """Waits until the line (shared by every request) has carried @p n more bytes"""
+        if not opt.rate:
+            return
+        with line['lock']:
+            now = time.monotonic()
+            line['free'] = max(now, line['free']) + n / (opt.rate * 1024)
+            delay = line['free'] - now
+        time.sleep(delay)
+
+    class Handler(SimpleHTTPRequestHandler):
+        extensions_map = dict(SimpleHTTPRequestHandler.extensions_map, **{
+            '.wasm': 'application/wasm', '.js': 'text/javascript', '.manifest': 'application/octet-stream',
+            '.cab': 'application/octet-stream'})
+
+        def __init__(self, *a, **k):
+            super().__init__(*a, directory=opt.root, **k)
+
+        def translate_path(self, path):
+            p = path.split('?', 1)[0]
+            if p.startswith('/data/'):
+                return os.path.join(opt.data, os.path.basename(p))
+            return super().translate_path(path)
+
+        def end_headers(self):
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Accept-Ranges', 'none' if opt.no_ranges else 'bytes')
+            super().end_headers()
+
+        def do_GET(self):
+            data = self.path.startswith('/data/')
+            path = self.translate_path(self.path)
+            if not data or not os.path.isfile(path):
+                return super().do_GET()
+            if opt.latency:
+                time.sleep(opt.latency / 1000)
+            if random.random() < opt.fail:
+                self.send_error(503, 'Dropped on purpose')
+                return
+            size = os.path.getsize(path)
+            start, end = 0, size - 1
+            m = re.fullmatch(r'bytes=(\d+)-(\d*)', self.headers.get('Range', ''))
+            ranged = m and not opt.no_ranges
+            if ranged:
+                start = int(m.group(1))
+                end = min(size - 1, int(m.group(2))) if m.group(2) else size - 1
+                if start > end:
+                    self.send_error(416)
+                    return
+            self.send_response(206 if ranged else 200)
+            self.send_header('Content-Type', self.guess_type(path))
+            self.send_header('Content-Length', str(end - start + 1))
+            if ranged:
+                self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, end, size))
+            self.end_headers()
+            with open(path, 'rb') as f:
+                f.seek(start)
+                left = end - start + 1
+                while left > 0:
+                    piece = f.read(min(16384, left))
+                    if not piece:
+                        break
+                    try:
+                        self.wfile.write(piece)
+                    except (BrokenPipeError, ConnectionResetError):
+                        return
+                    left -= len(piece)
+                    throttle(len(piece))
+
+    server = ThreadingHTTPServer(('127.0.0.1', opt.port), Handler)
+    print('http://localhost:%d/ (page: %s, data: %s)' % (opt.port, opt.root, opt.data), flush=True)
+    server.serve_forever()
+
+
+if __name__ == '__main__':
+    main()

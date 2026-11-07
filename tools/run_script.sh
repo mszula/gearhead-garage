@@ -10,7 +10,7 @@
 # Runs use virtual time (repeatable, fast: the same script and seed give the same screenshots);
 # GHG_REALTIME=1 runs on the real clock. GHG_SET="key=value ..." adds settings to every run (e.g.
 # renderer=gles2 for tests/run_all.sh and tools/bench.sh; "auto" settings draw the original's look
-# in these runs).
+# in these runs); GHG_ARGS="..." adds options (e.g. --read-log).
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SCRIPT="$1"
 [ -f "$SCRIPT" ] || { echo "usage: $0 <script.txt> [key=value ...] [options...]"; exit 1; }
@@ -43,6 +43,6 @@ CLOCK=--virtual-time
 [ "${GHG_REALTIME:-0}" = 1 ] && CLOCK=
 SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-dummy}" SDL_AUDIODRIVER="${SDL_AUDIODRIVER:-dummy}" \
 	timeout "${GHG_TIMEOUT:-300}" "$BIN" --data "${GHG_DATA:-$ROOT/data}" --saves "$SAVES" --config "$RUN/gearhead.cfg" \
-	--script "$RUN/script.txt" --novsync --mute $CLOCK --debugflags game,script -d 1 "$@" > "$RUN/log.txt" 2>&1
+	--script "$RUN/script.txt" --novsync --mute $CLOCK --debugflags game,script -d 1 ${GHG_ARGS:-} "$@" > "$RUN/log.txt" 2>&1
 echo "exit $? -> $RUN"
 grep -E "AutoScript:|Saving|Active|ERROR|WARNING: (Res|CLib|Auto|Cannot)" "$RUN/log.txt" | tail -20
