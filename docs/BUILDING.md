@@ -126,6 +126,7 @@ ln -s ../iso/data1.cab work/web-data/data1.cab
 tools/web_serve.py                          # http://localhost:8643/
 tools/web_serve.py --rate 1250 --latency 60 --fail 0.05   # 10 Mbit/s, a lost request in 20
 tools/web_serve.py --port 8646 --root work/web-data --cors # a data domain for a page served elsewhere
+tools/web_serve.py --port 8642 --site site                 # the project's web page, the game at play/
 ```
 
 The saves and the settings stay in the browser (IndexedDB, `web/saves.js`): the start screen

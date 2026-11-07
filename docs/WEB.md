@@ -11,8 +11,9 @@ habits, and the release.
 thread**, the **software rasteriser**, and the **GPU renderer on WebGL 2** where the browser has a
 real GPU; the original **`data1.cab` unchanged** on the server
 with a small **manifest** next to it, read with HTTP range requests in 16 KB blocks, kept in the
-browser's storage; the page and the data on one origin of a **separate domain** (not GitHub Pages).
-No server code, no special HTTP headers.
+browser's storage. The game **on the project's web page** (`play/` on GitHub Pages, and in its
+home page's Workshop view), the data on **a host of its own** (CORS). No server code, no special
+HTTP headers.
 
 ## 1. What the prototype showed
 
@@ -238,8 +239,12 @@ directories is gone too: the manifest carries those directory entries (197 of 31
    (3.2 s natively on one), against a fraction of a second on a PC's cores.
 5. **The data from the server** as in section 2: the original `data1.cab`, a manifest, 16 KB blocks,
    the start first, the rest in the background, kept in the browser.
-6. **A separate domain** for the page, the engine and the data; the project's web page (GitHub
-   Pages) links to it.
+6. **The game on the project's web page, the data on a host of its own** (changed 2026-11-07, the
+   project going browser first; it was a separate domain for all three): the page and the engine
+   under `play/` of GitHub Pages, built from main by its deploy, and started right in the home
+   page's Workshop view; one origin, so the game embedded there and on its own page share the
+   saves and the downloaded data. `data1.cab` and its manifest stay off GitHub, on the data host
+   that `GHG_WEB_DATA_URL` names (section 2, "The server", the second way).
 7. **Saves and settings** in IndexedDB (Emscripten's IDBFS mounted at the prefDir), written back
    after every save and settings write. The page asks for persistent storage
    (`navigator.storage.persist()`) and can export and import the saves (the `.mek` files, the same
@@ -315,11 +320,25 @@ Done (W2, 2026-11-07):
 
 ### The page (`web/` in the repository)
 
-* Its own HTML, in the look of `site/` (the game's screens, the ochre plates): a start screen with
-  "Play" (the click the browser needs before it allows sound and full screen) while the start's
-  blocks already download, with the progress in bytes; on later visits it is all there. The
-  development page (`web/index.html`) already does this plainly: the manifest from `data/` (or
-  `?data=`), the progress under Play, the "Loading" sign.
+* Its own HTML in the look of `site/` (the game's screens: the logo, the ochre plates, the
+  Workshop's grey): `play/` of the project's web page. A **loading bar** (a segmented ochre gauge
+  in a sunken slot) counts the engine and the start's data in MB, with three steps (Engine, Game
+  data, Saves); on later visits it is full at once. The engine is fetched by the page itself and
+  handed to Emscripten (`Module.wasmBinary`), which would fetch it without telling how far it got;
+  a server that compresses it gives no usable length, so the package writes the engine's size into
+  the page (`ghg-engine`). "Play" works before it is all there and starts the game when it is.
+  A missing manifest is an error unless the build packs the game (`GHG_WEB_DATA`), as is an error
+  of the game: a line and "Try Again".
+* **Embedded** (`play/?embed=1`, done 2026-11-07): the home page's Play opens `play/` in a frame
+  in its Workshop view, 4:3 and as large as the window allows; the page there shows only the bar
+  and starts the game as soon as it is loaded (the click was on the home page; the browser allows
+  sound after the first click in the game). Under the frame: Full Screen (the frame's: the game
+  counts it as its own, and leaving it opens the pause menu, as in `play/`) and "Play In A Tab Of
+  Its Own" (the game writes its saves first, then the tab goes to `play/`). The page tells the
+  home page where the game is (`postMessage`: loading, playing, ended, error). On a phone (narrow
+  or low) Play goes to `play/` on the whole screen instead. Checked in headless Chrome and
+  Firefox, with the data on a throttled line and from another origin, and the site assembled the
+  way the deploy does it.
 * The data loader of section 2 is there (`web/data.js`); left: a setting to fetch only what is
   played (now only the browser's save-data hint), "forget the downloaded game" (`clear()` exists),
   and the fallback "use my own data1.cab".
@@ -482,13 +501,17 @@ Done (W4, 2026-11-07), as far as it goes without the domain:
   release with the other packages; the repository variable `GHG_WEB_DATA_URL` sets the data's URL.
   Not run yet: the repository has no remote, and the image's tag was not pulled here.
 
-Left, waiting for the domain and its host (section 6):
+* The project's web page (2026-11-07, browser first): its deploy (`.github/workflows/pages.yml`)
+  builds the browser version from main and puts the package's page and engine under `play/`; the
+  home page leads with Play (the hero, its Workshop view, the first plate of the rack) and has a
+  Help entry on what the browser keeps. `tools/web_serve.py --site site` serves the same layout
+  locally (the page at `/`, the game at `play/`, the data at `play/data/`).
 
-* Copying the package to the host, and `data1.cab` with its manifest (made by
-  `tools/web_manifest.py`, as BUILDING.md tells) to the data's place, once, by hand. A deploy step
-  in CI would need the host's credentials as secrets.
-* On the project's web page: a "Play in the browser" link in the Download machine picker, and FAQ
-  entries (what is downloaded and kept, how to forget it). `site/` is the web page's own work.
+Left, waiting for the data host (section 6):
+
+* `data1.cab` with its manifest (made by `tools/web_manifest.py`, as BUILDING.md tells) on the
+  data host, with CORS for the project page's origin, once, by hand, and its URL in the
+  repository variable `GHG_WEB_DATA_URL`. Until then `play/` says the data is not there.
 
 ## 5. Phases
 
@@ -498,14 +521,14 @@ Left, waiting for the domain and its host (section 6):
 | W1. Data from the server | `web_data.cpp`, the manifest tool, the loader with its queues and cache, a local range server | on a throttled line the game starts at once, plays the same, and a second visit fetches nothing: **done 2026-11-07** |
 | W2. Saves | IDBFS, writing back after saves, saving when the tab goes away, export/import, Exit | the saves survive a reload and a killed tab; an exported save loads in the PC build: **done 2026-11-07** (a real killed tab on a phone not tried) |
 | W3. Browsers and devices | frame pacing, keys and full screen, touch, pads, sound, PWA, the cost of a frame | the game plays through with a mouse in Chrome, Firefox and Safari, with touch on Android and iOS: **Chrome, Firefox and Safari done 2026-11-07** (Firefox's full screen in a window left); phones, pads and hearing the sound left to try by hand |
-| W4. Release | the domain and its host, CI, the deploy, the project page's link | a `v*` tag gives the browser version, deployed to the domain: **package and CI done 2026-11-07**; the domain, the deploy and the link wait for the host |
+| W4. Release | the host, CI, the deploy, the project page's link | a `v*` tag gives the browser version, and the project's web page plays it: **package, CI, and the game on the project's web page done 2026-11-07**; the data host waits |
 | W5. Later (optional) | a smaller binary (Asyncify lists or JSPI), threads with cross-origin isolation, a WebGL 2 GPU renderer | each when there is a reason; **the GPU renderer done 2026-11-07** |
 
 ## 6. To decide
 
-* **The domain and the host**: one VPS with nginx (simplest, one origin), or a static host for
-  the page and an object store for the 28 MB cabinet (Cloudflare Pages + R2, with CORS). Both are
-  ready in the release package.
+* **The data host**: an object store for the 28 MB cabinet and its manifest (Cloudflare R2 with a
+  subdomain, CORS for the project page's origin: `r2-cors.json`), or a small server of its own.
+  The page and the engine are on the project's web page now (decision 6).
 * **Saving when the tab goes away** (decision 8): built (W2) as recommended. It behaves like
   closing the window, which the original only does at the end; without it a phone loses the
   progress since the last job. Taking it out is one line of the page (`ghg_page_hidden()`).
