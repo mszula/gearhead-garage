@@ -17,11 +17,28 @@
 #include "core/stream.h"
 #include "platform/fs.h"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+// The browser version's page writes the saves and the settings back to IndexedDB after a change
+EM_JS(void, ghgFilesChanged, (), {
+	if (Module.ghgFilesChanged)
+		Module.ghgFilesChanged();
+});
+#endif
+
 namespace Platform {
 
 namespace {
 
 bool g_readLog = false;
+
+/** A file was written or removed (the browser version keeps the files in IndexedDB) */
+void filesChanged() {
+#ifdef __EMSCRIPTEN__
+	ghgFilesChanged();
+#endif
+}
 std::string g_mountPoint;
 std::unique_ptr<VirtualFiles> g_mounted;
 
@@ -145,6 +162,8 @@ public:
 		if (std::rename(_tmp.c_str(), _path.c_str()) != 0)
 			_err = true;
 #endif
+		if (!_err)
+			filesChanged();
 	}
 	bool err() const override { return _err; }
 	int64 pos() const override { return _f ? std::ftell(_f) : 0; }
@@ -414,10 +433,13 @@ Core::WriteStream *createSave(const std::string &name) {
 bool removeSave(const std::string &name) {
 	const std::string path = joinPath(g_saveDir, name);
 #ifdef _WIN32
-	return DeleteFileW(widen(path).c_str()) != 0;
+	const bool ok = DeleteFileW(widen(path).c_str()) != 0;
 #else
-	return std::remove(path.c_str()) == 0;
+	const bool ok = std::remove(path.c_str()) == 0;
 #endif
+	if (ok)
+		filesChanged();
+	return ok;
 }
 
 std::vector<std::string> listSaves(const std::string &pattern) {

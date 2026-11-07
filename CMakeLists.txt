@@ -145,10 +145,10 @@ if(EMSCRIPTEN)
 		target_sources(gearhead-garage PRIVATE src/platform/web_page.cpp)
 		target_link_options(gearhead-garage PRIVATE -sENVIRONMENT=web -sASYNCIFY -sASYNCIFY_STACK_SIZE=131072
 		                    -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=1 -sFORCE_FILESYSTEM=1
-		                    -sINVOKE_RUN=0 -sEXPORTED_RUNTIME_METHODS=callMain,FS)
-		# The page and its data loader, next to the program
+		                    -sINVOKE_RUN=0 -sEXPORTED_RUNTIME_METHODS=callMain,FS -lidbfs.js)
+		# The page, its data loader and its saves, next to the program
 		set(_ghg_page_files)
-		foreach(f index.html data.js)
+		foreach(f index.html data.js saves.js)
 			add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${f}
 				COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/web/${f} ${CMAKE_CURRENT_BINARY_DIR}/${f}
 				DEPENDS ${CMAKE_SOURCE_DIR}/web/${f})

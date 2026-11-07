@@ -4,7 +4,8 @@
      click (the browser allows sound only after one). The game's data comes from data/ next to the
      page (data1.manifest and the CD's data1.cab: web/data.js fetches what the game reads), or
      from ?data=URL/; without a manifest the game looks for the files GHG_WEB_DATA packed in.
-     ?args=... adds command-line options, e.g. ?args=-CarID%204 starts in the workshop. -->
+     ?args=... adds command-line options, e.g. ?args=-CarID%204 starts in the workshop. The saves
+     and the settings stay in the browser (web/saves.js) and can be exported and imported here. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -25,6 +26,10 @@ body { display: grid; place-items: center; overflow: hidden; }
 	border-radius: 4px; color: #1a1408; background: linear-gradient(#e2b04a, var(--plate)); cursor: pointer; }
 #play:disabled { opacity: 0.5; cursor: default; }
 #status { color: var(--dim); font-size: 13px; min-height: 1.4em; max-width: 36em; }
+#saves { display: flex; gap: 16px; font-size: 13px; color: var(--dim); }
+#saves button { font: inherit; color: var(--fg); background: none; border: 0; padding: 0; text-decoration: underline;
+	cursor: pointer; }
+#saves button:disabled { color: var(--dim); text-decoration: none; cursor: default; }
 #wait { position: fixed; top: 12px; right: 12px; padding: 4px 10px; border-radius: 4px; font-size: 13px;
 	color: #1a1408; background: var(--plate); pointer-events: none; }
 </style>
@@ -36,20 +41,26 @@ body { display: grid; place-items: center; overflow: hidden; }
 	<h1>Gearhead Garage</h1>
 	<button id="play" disabled>Play</button>
 	<div id="status">Loading…</div>
+	<div id="saves">Saves: <button id="export" disabled>export</button> <button id="import" disabled>import</button></div>
+	<input id="import-files" type="file" accept=".zip,.mek" multiple hidden>
 </div>
 <div id="wait" hidden>Loading…</div>
 <script src="data.js"></script>
+<script src="saves.js"></script>
 <script>
 const canvas = document.getElementById('canvas');
 const start = document.getElementById('start');
 const play = document.getElementById('play');
 const status = document.getElementById('status');
 const wait = document.getElementById('wait');
+const exportButton = document.getElementById('export');
+const importButton = document.getElementById('import');
+const importFiles = document.getElementById('import-files');
 const params = new URLSearchParams(location.search);
 const args = (params.get('args') || '').split(' ').filter(Boolean);
 const dataUrl = params.get('data') || 'data/';
 const mb = n => (n / 1048576).toFixed(1);
-let runtimeReady = false, dataReady = false, manifest = null, waitTimer = 0;
+let runtimeReady = false, dataReady = false, manifest = null, waitTimer = 0, saves = null, playing = false;
 
 function stop(message) {
 	start.hidden = false;
@@ -69,9 +80,22 @@ var Module = {
 	print: text => console.log(text),
 	printErr: text => console.warn(text),
 	setStatus: text => { if (text && !manifest) status.textContent = text; },
-	onRuntimeInitialized: () => {
+	onRuntimeInitialized: async () => {
+		saves = new GhgSaves(Module.FS);
+		await saves.mount();
+		Module.ghgFilesChanged = () => saves.soon();
+		exportButton.disabled = importButton.disabled = false;
 		runtimeReady = true;
 		ready();
+	},
+	// The game ended (the sign-in screen's Exit): its saves are written back, and it starts again from here
+	ghgExit: async () => {
+		playing = false;
+		await saves.sync();
+		start.hidden = false;
+		play.textContent = 'Play again';
+		play.onclick = () => location.reload();
+		status.textContent = '';
 	},
 	onAbort: what => stop('The game stopped: ' + what),
 };
@@ -106,7 +130,47 @@ var Module = {
 	ready();
 })();
 
+// Hidden (the tab closed or put behind another, a phone's other app): the game saves what closing
+// its window saves, and the saves are written back now, as the page may not come back
+function hidden() {
+	if (!saves)
+		return;
+	if (playing)
+		Module._ghg_page_hidden();
+	saves.sync();
+}
+document.addEventListener('visibilitychange', () => {
+	if (document.visibilityState === 'hidden')
+		hidden();
+});
+window.addEventListener('pagehide', hidden);
+
+exportButton.addEventListener('click', () => {
+	const zip = saves.exportZip();
+	if (!zip) {
+		status.textContent = 'There are no saves yet.';
+		return;
+	}
+	const a = document.createElement('a');
+	a.href = URL.createObjectURL(zip);
+	a.download = 'gearhead-garage-saves.zip';
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+});
+importButton.addEventListener('click', () => importFiles.click());
+importFiles.addEventListener('change', async () => {
+	try {
+		const n = await saves.import(importFiles.files);
+		status.textContent = n ? `Imported ${n} file${n > 1 ? 's' : ''}.` : 'Nothing was imported (mechanicN.mek files or a zip of them).';
+	} catch (e) {
+		status.textContent = 'The saves could not be imported: ' + e.message;
+	}
+	importFiles.value = '';
+});
+
 play.addEventListener('click', () => {
+	if (playing || play.textContent !== 'Play')
+		return;
 	let options = args;
 	if (manifest) {
 		Module.FS.mkdir('/web');
@@ -116,6 +180,7 @@ play.addEventListener('click', () => {
 			navigator.storage.persist();
 	}
 	start.hidden = true;
+	playing = true;
 	canvas.focus();
 	Module.callMain(options);
 });
