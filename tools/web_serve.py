@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """A local server for the browser version (docs/WEB.md): the page from build/web and the game data
 (data1.manifest, data1.cab) under data/, with range requests as the real host answers them, and
-optionally a slow, late or unreliable line to test the data loader (web/data.js) on.
+optionally a slow, late or unreliable line to test the data loader (web/data.js) on. With --site,
+the project's web page at / and all that under play/, as GitHub Pages has them.
 
-  tools/web_serve.py [--port 8643] [--root build/web] [--data work/web-data]
+  tools/web_serve.py [--port 8643] [--root build/web] [--data work/web-data] [--site site]
                      [--rate KB/s] [--latency ms] [--fail 0.05] [--no-ranges] [--cors]
 """
 import argparse
@@ -27,6 +28,7 @@ def main():
     ap.add_argument('--fail', type=float, default=0, help='the share of data requests answered 503')
     ap.add_argument('--no-ranges', action='store_true', help='answer every request with the whole file')
     ap.add_argument('--cors', action='store_true', help='let pages of other origins fetch the data (a data domain)')
+    ap.add_argument('--site', help='the project\'s web page (site/) at /, the browser version under play/')
     opt = ap.parse_args()
     line = {'lock': threading.Lock(), 'free': 0.0}
 
@@ -48,11 +50,22 @@ def main():
         def __init__(self, *a, **k):
             super().__init__(*a, directory=opt.root, **k)
 
-        def translate_path(self, path):
+        def game_path(self, path):
+            """The browser version's part of @p path (from /), or None for the project's page"""
             p = path.split('?', 1)[0]
+            if not opt.site:
+                return p
+            return p[len('/play'):] if p == '/play' or p.startswith('/play/') else None
+
+        def translate_path(self, path):
+            p = self.game_path(path)
+            # (one handler serves every request of a connection: the folder is set for each)
+            self.directory = opt.site if p is None else opt.root
+            if p is None:
+                return super().translate_path(path)
             if p.startswith('/data/'):
                 return os.path.join(opt.data, os.path.basename(p))
-            return super().translate_path(path)
+            return super().translate_path(p or '/')
 
         def end_headers(self):
             self.send_header('Cache-Control', 'no-store')
@@ -68,7 +81,8 @@ def main():
             self.end_headers()
 
         def do_GET(self):
-            data = self.path.startswith('/data/')
+            p = self.game_path(self.path)
+            data = p is not None and p.startswith('/data/')
             path = self.translate_path(self.path)
             if not data or not os.path.isfile(path):
                 return super().do_GET()
@@ -108,7 +122,8 @@ def main():
                     throttle(len(piece))
 
     server = ThreadingHTTPServer(('127.0.0.1', opt.port), Handler)
-    print('http://localhost:%d/ (page: %s, data: %s)' % (opt.port, opt.root, opt.data), flush=True)
+    print('http://localhost:%d/ (%spage: %s, data: %s)' % (opt.port, 'site: %s, under play/ the ' % opt.site if opt.site else '',
+                                                       opt.root, opt.data), flush=True)
     server.serve_forever()
 
 
