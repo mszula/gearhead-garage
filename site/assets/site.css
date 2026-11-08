@@ -140,22 +140,6 @@ a:hover { color: #f3cf6e; }
 	box-shadow: inset 1px 0 0 #444;
 }
 
-.cash {
-	padding: .55rem .75rem .6rem;
-	background: var(--steel-900);
-	border: 2px solid; border-color: #101010 #454545 #454545 #101010;
-	text-align: right;
-	margin-bottom: .5rem;
-}
-.cash__amount {
-	display: block;
-	font: 400 2.2rem/1 var(--display);
-	color: var(--cash);
-	letter-spacing: .02em;
-	text-shadow: 0 0 10px rgba(92, 196, 127, .25), 1px 1px 0 #000;
-}
-.cash__note { display: block; font: 600 .95rem/1.2 var(--label); color: var(--steel-300); margin-top: .3rem; }
-
 .rack__nav { display: flex; flex-direction: column; gap: .6rem; }
 
 /* ------------------------------------------------------------ ochre plates (the game's buttons) */
@@ -852,9 +836,6 @@ main { min-width: 0; padding: 0 clamp(1rem, 4vw, 3rem) 3rem; }
 		border-left: 0; border-bottom: 2px solid var(--steel-950);
 		box-shadow: inset 0 -1px 0 #444;
 	}
-	.cash { margin: 0; display: flex; flex-direction: column; justify-content: center; flex: none; }
-	.cash__amount { font-size: 1.5rem; }
-	.cash__note { display: none; }
 	.rack__nav { flex-direction: row; gap: .5rem; }
 	.rack__nav .plate { flex: none; white-space: nowrap; }
 	.paused { grid-template-columns: minmax(0, 1fr); }

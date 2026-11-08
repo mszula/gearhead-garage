@@ -119,7 +119,6 @@
 .perf tbody tr + tr { border-top: 1px solid #222; }
 .perf caption { caption-side: bottom; padding-top: .6rem; text-align: left; font: 600 1rem/1.35 var(--label); color: var(--steel-300); }
 
-.story .code, .chapter .code { max-width: 46rem; }
 
 .next { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
 
@@ -183,8 +182,8 @@
 						<figcaption>The original under Wine, in 8-bit colour</figcaption>
 					</figure>
 					<figure>
-						<img src="assets/story/junkyard-engine.webp" width="640" height="460" loading="lazy" alt="The same JunkYard screen in the port's first engine, in smooth 16-bit colour.">
-						<figcaption>The same spot in the port's first engine</figcaption>
+						<img src="assets/story/junkyard-engine.webp" width="640" height="460" loading="lazy" alt="The same JunkYard screen in the port, in smooth 16-bit colour.">
+						<figcaption>The same spot in the port</figcaption>
 					</figure>
 				</div>
 			</section>
@@ -234,27 +233,10 @@
 			</section>
 
 			<!-- ======================================================= 4 -->
-			<section class="bay chapter" id="engine" data-screen="Job 4" aria-labelledby="engine-title">
-				<div class="job"><span class="job__tag">Job 4</span><h2 class="job__title" id="engine-title">Build the first engine</h2></div>
+			<section class="bay chapter" id="renderer" data-screen="Job 4" aria-labelledby="renderer-title">
+				<div class="job"><span class="job__tag">Job 4</span><h2 class="job__title" id="renderer-title">A renderer of its own</h2></div>
 				<div class="prose">
-					<p>The first engine was written for ScummVM, the program that keeps classic adventure games running on everything from phones to consoles. It came with decoders for the game’s images and sounds and a reader for the CD’s installer archives. Every screen came to life there: the workshop and its jobs, the Car Lot, the JunkYard, the Auction, the Catalog, Body Paint and the camera. Saved mechanics came out byte for byte the same as the original’s.</p>
-					<p>ScummVM is a home for adventure games and role-playing games, though, with strict rules about AI-written code, and a car-repair game wanted things of its own on handhelds: controls for pads and touch screens, packages for PortMaster and the Miyoo Mini, a renderer tuned for weak processors. So the engine moved out into a project of its own, with its whole history, and everything ScummVM had lent it was written anew.</p>
-					<p>Wherever the port follows the original’s code, it says so. Here is the camera that circles the car in the workshop, with the name of the original function it reimplements:</p>
-				</div>
-				<div class="code"><pre><code>void CarView::updateCamera() {
-	// CarView_updateCamera: ease 75 % towards the desired values
-	_dist += (_distD - _dist) * 0.75f;
-	_target += (_targetD - _target) * 0.75f;
-	_angles += (_anglesD - _angles) * 0.75f;
-	...
-}</code></pre></div>
-			</section>
-
-			<!-- ======================================================= 5 -->
-			<section class="bay chapter" id="renderer" data-screen="Job 5" aria-labelledby="renderer-title">
-				<div class="job"><span class="job__tag">Job 5</span><h2 class="job__title" id="renderer-title">A renderer of its own</h2></div>
-				<div class="prose">
-					<p>In ScummVM the 3D views went through TinyGL, a small software version of OpenGL. The port draws them itself, on the processor. A graphics card wouldn’t help where it matters most: the Miyoo Mini has no 3D chip at all, and the game paints its 3D into its own 2D pages and reads the pixels back.</p>
+					<p>The port draws its 3D views itself, on the processor. A graphics card wouldn’t help where it matters most: the Miyoo Mini has no 3D chip at all, and the game paints its 3D into its own 2D pages and reads the pixels back.</p>
 					<p>Speed came from doing less, and doing it in whole numbers: colours shaded in fixed point, perspective corrected every 16 pixels instead of every pixel, a loop compiled for each mix of texture, blending and depth test, and each view shared out across up to four processor cores.</p>
 				</div>
 				<div class="perf">
@@ -276,7 +258,7 @@
 				<div class="shot pair shot--pixels">
 					<figure>
 						<img src="assets/story/seams-before.webp" width="640" height="360" loading="lazy" alt="The front of a grey Mustang with thin white lines along the edges where triangles meet.">
-						<figcaption>Seams where triangles met, in the first engine</figcaption>
+						<figcaption>Seams where triangles met</figcaption>
 					</figure>
 					<figure>
 						<img src="assets/story/seams-after.webp" width="640" height="360" loading="lazy" alt="The same view of the Mustang with no lines between the triangles.">
@@ -288,27 +270,27 @@
 				</div>
 			</section>
 
-			<!-- ======================================================= 6 -->
-			<section class="bay chapter" id="testing" data-screen="Job 6" aria-labelledby="testing-title">
-				<div class="job"><span class="job__tag">Job 6</span><h2 class="job__title" id="testing-title">Test it like a player</h2></div>
+			<!-- ======================================================= 5 -->
+			<section class="bay chapter" id="testing" data-screen="Job 5" aria-labelledby="testing-title">
+				<div class="job"><span class="job__tag">Job 5</span><h2 class="job__title" id="testing-title">Test it like a player</h2></div>
 				<div class="prose">
 					<p>The port can be played by a script: clicks, keys, waits and screenshots. On virtual time, where the clock only moves when the game waits, a script gives the same screenshots on every run, so any change in the engine shows up as changed pixels.</p>
 					<p>Thirty scripts walk through the screens, and a bot plays the whole campaign, all 31 jobs, in about 25 seconds. The same scripts run with a gamepad or a touch screen standing in for the mouse, and under sanitizers that catch memory mistakes the moment they happen.</p>
 				</div>
 			</section>
 
-			<!-- ======================================================= 7 -->
-			<section class="bay chapter" id="everywhere" data-screen="Job 7" aria-labelledby="everywhere-title">
-				<div class="job"><span class="job__tag">Job 7</span><h2 class="job__title" id="everywhere-title">Take it everywhere</h2></div>
+			<!-- ======================================================= 6 -->
+			<section class="bay chapter" id="everywhere" data-screen="Job 6" aria-labelledby="everywhere-title">
+				<div class="job"><span class="job__tag">Job 6</span><h2 class="job__title" id="everywhere-title">Take it everywhere</h2></div>
 				<div class="prose">
 					<p>Everything that talks to the operating system sits in one thin layer on top of SDL: SDL 2 on computers, SDL 1.2 on the Miyoo Mini. Gamepads and touch screens turn into the mouse the game expects, so the game itself never knows the difference. The port reads the CD’s installer archives itself and finds the game on its own.</p>
 					<p>Packages for Windows, macOS, Linux, PortMaster handhelds and the Miyoo Mini come out of every release. Android, the Switch and the Vita are next.</p>
 				</div>
 			</section>
 
-			<!-- ======================================================= 8 -->
-			<section class="bay chapter" id="updates" data-screen="Job 8" aria-labelledby="updates-title">
-				<div class="job"><span class="job__tag">Job 8</span><h2 class="job__title" id="updates-title">Find the lost updates</h2></div>
+			<!-- ======================================================= 7 -->
+			<section class="bay chapter" id="updates" data-screen="Job 7" aria-labelledby="updates-title">
+				<div class="job"><span class="job__tag">Job 7</span><h2 class="job__title" id="updates-title">Find the lost updates</h2></div>
 				<div class="prose">
 					<p>Mekada kept working on the game after the CD shipped. Its updates came as seven small files from a website that is long gone, and the Wayback Machine still had every one of them. A few were simple: Santa’s Sleigh, a Christmas car the port takes as it is, and new graphics drivers.</p>
 					<p>Service Pack 1 was harder: a binary patch for the CD’s files, so it was applied the old way, by running its installer under Wine while a small tool clicked through the wizard. The 2002 build was packed with ASPack, which crashes under Wine, so Ghidra’s emulator ran the unpacker instead.</p>
@@ -342,7 +324,7 @@
 							<li><span class="credits__name">Mateusz Szuła</span><span class="credits__role">Reverse engineering, engine, ports</span></li>
 							<li><span class="credits__name">Claude (Anthropic)</span><span class="credits__role">AI assistant</span></li>
 						</ul>
-						<p class="credits__note">Built with Ghidra, Wine and SDL. The engine started life as a ScummVM engine.</p>
+						<p class="credits__note">Built with Ghidra, Wine and SDL.</p>
 					</div>
 				</div>
 			</section>
@@ -355,7 +337,6 @@
 			<a class="plate" href="#apart" data-for="apart">Take It Apart <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#rules" data-for="rules">The Rules <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#bugs" data-for="bugs">The Bugs <span class="plate__chev" aria-hidden="true">›</span></a>
-			<a class="plate" href="#engine" data-for="engine">First Engine <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#renderer" data-for="renderer">The Renderer <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#testing" data-for="testing">Testing <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#everywhere" data-for="everywhere">Everywhere <span class="plate__chev" aria-hidden="true">›</span></a>
