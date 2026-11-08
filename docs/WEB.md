@@ -349,11 +349,24 @@ Done (W2, 2026-11-07):
 
 * Its own HTML in the look of `site/` (the game's screens: the logo, the ochre plates, the
   Workshop's grey): `play/` of the project's web page. A **loading bar** (a segmented ochre gauge
-  in a sunken slot) counts the engine and the start's data in MB, with three steps (Engine, Game
-  data, Saves); on later visits it is full at once. The engine is fetched by the page itself and
-  handed to Emscripten (`Module.wasmBinary`), which would fetch it without telling how far it got;
-  a server that compresses it gives no usable length, so the package writes the engine's size into
-  the page (`ghg-engine`). "Play" works before it is all there and starts the game when it is.
+  in a sunken slot) counts every byte of the start as it arrives, in MB: the data's manifest, the
+  engine and the data the game reads first, with three steps (Engine, Game data, Saves); on later
+  visits it is full at once. The engine is fetched by the page itself and handed to Emscripten
+  (`Module.wasmBinary`), which would fetch it without telling how far it got; a server that
+  compresses it gives no usable length, so the package writes the engine's size into the page
+  (`ghg-engine`). "Play" works before it is all there and starts the game when it is.
+* The bar on a slow line (fixed 2026-11-08, after "on 3G it did not load, then jumped to 80%"):
+  it waited for the manifest, which shared the line with the engine, before it showed anything,
+  and the data only counted when a whole range (up to 512 KB, four at a time) had arrived. Now a
+  script in the page's head asks for the manifest (with priority) and the engine before anything
+  else, the page's own script comes before `data.js` and `saves.js` (it waits for them where it
+  needs them), the loader counts the bytes of start blocks still arriving (`GhgData.streaming`,
+  read from the answer's stream), and sizes not known yet are guessed for a moment (the start's,
+  6.0 MB, until the manifest tells it); the bar never goes back. Measured in Chrome with its
+  network emulation: on Fast 3G (1.6 Mbit/s, 560 ms) the bar moves from 1.4 s, by at most 0.6%
+  a sample, to 100% at 46 s; on Slow 3G (400 kbit/s, 2 s) from 4.4 s, one round trip after the
+  page shows, by at most 0.2%, to 100% at 182 s; the same embedded on the home page, and full at
+  once on a second visit.
   A missing manifest is an error unless the build packs the game (`GHG_WEB_DATA`), as is an error
   of the game: a line and "Try Again".
 * **Embedded** (`play/?embed=1`, done 2026-11-07): the home page's Play opens `play/` in a frame

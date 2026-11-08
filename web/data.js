@@ -11,8 +11,8 @@ class GhgData {
 	/**
 	 * @param manifest the manifest's bytes (ArrayBuffer)
 	 * @param baseUrl the folder of the manifest and the cabinet (with a trailing slash)
-	 * @param events onProgress(done, total) for the start's bytes, onWait(waiting) while the
-	 *   game waits for the network, onError(message)
+	 * @param events onProgress(done, total) for the start's bytes (counted as they arrive),
+	 *   onWait(waiting) while the game waits for the network, onError(message)
 	 */
 	constructor(manifest, baseUrl, events = {}) {
 		this.events = events;
@@ -25,7 +25,8 @@ class GhgData {
 		this.requests = 0;
 		this.order = 0;
 		this.waiting = 0;
-		this.startDone = 0;
+		this.startDone = 0;         // the start's bytes in whole blocks got
+		this.streaming = 0;         // and those of its blocks still arriving (the bar moves with them)
 		this.held = false;         // the page frozen in the back-forward cache: nothing kept meanwhile
 		this.background = !(navigator.connection && navigator.connection.saveData);
 		this.retryDelay = 500; // ms before the first retry of a failed request, doubled for each next
@@ -178,7 +179,7 @@ class GhgData {
 
 	progress() {
 		if (this.events.onProgress)
-			this.events.onProgress(this.startDone, this.startTotal);
+			this.events.onProgress(this.startDone + this.streaming, this.startTotal);
 	}
 
 	/** A promise of block @p index; a higher priority (lower number) moves it up the queue */
@@ -291,21 +292,25 @@ class GhgData {
 		for (let attempt = 0; attempt < 5; attempt++) {
 			if (attempt)
 				await new Promise(r => setTimeout(r, this.retryDelay * 2 ** (attempt - 1)));
+			const partial = new Map(); // block -> its bytes in this.streaming
 			try {
 				const res = await fetch(part.url, { headers: { Range: `bytes=${from}-${to}` } });
 				if (res.status !== 206 && res.status !== 200)
 					throw new Error(`${part.name}: HTTP ${res.status}`);
-				const body = new Uint8Array(await res.arrayBuffer());
 				// A server without ranges sends the whole file: keep every block of it
 				const base = res.status === 200 ? 0 : from;
+				const lo = res.status === 200 ? part.first : first, hi = res.status === 200 ? part.last : last;
+				const offset = b => (b - part.first) * this.blockSize - base;
+				const body = await this.readBody(res, lo, hi, offset, partial);
 				if (res.status === 200 && body.length !== part.size)
 					throw new Error(`${part.name}: ${body.length} bytes instead of ${part.size}`);
-				const lo = res.status === 200 ? part.first : first, hi = res.status === 200 ? part.last : last;
 				for (let b = lo; b <= hi; b++) {
-					const s = (b - part.first) * this.blockSize - base;
-					const block = body.slice(s, s + this.blockLength(b));
+					const block = body.slice(offset(b), offset(b) + this.blockLength(b));
 					if (block.length !== this.blockLength(b) || !await this.verify(b, block))
 						throw new Error(`${part.name}: block ${b} does not match the manifest`);
+					// (its bytes move from the arriving to the got)
+					this.streaming -= partial.get(b) || 0;
+					partial.delete(b);
 					if (!this.blocks.has(b))
 						this.got(b, block, true);
 				}
@@ -313,6 +318,9 @@ class GhgData {
 				break;
 			} catch (e) {
 				error = e;
+			} finally {
+				for (const n of partial.values())
+					this.streaming -= n;
 			}
 		}
 		this.requests--;
@@ -325,6 +333,44 @@ class GhgData {
 				}
 			}
 		this.pump();
+	}
+
+	/**
+	 * The body of @p res, its bytes of the start's blocks lo..hi (still wanted) counted in
+	 * this.streaming as they arrive and in @p partial per block; @p offset(b) is block b's in the body
+	 */
+	async readBody(res, lo, hi, offset, partial) {
+		if (!res.body || !res.body.getReader)
+			return new Uint8Array(await res.arrayBuffer());
+		const reader = res.body.getReader(), chunks = [];
+		let received = 0;
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done)
+				break;
+			chunks.push(value);
+			received += value.length;
+			let moved = false;
+			for (let b = lo; b <= hi; b++) {
+				if (!this.startSet.has(b) || this.blocks.has(b))
+					continue;
+				const n = Math.max(0, Math.min(this.blockLength(b), received - offset(b))), was = partial.get(b) || 0;
+				if (n !== was) {
+					partial.set(b, n);
+					this.streaming += n - was;
+					moved = true;
+				}
+			}
+			if (moved)
+				this.progress();
+		}
+		const body = new Uint8Array(received);
+		let at = 0;
+		for (const c of chunks) {
+			body.set(c, at);
+			at += c.length;
+		}
+		return body;
 	}
 
 	async verify(index, block) {

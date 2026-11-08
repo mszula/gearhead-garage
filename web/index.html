@@ -28,6 +28,15 @@
 <meta name="ghg-data" content="data/">
 <!-- The engine's size in bytes, for the bar when the server compresses it (tools/package.sh) -->
 <meta name="ghg-engine" content="">
+<script>
+// The data's manifest and the engine are asked for at once, before the page's other files (on a slow
+// line every round trip counts); the page's script below reads them as they arrive
+const early = (() => {
+	const data = new URLSearchParams(location.search).get('data') || document.querySelector('meta[name="ghg-data"]').content || 'data/';
+	const go = (url, options) => fetch(url, options).catch(e => e);
+	return { manifest: go(data + 'data1.manifest', { priority: 'high' }), engine: go('gearhead-garage.wasm') };
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
@@ -105,8 +114,6 @@ body { overflow: hidden; }
 	box-shadow: inset 1px 1px 0 rgba(255, 236, 170, .55), inset -1px -1px 0 rgba(70, 46, 0, .5);
 	transition: width .3s ease-out;
 }
-.gauge.is-busy .gauge__fill { width: 100%; opacity: .45; animation: crawl .9s linear infinite; }
-@keyframes crawl { to { background-position: 30px 0, 0 0; } }
 .gauge__text {
 	width: 100%; margin-top: -.55rem;
 	display: flex; justify-content: space-between; gap: 1rem;
@@ -157,7 +164,7 @@ body { overflow: hidden; }
 	background: linear-gradient(180deg, #d4a640, #a07620); border: 2px solid var(--ochre-rim);
 	pointer-events: none;
 }
-@media (prefers-reduced-motion: reduce) { .gauge__fill { transition: none; } .gauge.is-busy .gauge__fill { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gauge__fill { transition: none; } }
 </style>
 </head>
 <body>
@@ -170,10 +177,10 @@ body { overflow: hidden; }
 			<span class="logo__line logo__line--2" data-text="Garage"><span class="logo__fill">Garage</span></span>
 		</h1>
 		<p class="title" id="title">Opening the garage</p>
-		<div class="gauge is-busy" id="gauge" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100">
+		<div class="gauge" id="gauge" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
 			<div class="gauge__fill" id="gauge-fill"></div>
 		</div>
-		<div class="gauge__text"><span id="phase">Loading the engine</span><span class="gauge__amount" id="amount"></span></div>
+		<div class="gauge__text"><span id="phase">Connecting</span><span class="gauge__amount" id="amount"></span></div>
 		<ul class="steps">
 			<li id="step-engine">Engine</li>
 			<li id="step-data">Game data</li>
@@ -187,8 +194,6 @@ body { overflow: hidden; }
 	</div>
 </div>
 <div id="wait" hidden>Loading…</div>
-<script src="data.js"></script>
-<script src="saves.js"></script>
 <script>
 const canvas = document.getElementById('canvas');
 const start = document.getElementById('start');
@@ -212,7 +217,14 @@ if (!/\/play\/(index\.html)?$/.test(location.pathname))
 	document.getElementById('home').href = 'https://mszula.github.io/gearhead-garage/';
 let runtimeReady = false, dataReady = false, manifest = null, waitTimer = 0, saves = null, playing = false;
 let stopped = false, fullscreen = false, frozen = false, wanted = embedded;
-const engine = { done: 0, total: 0, here: false };
+// What the start downloads: the data's manifest, the engine and the data the game reads first; until
+// their sizes come (the answers' lengths, the manifest) guesses stand in: the engine 2.2 MB, the
+// manifest 0.2 MB and the newest data's start 6.0 MB
+const engine = { done: 0, total: 0, here: false }, index = { done: 0, total: 0 };
+const guess = { engine: 2.3e6, index: 2e5, start: 6.3e6 };
+let shown = 0; // the bar's share, which never goes back
+// The data loader and the saves (data.js, saves.js: after this script, so as not to hold the bar)
+const libraries = new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
 
 // The page's IndexedDB transactions still open (the saves, the blocks of data being kept), which a
 // page going into the back-forward cache aborts (see pagehide below)
@@ -256,23 +268,25 @@ function loaded() {
 	return runtimeReady && dataReady && (!Module.ghgData || Module.ghgData.startDone >= Module.ghgData.startTotal);
 }
 
-/** The bar, the steps and Play from what has come so far; starts the game once it is all here if asked */
+/**
+ * The bar, the steps and Play from what has come so far, every byte as it arrives (the loader counts
+ * those of blocks still arriving); starts the game once it is all here if asked
+ */
 function progress() {
 	if (stopped || playing)
 		return;
 	const data = Module.ghgData;
-	const dataDone = data ? Math.min(data.startDone, data.startTotal) : 0, dataTotal = data ? data.startTotal : 0;
-	// (the engine's size is known from the server or the page; else a guess until it is all here)
-	const engineTotal = engine.total || (engine.here ? engine.done : Math.max(engine.done * 1.25, 2.4e6));
-	const done = engine.done + dataDone, total = engineTotal + dataTotal;
-	const known = engine.total > 0 && (dataReady || data);
-	gauge.classList.toggle('is-busy', !known);
-	if (known) {
-		const share = Math.min(1, done / total);
-		document.getElementById('gauge-fill').style.width = (share * 100).toFixed(1) + '%';
-		gauge.setAttribute('aria-valuenow', Math.round(share * 100));
-		document.getElementById('amount').textContent = `${mb(done)} of ${mb(total)} MB`;
-	}
+	const dataTotal = data ? data.startTotal : dataReady ? 0 : guess.start;
+	const dataDone = data ? Math.min(data.startDone + data.streaming, dataTotal) : 0;
+	const engineTotal = engine.total || Math.max(engine.done, guess.engine);
+	const indexTotal = index.total || Math.max(index.done, manifest || dataReady ? index.done : guess.index);
+	const done = index.done + engine.done + dataDone, total = indexTotal + engineTotal + dataTotal;
+	shown = loaded() ? 1 : Math.max(shown, Math.min(0.999, done / total));
+	document.getElementById('gauge-fill').style.width = (shown * 100).toFixed(1) + '%';
+	gauge.setAttribute('aria-valuenow', Math.round(shown * 100));
+	// (the whole once the manifest and the engine's size tell it)
+	const known = engine.total > 0 && (data || dataReady);
+	document.getElementById('amount').textContent = done || known ? (known ? `${mb(done)} of ${mb(total)} MB` : `${mb(done)} MB`) : '';
 	document.getElementById('step-engine').classList.toggle('is-done', engine.here);
 	document.getElementById('step-data').classList.toggle('is-done', dataReady && (!data || dataDone >= dataTotal));
 	document.getElementById('step-saves').classList.toggle('is-done', runtimeReady);
@@ -286,7 +300,8 @@ function progress() {
 		else if (document.activeElement === document.body)
 			play.focus();
 	} else {
-		phase.textContent = !engine.here ? 'Loading the engine' : data && dataDone < dataTotal ? 'Loading the game data' : 'Opening the saves';
+		phase.textContent = !done ? 'Connecting' : !engine.here ? 'Loading the engine' : data && data.startDone < dataTotal || !dataReady ?
+			'Loading the game data' : 'Opening the saves';
 	}
 }
 
@@ -297,6 +312,7 @@ var Module = {
 	// (only the files GHG_WEB_DATA packed in, a local test, report this way; "Running..." is no news)
 	setStatus: text => { if (text && !manifest && !/^Running/.test(text)) status.textContent = text; },
 	onRuntimeInitialized: async () => {
+		await libraries;
 		saves = new GhgSaves(Module.FS);
 		await saves.mount();
 		Module.ghgFilesChanged = () => saves.soon();
@@ -322,38 +338,86 @@ var Module = {
 	onAbort: what => stop('The game stopped: ' + what),
 };
 
+/**
+ * The bytes of the answer @p asked (a promise of it) with @p counter.done and .total kept as they
+ * arrive (the total: @p size, else the answer's length unless compressed, whose length is not the
+ * file's); null with the answer when it is not one
+ */
+async function download(asked, counter, size) {
+	const res = await asked;
+	if (res instanceof Error)
+		throw res;
+	if (!res.ok)
+		return { res, bytes: null };
+	counter.total = size || (res.headers.get('Content-Encoding') ? 0 : Number(res.headers.get('Content-Length')) || 0);
+	progress();
+	let bytes;
+	if (res.body && res.body.getReader) {
+		const reader = res.body.getReader(), parts = [];
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done)
+				break;
+			parts.push(value);
+			counter.done += value.length;
+			progress();
+		}
+		bytes = new Uint8Array(counter.done);
+		let at = 0;
+		for (const p of parts) {
+			bytes.set(p, at);
+			at += p.length;
+		}
+	} else {
+		bytes = new Uint8Array(await res.arrayBuffer());
+		counter.done = bytes.length;
+	}
+	counter.total = counter.done;
+	return { res, bytes };
+}
+
+// The game's data: the manifest first (the bar learns the start's size from it), then the start's
+// blocks while the bar moves
+(async () => {
+	try {
+		const { res, bytes } = await download(early.manifest, index);
+		if (bytes) {
+			manifest = bytes.buffer;
+			await libraries;
+			Module.ghgData = new GhgData(manifest, dataUrl, {
+				onProgress: () => progress(),
+				onWait: waiting => {
+					clearTimeout(waitTimer);
+					if (waiting)
+						waitTimer = setTimeout(() => { wait.hidden = false; }, 150);
+					else
+						wait.hidden = true;
+				},
+				onError: message => stop('The game data could not be loaded: ' + message),
+			});
+			await Module.ghgData.open();
+			Module.ghgData.begin();
+		} else {
+			// No manifest: only a local test build has the game packed in (GHG_WEB_DATA)
+			const packed = await fetch('gearhead-garage.data', { method: 'HEAD' }).then(r => r.ok, () => false);
+			if (!packed)
+				throw new Error(`${dataUrl}data1.manifest is not there (HTTP ${res.status})`);
+		}
+	} catch (e) {
+		stop('The game data could not be loaded: ' + e.message);
+		return;
+	}
+	dataReady = true;
+	progress();
+})();
+
 // The engine with the bar moving: fetched here (Emscripten would fetch it without telling how far it
 // got) and handed to its loader, which then starts at once
 (async () => {
 	try {
-		const res = await fetch('gearhead-garage.wasm');
-		if (!res.ok)
+		const { res, bytes } = await download(early.engine, engine, engineSize);
+		if (!bytes)
 			throw new Error('HTTP ' + res.status);
-		// (a compressed answer's length is not the engine's: the page's own number then)
-		const length = Number(res.headers.get('Content-Length')) || 0;
-		engine.total = engineSize || (res.headers.get('Content-Encoding') ? 0 : length);
-		let bytes;
-		if (res.body && res.body.getReader) {
-			const reader = res.body.getReader(), parts = [];
-			for (;;) {
-				const { done, value } = await reader.read();
-				if (done)
-					break;
-				parts.push(value);
-				engine.done += value.length;
-				progress();
-			}
-			bytes = new Uint8Array(engine.done);
-			let at = 0;
-			for (const p of parts) {
-				bytes.set(p, at);
-				at += p.length;
-			}
-		} else {
-			bytes = new Uint8Array(await res.arrayBuffer());
-			engine.done = bytes.length;
-		}
-		engine.total = engine.done;
 		engine.here = true;
 		Module.wasmBinary = bytes;
 		const script = document.createElement('script');
@@ -390,39 +454,6 @@ window.addEventListener('message', async e => {
 		tellHome('saved');
 	}
 });
-
-// The game's data: the manifest, then the start's blocks while the bar moves
-(async () => {
-	try {
-		const res = await fetch(dataUrl + 'data1.manifest');
-		if (res.ok) {
-			manifest = await res.arrayBuffer();
-			Module.ghgData = new GhgData(manifest, dataUrl, {
-				onProgress: () => progress(),
-				onWait: waiting => {
-					clearTimeout(waitTimer);
-					if (waiting)
-						waitTimer = setTimeout(() => { wait.hidden = false; }, 150);
-					else
-						wait.hidden = true;
-				},
-				onError: message => stop('The game data could not be loaded: ' + message),
-			});
-			await Module.ghgData.open();
-			Module.ghgData.begin();
-		} else {
-			// No manifest: only a local test build has the game packed in (GHG_WEB_DATA)
-			const packed = await fetch('gearhead-garage.data', { method: 'HEAD' }).then(r => r.ok, () => false);
-			if (!packed)
-				throw new Error(`${dataUrl}data1.manifest is not there (HTTP ${res.status})`);
-		}
-	} catch (e) {
-		stop('The game data could not be loaded: ' + e.message);
-		return;
-	}
-	dataReady = true;
-	progress();
-})();
 
 // Hidden (the tab closed or put behind another, a phone's other app): the game saves what closing
 // its window saves, and the saves are written back now, as the page may not come back
@@ -533,5 +564,8 @@ play.addEventListener('click', () => {
 tellHome('loading');
 progress();
 </script>
+<!-- After the page's script, so that its bar moves while these load (it waits for them: libraries) -->
+<script src="data.js"></script>
+<script src="saves.js"></script>
 </body>
 </html>

@@ -40,8 +40,9 @@ function manifest() {
 	return all.buffer.slice(all.byteOffset, all.byteOffset + all.length);
 }
 
-/** A fetch of test.cab: ranges (unless @p ranges is false), some requests failing, a log of them */
-function server({ ranges = true, failEvery = 0, corrupt = -1 } = {}) {
+/** A fetch of test.cab: ranges (unless @p ranges is false), some requests failing, a log of them;
+ * with @p piece, a body that arrives in pieces of that many bytes (a stream's reader) */
+function server({ ranges = true, failEvery = 0, corrupt = -1, piece = 0 } = {}) {
 	const log = [];
 	let n = 0;
 	const fetch = async (url, opts) => {
@@ -54,7 +55,19 @@ function server({ ranges = true, failEvery = 0, corrupt = -1 } = {}) {
 		if (corrupt >= 0 && ranges && +m[1] <= corrupt * BLOCK && corrupt * BLOCK <= +m[2])
 			body[corrupt * BLOCK - +m[1]] ^= 0xFF;
 		await new Promise(r => setTimeout(r, 1));
-		return { status: ranges ? 206 : 200, arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.length) };
+		const res = { status: ranges ? 206 : 200, arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.length) };
+		if (piece) {
+			let at = 0;
+			res.body = { getReader: () => ({ read: async () => {
+				await new Promise(r => setTimeout(r, 1));
+				if (at >= body.length)
+					return { done: true };
+				const value = new Uint8Array(body.subarray(at, at + piece));
+				at += piece;
+				return { done: false, value };
+			} }) };
+		}
+		return res;
 	};
 	return { fetch, log };
 }
@@ -193,6 +206,22 @@ const tests = {
 		while (g.requests)
 			await new Promise(r => setTimeout(r, 5));
 		assert.strictEqual(g.blocks.size, wholeBlocks);
+	},
+	async 'the bytes of the start count as they arrive'() {
+		const g = loader(server({ piece: 4000 }).fetch);
+		const seen = [];
+		g.events.onProgress = (done, total) => seen.push([done, total]);
+		await g.open();
+		g.begin();
+		while (g.pending.size)
+			await new Promise(r => setTimeout(r, 5));
+		const total = start.length * BLOCK;
+		assert.ok(seen.some(([done]) => done > 0 && done % BLOCK !== 0), 'no progress inside a block');
+		for (let i = 1; i < seen.length; i++)
+			assert.ok(seen[i][0] >= seen[i - 1][0], `progress went back at ${i}: ${seen[i - 1][0]} -> ${seen[i][0]}`);
+		assert.deepStrictEqual(seen[seen.length - 1], [total, total]);
+		assert.strictEqual(g.streaming, 0);
+		assert.strictEqual(g.startDone, total);
 	},
 	async 'a block that does not match is an error'() {
 		let error = '';
