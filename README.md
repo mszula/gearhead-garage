@@ -53,9 +53,9 @@ The game follows the device used last (the pause menu's "Controls" item fixes on
 | Pointer | the mouse | left stick (L1/R1 held: slowly) | the finger |
 | Left button (click, hold, drag) | left button | A | tap, or hold / drag the finger |
 | Right button (turn the car) | right button drag | B held + left stick | two fingers dragged |
-| Arrows (turn the car, walk) | arrow keys | d-pad or right stick | two fingers / the on-screen arrows |
+| Arrows (turn the car, walk) | arrow keys or W A S D | d-pad or right stick | two fingers / the on-screen arrows |
 | Pause menu | Esc or F10 | Start | tap the black bar beside the picture (where the pause sign is), three fingers, or Android's back |
-| In the pause menu | arrows, Enter, Esc | d-pad, A, B | tap the items |
+| In the pause menu | arrows or W / S, Enter, Esc | d-pad, A, B | tap the items |
 | Typing the name | the keyboard | on-screen keyboard: d-pad, A types, B deletes, X space, Y shift, Start done, Back cancel | on-screen keyboard (or the system's, pause menu "Text entry") |
 
 A controller without sticks (the Miyoo Mini, some handhelds) moves the pointer with the d-pad: a
@@ -64,7 +64,9 @@ dpad; also in the pause menu).
 
 The settings behind them (`gearhead.cfg`, or `--set KEY=VALUE`): `controls` (auto, mouse, pad,
 touch), `keyboard` (auto: the on-screen keyboard, system: the system's keyboard for touch, off),
-`pad_pointer` and `pad_speed` (pointer pixels per second at full stick, default 700).
+`pad_pointer` and `pad_speed` (pointer pixels per second at full stick, default 700), `wasd`
+(default on: W A S D are also the arrows, wherever they are on the layout, and letters while a name
+is typed).
 
 ### Graphics options
 

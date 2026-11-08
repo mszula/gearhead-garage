@@ -64,7 +64,7 @@
 					Use arrow keys to rotate view
 				</div>
 				<canvas class="viewport__canvas" id="car" width="344" height="148" tabindex="0" role="img"
-					aria-label="An orange late-sixties coupe turning on the spot, drawn by the port. Use the left and right arrow keys to turn it."></canvas>
+					aria-label="An orange late-sixties coupe turning on the spot, drawn by the port. Use the left and right arrow keys, or A and D, to turn it."></canvas>
 				<div class="viewport__controls">
 					<button class="arrow" type="button" id="car-left" aria-label="Turn the car left">
 						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 1v14L3 8z"/></svg>
@@ -80,7 +80,7 @@
 				<!-- The game itself, here once Play is pressed (play/ in a frame of its own) -->
 				<div class="viewport__game" id="game" hidden></div>
 				<div class="viewport__bar" id="game-bar" hidden>
-					<span class="viewport__bar-hint">F10 or Esc: the pause menu. Your mechanics stay in this browser.</span>
+					<span class="viewport__bar-hint">W A S D or the arrows turn the car and walk; F10 or Esc opens the pause menu. Your mechanics stay in this browser.</span>
 					<button class="plate plate--small" type="button" id="game-full">Full Screen <span class="plate__chev" aria-hidden="true">›</span></button>
 					<a class="plate plate--small" href="play/" id="game-window">Play In A Tab Of Its Own <span class="plate__chev" aria-hidden="true">›</span></a>
 				</div>
@@ -492,6 +492,10 @@
 						<span class="adds__text"><code>-CarID</code>, <code>-JobID</code>, <code>-Skill</code> and <code>-PrintableSnaps</code> on the command line do what they did in 1999.</span>
 					</li>
 					<li class="adds__item">
+						<span class="adds__title">W A S D</span>
+						<span class="adds__text">They do what the arrow keys do: turn the car, walk the junkyard and the Car Lot, move through the pause menu. While you type a name they are letters again.</span>
+					</li>
+					<li class="adds__item">
 						<span class="adds__title">Gamepads and touch screens</span>
 						<span class="adds__text">The left stick moves the pointer, A and B are the mouse buttons and Start or Back opens the pause menu. On a touch screen, tap and drag, two fingers turn the car, and a tap on the black bar beside the picture opens the pause menu. Names are typed on an on-screen keyboard.</span>
 					</li>
@@ -669,15 +673,17 @@
 	hold(document.getElementById('car-left'), -1);
 	hold(document.getElementById('car-right'), 1);
 
+	// The arrows, or A and D as in the game (by position: Q and D on a French keyboard)
+	const turnOf = (e) => e.key === 'ArrowLeft' || e.code === 'KeyA' ? -1 : e.key === 'ArrowRight' || e.code === 'KeyD' ? 1 : 0;
 	canvas.addEventListener('keydown', (e) => {
-		if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+		const dir = turnOf(e);
+		if (dir) {
 			e.preventDefault(); take();
-			const dir = e.key === 'ArrowRight' ? 1 : -1;
 			if (!e.repeat) { spin = dir; acc = 1; }
 		}
 	});
 	canvas.addEventListener('keyup', (e) => {
-		if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') spin = 0;
+		if (turnOf(e)) spin = 0;
 	});
 	canvas.addEventListener('blur', () => { spin = 0; });
 

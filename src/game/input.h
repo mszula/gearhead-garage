@@ -77,6 +77,8 @@ public:
 	KeyHook *keyHook() const { return _hook; }
 	/** The pad and touch controls (not in the original), which get their events from poll() */
 	void setControls(Controls *c) { _controls = c; }
+	/** W A S D also as the arrows, but not while a name is typed (not in the original; setting wasd) */
+	void setWasd(bool on) { _wasd = on; }
 	Controls *controls() const { return _controls; }
 
 	const Point &mouse() const { return _mouse; }
@@ -117,6 +119,8 @@ private:
 	std::vector<ButtonChange> _pending;
 	bool _keys[256];
 	int _prevKeys[8];  ///< keys reported down last frame (g_Input+0x64)
+	bool _wasd;
+	bool _arrowKey[4], _arrowLetter[4]; ///< up, left, down, right held as the arrow, as its letter
 };
 
 } // End of namespace Gearhead

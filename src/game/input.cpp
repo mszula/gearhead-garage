@@ -13,11 +13,13 @@ static Point clampPointer(const Point &p) {
 }
 
 Input::Input() : _root(nullptr), _capture(nullptr), _keyTarget(nullptr), _hook(nullptr), _controls(nullptr),
-	_buttons(0), _prevButtons(0) {
+	_buttons(0), _prevButtons(0), _wasd(true) {
 	for (int i = 0; i < 256; i++)
 		_keys[i] = false;
 	for (int i = 0; i < 8; i++)
 		_prevKeys[i] = 0;
+	for (int i = 0; i < 4; i++)
+		_arrowKey[i] = _arrowLetter[i] = false;
 }
 
 int Input::scanCodeForChar(int c) {
@@ -53,6 +55,20 @@ void Input::handleKey(int scanCode, int ascii, bool down) {
 	if (scanCode <= 0 || scanCode >= 256)
 		return;
 	_keys[scanCode] = down;
+	// W A S D as the arrows (not in the original): they turn the car, walk the yards and move in the
+	// pause menu as the arrows do; while a name is typed they are letters. An arrow is held while
+	// its key or its letter is (a letter let go, typing or not, lets go of its arrow).
+	static const int kArrows[4] = { kScanUp, kScanLeft, kScanDown, kScanRight };
+	static const int kLetters[4] = { 0x11, 0x1E, 0x1F, 0x20 }; // W A S D, wherever they are on the layout
+	for (int i = 0; i < 4; i++) {
+		if (scanCode == kArrows[i])
+			_arrowKey[i] = down;
+		else if (scanCode == kLetters[i])
+			_arrowLetter[i] = down && _wasd && !_hook;
+		else
+			continue;
+		_keys[kArrows[i]] = _arrowKey[i] || _arrowLetter[i];
+	}
 }
 
 void Input::injectMouse(const Point &p) {
@@ -81,6 +97,8 @@ void Input::resetState() {
 		_keys[i] = false;
 	for (int i = 0; i < 8; i++)
 		_prevKeys[i] = 0;
+	for (int i = 0; i < 4; i++)
+		_arrowKey[i] = _arrowLetter[i] = false;
 	_buttons = _prevButtons = 0;
 	_pending.clear();
 	_prevMouse = _mouse;

@@ -1,0 +1,24 @@
+# W A S D as the arrows (gearhead_carid=4): the turns of keys.txt with D and W, which give the same
+# view, then S moving down the pause menu
+wait 4500
+keydown d
+wait 600
+keyup d
+wait 1200
+dump view
+keydown w
+wait 400
+keyup w
+wait 1200
+dump view
+shot @RUN@/w0_turned.png
+key f10
+wait 600
+key s
+wait 300
+key s
+wait 300
+shot @RUN@/w1_menu.png
+key esc
+wait 600
+quit

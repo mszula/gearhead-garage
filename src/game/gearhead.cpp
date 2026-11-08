@@ -513,6 +513,8 @@ bool GearheadEngine::run() {
 	cfg.registerDefault("game_version", "auto");
 	setVersionSetting(cfg.get("game_version"));
 	_input = new Input();
+	cfg.registerDefault("wasd", true);
+	_input->setWasd(cfg.getBool("wasd"));
 	_controls = new Controls(*_input);
 	_input->setControls(_controls);
 	_snd = new SoundManager(*_res);
