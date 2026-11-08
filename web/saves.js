@@ -2,7 +2,8 @@
 // The browser version's saves (docs/WEB.md): the game's folder /persist (gearhead.cfg and saves/,
 // src/platform/sdl2_platform.cpp) kept in IndexedDB, written back after every change and when the
 // page is hidden; exported as a zip of the saves and imported from one, or from .mek files: the
-// same files as the PC version's, and the original's Data\Mechanics\N.mek.
+// same files as the PC version's, and the original's Data\Mechanics\N.mek. The mechanic saved last
+// is noted for the project's home page (the same origin), whose Play then continues with it.
 'use strict';
 
 class GhgSaves {
@@ -28,6 +29,7 @@ class GhgSaves {
 		}));
 		if (!this.exists(this.dir))
 			this.fs.mkdir(this.dir);
+		this.note();
 	}
 
 	exists(path) {
@@ -53,6 +55,7 @@ class GhgSaves {
 			resolve();
 		})).then(() => {
 			this.syncing = null;
+			this.note();
 			if (this.again) {
 				this.again = false;
 				return this.sync();
@@ -86,6 +89,60 @@ class GhgSaves {
 		return this.fs.readdir(this.dir)
 			.filter(name => name !== '.' && name !== '..' && this.fs.isFile(this.fs.stat(this.dir + '/' + name).mode))
 			.map(name => ({ name, data: this.fs.readFile(this.dir + '/' + name) }));
+	}
+
+	/**
+	 * Notes the mechanic saved last for the home page: localStorage ghg-mechanic = {slot, name, cash},
+	 * which its Play offers to continue (--load slot); removed when there is none
+	 */
+	note() {
+		try {
+			const saved = this.fs.readdir(this.dir)
+				.map(name => ({ name, slot: /^mechanic(\d)\.mek$/.exec(name) }))
+				.filter(f => f.slot)
+				.map(f => ({ ...f, time: Number(this.fs.stat(this.dir + '/' + f.name).mtime) }))
+				.sort((a, b) => b.time - a.time);
+			for (const f of saved) {
+				const mechanic = GhgSaves.mechanic(this.fs.readFile(this.dir + '/' + f.name));
+				if (mechanic) {
+					localStorage.setItem('ghg-mechanic', JSON.stringify({ slot: Number(f.slot[1]), ...mechanic }));
+					return;
+				}
+			}
+			localStorage.removeItem('ghg-mechanic');
+		} catch (e) {
+			// no storage (a private window, blocked): the home page just offers Play
+		}
+	}
+
+	/**
+	 * The name and the cash in a mechanic's save (MECHANICFILE > MECHANIC > MECH_NAME, MECH_CASH:
+	 * docs/re/logic/datamodel.md §5), or null when it is not one
+	 */
+	static mechanic(data) {
+		const v = new DataView(data.buffer, data.byteOffset, data.length);
+		// The chunk tagged @p tag (type << 28 | id) among those in [from, to)
+		const find = (from, to, tag) => {
+			for (let p = from; p + 8 <= to;) {
+				const size = v.getUint32(p + 4, true);
+				if (p + 8 + size > to)
+					return null;
+				if (v.getUint32(p, true) === tag)
+					return { at: p + 8, end: p + 8 + size };
+				p += 8 + size;
+			}
+			return null;
+		};
+		const file = find(0, data.length, 0x80000003);
+		const mechanic = file && find(file.at, file.end, 0x80000066);
+		const name = mechanic && find(mechanic.at, mechanic.end, 0x60000579);
+		const cash = mechanic && find(mechanic.at, mechanic.end, 0x4000057B);
+		if (!name || !cash || cash.end - cash.at !== 4)
+			return null;
+		return {
+			name: new TextDecoder('windows-1252').decode(data.subarray(name.at, name.end)),
+			cash: v.getFloat32(cash.at, true),
+		};
 	}
 
 	/** The saves as a zip (null when there are none) */

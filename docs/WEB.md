@@ -335,6 +335,13 @@ Done (W2, 2026-11-07):
   writes the saves back and shows "Play again" (a reload).
 * The start screen exports the saves as a zip (stored, the PC's file names) and imports one, or
   `.mek` files; the original's `N.mek` becomes `mechanicN.mek`, and replacing a save asks first.
+* **Continue on the home page** (2026-11-08): after the folder is read and after every write-back
+  the page notes the newest `mechanicN.mek` (by its time) in `localStorage` as `ghg-mechanic`
+  (`{slot, name, cash}`, read from its `MECH_NAME` and `MECH_CASH`), or removes the note when there
+  is none. The home page (the same origin) then offers "Continue: name" and starts the game with
+  `--load slot`, which signs that mechanic in, or shows the sign-in sheet when the slot is empty.
+  Checked in Chrome: a mechanic written into the folder gives the note, removing it takes it away,
+  and Continue starts the frame with `--load`.
 * Checked in Chrome: a save made by the hidden-page path and the settings survive a reload; a new
   mechanic, Exit, "Play again"; an exported zip passes `zipfile`'s test and its mechanic signs in
   in the PC build (`--load 0`); the import of the zip and of `3.mek`. The engine's test batch is

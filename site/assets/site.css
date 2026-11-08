@@ -302,6 +302,7 @@ main { min-width: 0; padding: 0 clamp(1rem, 4vw, 3rem) 3rem; }
 .hero__actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
 .hero__actions .plate { min-width: 12rem; }
 .hero__actions .plate--go { min-width: 16rem; }
+.hero__alt { margin: .9rem 0 0; color: var(--steel-300); }
 
 /* Play: the plate that matters most, a shade brighter */
 .plate--go {
@@ -636,6 +637,17 @@ main { min-width: 0; padding: 0 clamp(1rem, 4vw, 3rem) 3rem; }
 	border-bottom: 2px solid #2a2a2a;
 }
 .help__icon { width: 1.35rem; height: 1.35rem; fill: var(--ochre-hi); }
+.help__group {
+	margin: 0;
+	padding: .55rem 1rem .45rem;
+	font: 700 1rem/1 var(--label);
+	letter-spacing: .08em;
+	text-transform: uppercase;
+	color: var(--steel-400);
+	background: #111;
+	border-bottom: 1px solid #262626;
+}
+.faq + .help__group { border-top: 1px solid #262626; }
 .faq + .faq { border-top: 1px solid #262626; }
 .faq__q {
 	display: flex; align-items: center; gap: .75rem;
@@ -729,6 +741,11 @@ main { min-width: 0; padding: 0 clamp(1rem, 4vw, 3rem) 3rem; }
 .adds__text { color: var(--steel-300); }
 .adds__text code { color: var(--steel-100); }
 .adds__status { display: inline-block; margin-left: .4rem; vertical-align: .1em; }
+/* Two columns: what playing in the browser is like, what the apps add */
+.adds--grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; max-width: 56rem; }
+.adds__actions { display: flex; margin-top: .75rem; }
+.adds__actions .plate { min-width: 16rem; }
+.apps { margin-top: 2.5rem; }
 
 /* ------------------------------------------------------------ extras (graphics options) */
 
@@ -794,7 +811,8 @@ main { min-width: 0; padding: 0 clamp(1rem, 4vw, 3rem) 3rem; }
 .extras__note { margin: 1.25rem 0 0; max-width: 44rem; color: var(--steel-300); }
 
 @media (max-width: 760px) {
-	.extras, .extras__pair { grid-template-columns: minmax(0, 1fr); }
+	.extras, .extras__pair, .adds--grid { grid-template-columns: minmax(0, 1fr); }
+	.adds__actions .plate { min-width: 0; width: 100%; }
 }
 
 /* ------------------------------------------------------------ Under the hood */
