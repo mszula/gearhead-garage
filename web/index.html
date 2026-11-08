@@ -34,7 +34,16 @@
 const early = (() => {
 	const data = new URLSearchParams(location.search).get('data') || document.querySelector('meta[name="ghg-data"]').content || 'data/';
 	const go = (url, options) => fetch(url, options).catch(e => e);
-	return { manifest: go(data + 'data1.manifest', { priority: 'high' }), engine: go('gearhead-garage.wasm') };
+	// One that failed is asked for again, twice, a moment apart: a browser can drop a request made while
+	// the page loads (Chrome with DevTools open did), and the start screen would say Try Again
+	const ask = (url, options) => go(url, options).then(async res => {
+		for (let i = 1; i <= 2 && res instanceof Error; i++) {
+			await new Promise(resolve => setTimeout(resolve, 400 * i));
+			res = await go(url, options);
+		}
+		return res;
+	});
+	return { manifest: ask(data + 'data1.manifest', { priority: 'high' }), engine: ask('gearhead-garage.wasm') };
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -119,7 +128,7 @@ body { overflow: hidden; }
 	display: flex; justify-content: space-between; gap: 1rem;
 	font: 700 1.05rem/1.2 var(--label); letter-spacing: .02em; color: #e6e6e6; text-shadow: 1px 1px 0 #111;
 }
-.gauge__amount { color: var(--steel-300); font-variant-numeric: tabular-nums; }
+.gauge__amount { color: var(--steel-300); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .steps { display: flex; gap: 1.4rem; margin: 0; padding: 0; list-style: none; font: 600 1rem/1 var(--label); color: var(--steel-300); }
 .steps li::before { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-right: .4rem; vertical-align: .1em;
 	border: 1px solid #111; background: #5a5a5a; }
@@ -300,8 +309,11 @@ function progress() {
 		else if (document.activeElement === document.body)
 			play.focus();
 	} else {
-		phase.textContent = !done ? 'Connecting' : !engine.here ? 'Loading the engine' : data && data.startDone < dataTotal || !dataReady ?
-			'Loading the game data' : 'Opening the saves';
+		// (the engine and the data come at once, the engine often last: it shares the line with the data's
+		// blocks; the both of them short enough for one line on a phone)
+		const engineComing = !engine.here, dataComing = data && data.startDone < dataTotal || !dataReady;
+		phase.textContent = !done ? 'Connecting' : engineComing && dataComing ? 'Loading the engine and the data' :
+			engineComing ? 'Loading the engine' : dataComing ? 'Loading the game data' : 'Opening the saves';
 	}
 }
 
