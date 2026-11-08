@@ -301,6 +301,7 @@ function progress() {
 	document.getElementById('step-saves').classList.toggle('is-done', runtimeReady);
 	const phase = document.getElementById('phase');
 	if (loaded()) {
+		keepForOffline();
 		phase.textContent = wanted ? 'Starting the game' : 'Ready';
 		play.disabled = false;
 		play.firstChild.textContent = 'Play ';
@@ -431,7 +432,7 @@ async function download(asked, counter, size) {
 		if (!bytes)
 			throw new Error('HTTP ' + res.status);
 		engine.here = true;
-		Module.wasmBinary = bytes;
+		engine.bytes = Module.wasmBinary = bytes;
 		const script = document.createElement('script');
 		script.src = 'gearhead-garage.js';
 		script.onerror = () => stop('The engine could not be loaded.');
@@ -540,6 +541,38 @@ importFiles.addEventListener('change', async () => {
 // The page and the engine also offline (sw.js)
 if ('serviceWorker' in navigator)
 	navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/**
+ * What a start needs without a network, put into the service worker's cache under its keys (the
+ * address without the query) once it is all here: on the first visit the page, the engine and the
+ * data's manifest came before the worker was there, and it keeps only what passes through it. The
+ * engine and the manifest are the bytes this page got; the page's small files are fetched again.
+ * Entries the worker keeps already stay as they are (it renews them whenever it fetches them).
+ */
+let kept = false;
+async function keepForOffline() {
+	if (kept || !('serviceWorker' in navigator) || !window.caches)
+		return;
+	kept = true;
+	const key = path => {
+		const url = new URL(path, location.href);
+		return url.origin + url.pathname;
+	};
+	try {
+		const cache = await caches.open('gearhead-garage');
+		const put = async (path, bytes, type) => {
+			if (bytes && !await cache.match(key(path)))
+				await cache.put(key(path), new Response(bytes, { headers: { 'Content-Type': type } }));
+		};
+		await put('gearhead-garage.wasm', engine.bytes, 'application/wasm');
+		await put(dataUrl + 'data1.manifest', manifest, 'application/octet-stream');
+		for (const file of ['./', 'data.js', 'saves.js', 'gearhead-garage.js'])
+			if (!await cache.match(key(file)))
+				await cache.add(file);
+	} catch (e) {
+		// no cache (a private window): the game needs the network every time
+	}
+}
 
 /** Starts the game (once) */
 function begin() {

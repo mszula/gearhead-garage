@@ -395,10 +395,11 @@ Done (W2, 2026-11-07):
   import; now only on the start screen), "forget the downloaded game".
 * The sign-in screen's Exit cannot close a tab: the page shows its start screen again ("Play
   again"), with the saves written back (done, W2).
-* A web manifest and a service worker that caches the engine (the data is in IndexedDB already):
-  the game plays offline once downloaded and can be put on a phone's home screen, which on an
-  iPhone is also the only way to get the whole screen (Safari has no full-screen API there except
-  for video). Done (W3); the home screen not tried on a phone.
+* A web manifest and a service worker that caches the page, the engine and the data's manifest (the
+  data is in IndexedDB already): after one visit the game starts offline (the manifest from the
+  data's own host too: "The browser's habits" below), and it can be put on a phone's home screen,
+  which on an iPhone is also the only way to get the whole screen (Safari has no full-screen API
+  there except for video). Done (W3); the home screen not tried on a phone.
 
 ### The browser's habits
 
@@ -429,6 +430,15 @@ through its DevTools protocol):
   (`web/sw.js`) that takes the page, the engine and the data's manifest from the network and
   keeps them, and from its cache without a network; the cabinet's ranges it leaves to the loader.
   With the server stopped, a reload played from the cache and IndexedDB.
+  **On the data's own host** (fixed 2026-11-08): the worker took only requests of its own origin,
+  so with the data on another host, as published, the manifest was never kept and a start without
+  a network failed. It now also takes a `.manifest` of any origin. And on the first visit the page,
+  the engine and the manifest come before the worker is there, so it kept them only from the
+  second visit on: once the start is all here the page puts them into the worker's cache itself
+  (`keepForOffline()`: the engine's and the manifest's bytes it got, the page's small files fetched
+  again), leaving be what the worker keeps already. Checked in Chrome on a fresh origin with the
+  data on another one (`?data=` the CORS server): one visit, both servers stopped, a reload, and
+  Play starts the game. What the background had not fetched yet still needs the network.
 * **Phone sizes**: in landscape the picture fills the height with bars at the sides; the start
   screen fits.
 
