@@ -1,111 +1,112 @@
+<p align="center">
+  <a href="https://mszula.github.io/gearhead-garage/"><img src="site/og.png" alt="Gearhead Garage: the 1999 car-repair game, rebuilt for today's computers and handhelds" width="720"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/mszula/gearhead-garage/actions/workflows/build.yml"><img src="https://github.com/mszula/gearhead-garage/actions/workflows/build.yml/badge.svg?branch=main" alt="Build status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
+  <img src="https://img.shields.io/badge/C%2B%2B17-SDL2-555555" alt="C++17 and SDL2">
+  <a href="https://mszula.github.io/gearhead-garage/"><img src="https://img.shields.io/badge/website-gearhead--garage-c98a1b" alt="Website"></a>
+</p>
+
 # Gearhead Garage
 
 A portable reimplementation of the engine of *Gearhead Garage* (1999), the virtual car-repair game,
-for PCs, handhelds and Android. It needs the data files of the original game, which are not part of
-this project.
+for PCs, handhelds and the browser. The engine was rebuilt by reverse engineering the original, down
+to its quirks, on plain C++17 and SDL2.
 
-**Status:** phase 5 of the port ([docs/PLAN.md](docs/PLAN.md)). The whole game runs (the workshop
-and its jobs, the Car Lot, the JunkYard, the Auction, the Catalog, Body Paint, the camera), from an
-installed game or straight from the CD, with a pause menu for the save slots and the settings, and it
-can be played with a mouse, a game controller or a touch screen alone. Everything is the project's own
-code on plain C++17 and SDL2 (SDL 1.2 on the Miyoo Mini): decoders for the game's file formats, the
-InstallShield cabinet reader and a software rasteriser for the 3D views. The engine was first
-written as a ScummVM engine; its history came along.
+**It needs the files of the original game**, which are not part of this project: the CD, or the folder
+of an installed copy.
 
-| Target | Toolchain | Package | State |
-| --- | --- | --- | --- |
-| macOS | Clang + Homebrew SDL2 | `gearhead-garage-macos.zip` (Gearhead Garage.app) | the game runs; unit tests, all test scripts, on mouse, pad and touch, and the campaign bot pass (also with ASan/UBSan). The app is for Apple silicon and the macOS version SDL2 was built for (15 here) |
-| Windows x86_64 | MinGW-w64 cross + SDL2 MinGW package | `gearhead-garage-windows-x86_64.zip` | the game and the unit tests run (checked under Wine) |
-| Linux x86_64, Steam Deck | GCC 10 + SDL2 2.0.14, Debian 11 in Docker | `gearhead-garage-linux-x86_64.tar.gz` | unit tests and all test scripts pass in the container; needs the system's SDL2 and glibc 2.27 |
-| PortMaster handhelds (aarch64, armhf) | the same Docker builds | `gearhead-garage-portmaster.zip` | unit tests and all test scripts pass in the containers (mouse, pad and touch); the launcher is not tried on a device yet |
-| Miyoo Mini (OnionOS) | aemiii91/miyoomini-toolchain (GCC 8.3, SDL 1.2) in Docker | `gearhead-garage-miyoo-mini.zip` | runs under ARMv7 emulation (no screen: SDL's dummy driver); not tried on a device yet |
-| Android, PS Vita, Nintendo Switch | NDK, VitaSDK, devkitPro | | not set up yet (the toolchains are not installed) |
+| The workshop | The Car Lot | The JunkYard |
+| --- | --- | --- |
+| ![The workshop](site/assets/screens/workshop.webp) | ![The Car Lot](site/assets/screens/carlot.webp) | ![The JunkYard](site/assets/screens/junkyard.webp) |
 
-## Running
+## What works
 
-The game needs the original's files: the CD, or the folder of the installed game (with `ghg.exe`
-and `Data`). It finds them by itself as a CD in a drive or a mounted image of it (the drive letters on
-Windows, `/Volumes` on macOS, `/media`, `/run/media` and `/mnt` on Linux), in a `data` folder next to
-the program (or next to Gearhead Garage.app), or where the original installs itself. If they are
-nowhere, the game asks for the folder with the system's folder dialog and remembers it (the setting
-`data_dir`). `--data` names the folder at the command line:
+* **The whole game**: the workshop and its jobs, the Car Lot, the JunkYard, the Auction, the Catalog,
+  Body Paint and the camera. A bot that plays the whole campaign is part of the tests.
+* **Faithful by default**, the original's bugs included. ["Fix original bugs"](docs/FIXES.md) in the
+  pause menu turns the fixes on.
+* **Straight from the CD** or from an installed game, with a pause menu for the save slots and the settings.
+* **Mouse, game controller or touch screen**: each is enough to play the whole game.
+* **The original's look or a sharper one**: its own software rasteriser draws like a 16-bit card of 1999;
+  a GPU renderer adds [antialiasing, better lighting and ray-traced photos](docs/GRAPHICS.md).
+* **Every official version**: the rules of the CD's 1.0, Service Pack 1 with its random jobs, Crash Fix 1
+  and the 2002 build.
 
+## Getting it
+
+The packages come with each [release](https://github.com/mszula/gearhead-garage/releases):
+
+| Platform | Package | State |
+| --- | --- | --- |
+| Windows x86_64 | `gearhead-garage-windows-x86_64.zip` | the game and the unit tests run (checked under Wine) |
+| macOS, Apple silicon | `gearhead-garage-macos.zip` | the game runs, every test passes |
+| Linux x86_64, Steam Deck | `gearhead-garage-linux-x86_64.tar.gz` | every test passes in a container; needs the system's SDL2 and glibc 2.27 |
+| PortMaster handhelds (aarch64, armhf) | `gearhead-garage-portmaster.zip` | every test passes in containers; not tried on a device yet |
+| Miyoo Mini (OnionOS) | `gearhead-garage-miyoo-mini.zip` | runs under emulation; not tried on a device yet |
+| A web server | `gearhead-garage-web.zip` | plays in Chrome, Firefox and Safari; you provide the data ([docs/WEB.md](docs/WEB.md)) |
+
+Android, the PS Vita and the Nintendo Switch are planned ([docs/PLAN.md](docs/PLAN.md)). If you have one of
+the untried devices, a report of how it goes is very welcome.
+
+## Playing
+
+The game finds the CD in a drive or a mounted image of it, the original where it installs itself, and a
+`data` folder next to the program. If there is none, it asks for the folder. At the command line:
+
+```bash
+gearhead-garage --data /path/to/the/game
 ```
-gearhead-garage --data "C:\Program Files\Snap-on\Gearhead Garage"
-gearhead-garage --data /Volumes/GEARHEAD
-```
-
-On handhelds the files go into the `data` folder of the port (see the README.txt in each package).
-
-Mechanics and snapshots go to the user directory (`--saves` changes it); mechanics of an installed
-original (`Data\Mechanics`) are imported on the first start. Esc or F10 opens the pause menu: saving and
-loading the mechanics of the ten slots, fullscreen, scaling, sound volume and "Fix original bugs"
-(off by default: the game behaves exactly like the original; [docs/FIXES.md](docs/FIXES.md) lists what
-it fixes). Alt+Enter toggles fullscreen. `--help` lists the options, among them the original's
-`-CarID`, `-JobID`, `-Skill` and `-PrintableSnaps`.
-
-### Controls
-
-The game follows the device used last (the pause menu's "Controls" item fixes one):
 
 | | Mouse and keyboard | Game controller | Touch screen |
 | --- | --- | --- | --- |
-| Pointer | the mouse | left stick (L1/R1 held: slowly) | the finger |
-| Left button (click, hold, drag) | left button | A | tap, or hold / drag the finger |
-| Right button (turn the car) | right button drag | B held + left stick | two fingers dragged |
-| Arrows (turn the car, walk) | arrow keys or W A S D | d-pad or right stick | two fingers / the on-screen arrows |
-| Pause menu | Esc or F10 | Start | tap the black bar beside the picture (where the pause sign is), three fingers, or Android's back |
-| In the pause menu | arrows or W / S, Enter, Esc | d-pad, A, B | tap the items |
-| Typing the name | the keyboard | on-screen keyboard: d-pad, A types, B deletes, X space, Y shift, Start done, Back cancel | on-screen keyboard (or the system's, pause menu "Text entry") |
+| Pointer and left button | the mouse | left stick, A | tap, hold, drag |
+| Turn the car | right button drag, arrows or W A S D | d-pad or right stick | two fingers |
+| Pause menu | Esc or F10 | Start | the black bar beside the picture |
 
-A controller without sticks (the Miyoo Mini, some handhelds) moves the pointer with the d-pad: a
-press moves it one pixel, held it runs; X + d-pad are then the arrows (`pad_pointer`: auto, stick,
-dpad; also in the pause menu).
+[docs/PLAYING.md](docs/PLAYING.md) has all the controls, the settings and the game versions.
 
-The settings behind them (`gearhead.cfg`, or `--set KEY=VALUE`): `controls` (auto, mouse, pad,
-touch), `keyboard` (auto: the on-screen keyboard, system: the system's keyboard for touch, off),
-`pad_pointer` and `pad_speed` (pointer pixels per second at full stick, default 700), `wasd`
-(default on: W A S D are also the arrows, wherever they are on the layout, and letters while a name
-is typed).
+## Building
 
-### Graphics options
+```bash
+brew install cmake sdl2                    # Linux: sudo apt install cmake g++ libsdl2-dev
+cmake --preset macos                       # Linux: --preset linux
+cmake --build build/macos
+(cd build/macos && ./gearhead-tests)       # the unit tests need no game data
+./build/macos/gearhead-garage --data /path/to/the/game
+```
 
-The pause menu's "Graphics..." page (or `gearhead.cfg`, `--set`) sets the renderer (`renderer`: the
-GPU or the software rasteriser), `antialiasing` (supersampling, multisampling), `texture_filter`
-(trilinear, anisotropic), `lighting=enhanced` and `photo=raytraced` (the camera's pictures by a ray
-tracer, `photo_samples`). Each is "Automatic" by default: everything on where the 3D views can be
-drawn on a GPU worth it (the desktop builds have the GPU renderer), the original's look exactly
-otherwise, as on the handhelds. See [docs/GRAPHICS.md](docs/GRAPHICS.md) and
-[docs/GLES2.md](docs/GLES2.md).
+[docs/BUILDING.md](docs/BUILDING.md) covers every target, the packages and the test scripts.
 
-### Game versions
+## Documentation
 
-Mekada released updates for the game (`.upd` files, installed by the original's updater; see
-[docs/re/UPDATES.md](docs/re/UPDATES.md)). The game follows the build whose `ghg.exe` is in the data
-(setting `game_version`, pause menu "Game version": `auto`, `1.0`, `sp1`, `cf1`, `2002`):
+| Document | Contents |
+| --- | --- |
+| [docs/PLAYING.md](docs/PLAYING.md) | the game's files, the controls, the settings, the game versions |
+| [docs/BUILDING.md](docs/BUILDING.md) | building, packaging, testing, measuring |
+| [docs/PLAN.md](docs/PLAN.md) | goals, decisions, platforms, what is next |
+| [docs/FIXES.md](docs/FIXES.md) | the original's bugs that can be fixed |
+| [docs/GRAPHICS.md](docs/GRAPHICS.md), [docs/GLES2.md](docs/GLES2.md) | the graphics options and the GPU renderer |
+| [docs/WEB.md](docs/WEB.md) | the browser version |
+| [docs/re](docs/re/README.md) | the reverse-engineering notes: file formats and game logic |
+| [re](re/README.md) | the reverse-engineering tools and symbol tables |
 
-- **1.0** (the CD): the original as released.
-- **Service Pack 1**: random jobs once every job of the files is done ("Get A Job" never runs dry), part
-  prices and repair costs, the junkyard fixes destroyed parts, bigger auction bonuses for complete regions
-  and custom parts, the "Impact Wrench", the top skill "Mekada", and a hidden key: Delete + Page Down in
-  the workshop repairs everything of the current mode that can be repaired (and pays for it).
-- **Crash Fix 1**: outbidding everyone on one's own car at the auction costs a 5 % fee ("Sale Cancelled").
-- **2002** (Video Driver Fix): "an" also before part names that start with a capital vowel (the rest of
-  that build concerns the Windows program: a frame limit, saving through a temporary file).
+[How it was made](https://mszula.github.io/gearhead-garage/how-it-was-made.html) tells the story.
 
-The data of Service Pack 1 (the job fees, `Data\Jobs\random.dat` with the customers) come from an installed
-game that was updated; with the CD the rules of a later build can be chosen, but there are no random jobs.
-The console (`--console`) has `version [name]` and `genjob [n]` (random jobs without offering them).
-Details: [docs/re/logic/sp1_changes.md](docs/re/logic/sp1_changes.md),
-[docs/re/logic/jobgen.md](docs/re/logic/jobgen.md), [docs/re/logic/cf1_2002_changes.md](docs/re/logic/cf1_2002_changes.md).
+## Contributing
 
-The reverse-engineering notes the engine is built on are in [docs/re](docs/re/README.md), the tools
-and the symbol tables of the original's program in [re](re/README.md).
-
-See [docs/BUILDING.md](docs/BUILDING.md) for building and the test scripts.
+Bug reports, tries on real devices and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-GPL-3.0-or-later, see [LICENSE](LICENSE). `src/third_party/stb/stb_image_write.h` is public domain /
-MIT. Gearhead Garage and Snap-on are trademarks of their respective owners; this project is not
+Copyright (C) 2026 Mateusz Szuła. The code is free software under the GNU General Public License,
+version 3 or later: see [LICENSE](LICENSE). `src/third_party/stb/stb_image_write.h` is public domain or
+MIT, at your choice.
+
+Gearhead Garage (© 1999 Ratloop, Inc.) was developed by Mekada and published by Head Games. This is an
+unofficial reimplementation of its engine and contains none of the game's files; the screenshots here and
+on the project's page show the original's artwork, which belongs to its owners and is not covered by the
+GPL. Gearhead Garage and Snap-on are trademarks of their respective owners. This project is not
 affiliated with them.

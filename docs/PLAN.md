@@ -32,7 +32,7 @@ What the port is for, the decisions it rests on, its phases, and what is left.
    drives and volumes, next to the program, in the original's install folder, or picked with the
    system's folder dialog.
 7. **Controls**: three profiles (mouse, game controller, touch screen) that follow the device used last
-   ([README](../README.md#controls)).
+   ([PLAYING.md](PLAYING.md#controls)).
 
 ## Platforms
 

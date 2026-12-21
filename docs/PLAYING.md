@@ -1,0 +1,82 @@
+# Playing
+
+Where the game's files go, the controls and the settings. The [README](../README.md) has the short
+version, the [project's page](https://mszula.github.io/gearhead-garage/) a guide for each device.
+
+## The game's files
+
+The game needs the original's files: the CD, or the folder of the installed game (with `ghg.exe`
+and `Data`). It finds them by itself as a CD in a drive or a mounted image of it (the drive letters on
+Windows, `/Volumes` on macOS, `/media`, `/run/media` and `/mnt` on Linux), in a `data` folder next to
+the program (or next to Gearhead Garage.app), or where the original installs itself. If they are
+nowhere, the game asks for the folder with the system's folder dialog and remembers it (the setting
+`data_dir`). `--data` names the folder at the command line:
+
+```
+gearhead-garage --data "C:\Program Files\Snap-on\Gearhead Garage"
+gearhead-garage --data /Volumes/GEARHEAD
+```
+
+On handhelds the files go into the `data` folder of the port (see the README.txt in each package).
+
+Mechanics and snapshots go to the user directory (`--saves` changes it); mechanics of an installed
+original (`Data\Mechanics`) are imported on the first start. Esc or F10 opens the pause menu: saving and
+loading the mechanics of the ten slots, fullscreen, scaling, sound volume and "Fix original bugs"
+(off by default: the game behaves exactly like the original; [docs/FIXES.md](FIXES.md) lists what
+it fixes). Alt+Enter toggles fullscreen. `--help` lists the options, among them the original's
+`-CarID`, `-JobID`, `-Skill` and `-PrintableSnaps`.
+
+## Controls
+
+The game follows the device used last (the pause menu's "Controls" item fixes one):
+
+| | Mouse and keyboard | Game controller | Touch screen |
+| --- | --- | --- | --- |
+| Pointer | the mouse | left stick (L1/R1 held: slowly) | the finger |
+| Left button (click, hold, drag) | left button | A | tap, or hold / drag the finger |
+| Right button (turn the car) | right button drag | B held + left stick | two fingers dragged |
+| Arrows (turn the car, walk) | arrow keys or W A S D | d-pad or right stick | two fingers / the on-screen arrows |
+| Pause menu | Esc or F10 | Start | tap the black bar beside the picture (where the pause sign is), three fingers, or Android's back |
+| In the pause menu | arrows or W / S, Enter, Esc | d-pad, A, B | tap the items |
+| Typing the name | the keyboard | on-screen keyboard: d-pad, A types, B deletes, X space, Y shift, Start done, Back cancel | on-screen keyboard (or the system's, pause menu "Text entry") |
+
+A controller without sticks (the Miyoo Mini, some handhelds) moves the pointer with the d-pad: a
+press moves it one pixel, held it runs; X + d-pad are then the arrows (`pad_pointer`: auto, stick,
+dpad; also in the pause menu).
+
+The settings behind them (`gearhead.cfg`, or `--set KEY=VALUE`): `controls` (auto, mouse, pad,
+touch), `keyboard` (auto: the on-screen keyboard, system: the system's keyboard for touch, off),
+`pad_pointer` and `pad_speed` (pointer pixels per second at full stick, default 700), `wasd`
+(default on: W A S D are also the arrows, wherever they are on the layout, and letters while a name
+is typed).
+
+## Graphics options
+
+The pause menu's "Graphics..." page (or `gearhead.cfg`, `--set`) sets the renderer (`renderer`: the
+GPU or the software rasteriser), `antialiasing` (supersampling, multisampling), `texture_filter`
+(trilinear, anisotropic), `lighting=enhanced` and `photo=raytraced` (the camera's pictures by a ray
+tracer, `photo_samples`). Each is "Automatic" by default: everything on where the 3D views can be
+drawn on a GPU worth it (the desktop builds have the GPU renderer), the original's look exactly
+otherwise, as on the handhelds. See [docs/GRAPHICS.md](GRAPHICS.md) and
+[docs/GLES2.md](GLES2.md).
+
+## Game versions
+
+Mekada released updates for the game (`.upd` files, installed by the original's updater; see
+[docs/re/UPDATES.md](re/UPDATES.md)). The game follows the build whose `ghg.exe` is in the data
+(setting `game_version`, pause menu "Game version": `auto`, `1.0`, `sp1`, `cf1`, `2002`):
+
+- **1.0** (the CD): the original as released.
+- **Service Pack 1**: random jobs once every job of the files is done ("Get A Job" never runs dry), part
+  prices and repair costs, the junkyard fixes destroyed parts, bigger auction bonuses for complete regions
+  and custom parts, the "Impact Wrench", the top skill "Mekada", and a hidden key: Delete + Page Down in
+  the workshop repairs everything of the current mode that can be repaired (and pays for it).
+- **Crash Fix 1**: outbidding everyone on one's own car at the auction costs a 5 % fee ("Sale Cancelled").
+- **2002** (Video Driver Fix): "an" also before part names that start with a capital vowel (the rest of
+  that build concerns the Windows program: a frame limit, saving through a temporary file).
+
+The data of Service Pack 1 (the job fees, `Data\Jobs\random.dat` with the customers) come from an installed
+game that was updated; with the CD the rules of a later build can be chosen, but there are no random jobs.
+The console (`--console`) has `version [name]` and `genjob [n]` (random jobs without offering them).
+Details: [docs/re/logic/sp1_changes.md](re/logic/sp1_changes.md),
+[docs/re/logic/jobgen.md](re/logic/jobgen.md), [docs/re/logic/cf1_2002_changes.md](re/logic/cf1_2002_changes.md).
