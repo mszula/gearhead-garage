@@ -1,7 +1,7 @@
 # The project's web page (site/) on GitHub Pages, with the browser version under play/: its page and
 # engine built from main (tools/package.sh web), in the same container as the web job of build.yml.
-# The game's data comes from the data host that the repository variable GHG_WEB_DATA_URL names
-# (docs/WEB.md); without it play/ says the data is not there. The latest release is read by the page
+# The game's data is not here: the repository variable GHG_WEB_DATA_URL says where the page looks for
+# it (docs/WEB.md); without it play/ says the data is not there. The latest release is read by the page
 # itself from the GitHub API, so a new release needs no redeploy.
 # Needs Settings > Pages > Source: GitHub Actions.
 name: pages

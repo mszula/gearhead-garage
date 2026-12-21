@@ -27,7 +27,7 @@ def main():
     ap.add_argument('--latency', type=float, default=0, help='ms before each data answer')
     ap.add_argument('--fail', type=float, default=0, help='the share of data requests answered 503')
     ap.add_argument('--no-ranges', action='store_true', help='answer every request with the whole file')
-    ap.add_argument('--cors', action='store_true', help='let pages of other origins fetch the data (a data domain)')
+    ap.add_argument('--cors', action='store_true', help='let pages of other origins fetch the data (the page is served elsewhere)')
     ap.add_argument('--site', help='the project\'s web page (site/) at /, the browser version under play/')
     opt = ap.parse_args()
     line = {'lock': threading.Lock(), 'free': 0.0}

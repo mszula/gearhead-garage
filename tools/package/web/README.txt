@@ -13,8 +13,8 @@ Putting it on a server
 1. Copy this folder's files to the web server (any static host).
 2. Put data1.cab, updates.cab and data1.manifest where the page looks for them: @DATAURL@
    (relative to the page, or a whole URL; tools/package.sh takes another one in GHG_WEB_DATA_URL).
-   data1.cab is 28 MB and updates.cab 24 MB: some static hosts take no file that big (Cloudflare
-   Pages: 25 MB); an object store (Cloudflare R2, S3) or a VPS does.
+   data1.cab is 28 MB and updates.cab 24 MB: some static hosts take no file that big; an
+   object store or a server of your own does.
 3. The server must:
    - answer range requests for the two .cab files (Accept-Ranges: bytes, 206 Partial Content),
      and send them without Content-Encoding (they are compressed already);

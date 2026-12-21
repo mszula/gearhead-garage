@@ -95,8 +95,8 @@ GHG_DEVICE=pad GHG_SCRIPTS="signin_new pause_menu pad_dpad" tools/build-miyoo-mi
 
 ## Browser (WebAssembly)
 
-Emscripten with its SDL2 port (emcc fetches and builds the port on first use); the plan, the
-measurements and what is left are in [WEB.md](WEB.md). Homebrew's emscripten needs a Python 3.10 or
+Emscripten with its SDL2 port (emcc fetches and builds the port on first use); how it
+works, the measurements and what is left are in [WEB.md](WEB.md). Homebrew's emscripten needs a Python 3.10 or
 newer for its scripts (macOS's own is 3.9):
 
 ```bash
@@ -128,7 +128,7 @@ tools/web_manifest.py work/iso/data1.cab work/web-data/data1.manifest --game wor
 ln -s ../iso/data1.cab work/web-data/data1.cab   # (updates.cab is written next to the manifest)
 tools/web_serve.py                          # http://localhost:8643/
 tools/web_serve.py --rate 1250 --latency 60 --fail 0.05   # 10 Mbit/s, a lost request in 20
-tools/web_serve.py --port 8646 --root work/web-data --cors # a data domain for a page served elsewhere
+tools/web_serve.py --port 8646 --root work/web-data --cors # the data for a page served from another origin
 tools/web_serve.py --port 8642 --site site                 # the project's web page, the game at play/
 ```
 

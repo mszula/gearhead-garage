@@ -13,8 +13,8 @@ What the port is for, the decisions it rests on, its phases, and what is left.
 * Only the original's 16-bit mode (the `Gfx24` and `Sound16` data, the look of the `d3d.vd` driver). Its
   8-bit mode (`Gfx8`, `Sound8`, `soft8bit.vd`) is left out for good.
 * The player brings the game's files (the CD or an installed game). The repository and the packages
-  never contain them. The one exception is the browser version: its own domain serves the CD's
-  `data1.cab`, fetched in pieces as the game needs them ([WEB.md](WEB.md)).
+  never contain them. The browser version reads the CD's `data1.cab` in pieces from the web server
+  that its operator sets up with their own copy ([WEB.md](WEB.md)).
 
 ## Decisions
 
@@ -45,7 +45,7 @@ What the port is for, the decisions it rests on, its phases, and what is left.
 | prepared | PS Vita | VitaSDK + SDL2 | preset only (no VitaSDK here) |
 | prepared | Nintendo Switch (homebrew) | devkitPro / libnx + SDL2 | preset only (no devkitPro here) |
 | prepared | Miyoo Mini / Mini Plus (OnionOS) | Docker, Miyoo toolchain, SDL 1.2 | package; runs under ARMv7 emulation; not tried on a device |
-| maybe | a browser (its own domain, with the data) | Emscripten + SDL2, Asyncify (presets `web`, `web-node`) | plays in Chrome (also offline) with the data fetched from the CD's cabinet as it is read and the saves kept in the browser; tests pass in Node; plan in [WEB.md](WEB.md) |
+| optional | a browser | Emscripten + SDL2, Asyncify (presets `web`, `web-node`) | plays in Chrome (also offline) with the data fetched from the CD's cabinet as it is read and the saves kept in the browser; tests pass in Node; how it works: [WEB.md](WEB.md) |
 
 The game is 640×480 (4:3): integer scaling where it fits, otherwise smooth scaling with black bars.
 The 3D views take only part of the screen (the car view 380×257, the scenes about 500×190), so the
@@ -98,7 +98,7 @@ What each phase brought:
   sound), a real game controller and touch screen.
 * macOS: a universal SDL2 in the CI build, for Intel Macs and older macOS versions.
 * Android, the PS Vita and the Switch: their toolchains (NDK, VitaSDK, devkitPro) are to be installed first.
-* Icons and covers for the packages; the repository on GitHub and the first release.
+* Icons and covers for the packages, and the first release.
 
 ## Risks
 

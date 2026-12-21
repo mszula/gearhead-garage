@@ -1,25 +1,28 @@
 # The port in a web browser
 
-A plan for a browser build of the port: the same engine compiled to WebAssembly with Emscripten, on
-a site of its own domain that also serves the game's `data1.cab` (from the CD), fetched in pieces:
-only what the game is about to read, first in the order the game reads it, the rest in the
-background, and nothing twice. A prototype (below) already plays in Chrome without a line of the
-game's code changed, so most of the work is around the engine: the data, the saves, the browser's
+How the browser build of the port works: the same engine compiled to WebAssembly with Emscripten,
+reading the original's `data1.cab` from a web server in pieces: only what the game is about to read,
+first in the order the game reads it, the rest in the background, and nothing twice. The game's code
+runs unchanged, so most of the work was around the engine: the data, the saves, the browser's
 habits, and the release.
 
-**Recommendation**: Emscripten with SDL2 (its port), **Asyncify** for the game's loops, **one
+**The game's data is not part of this project.** Neither the repository nor the packages contain it;
+whoever sets up a copy of the page provides the files of their own game and needs the right to put
+them where the page reads them. For playing on your own computer `tools/web_serve.py` is enough
+([BUILDING.md](BUILDING.md#browser-webassembly)).
+
+**In short**: Emscripten with SDL2 (its port), **Asyncify** for the game's loops, **one
 thread**, the **software rasteriser**, and the **GPU renderer on WebGL 2** where the browser has a
 real GPU; the original **`data1.cab` unchanged** on the server
 with a small **manifest** next to it, read with HTTP range requests in 16 KB blocks, kept in the
-browser's storage. The game **on the project's web page** (`play/` on GitHub Pages, and in its
-home page's Workshop view), the data on **a host of its own** (CORS). No server code, no special
-HTTP headers.
+browser's storage. The page and the engine are static files (`play/` of the project's web page, also
+in its home page's Workshop view); the data may be on the same server or on another one (CORS). No
+server code, no special HTTP headers.
 
 ## 1. What the prototype showed
 
-Built on 2026-11-07 from `main` (57cc351), outside the repository, with the Emscripten 5.0.7 of
-Homebrew and its SDL 2.32.10 port (both were already installed and in its cache; nothing was
-downloaded).
+Built on 2026-11-07, before any of the work below, with the Emscripten 5.0.7 of
+Homebrew and its SDL 2.32.10 port.
 
 * **The whole code compiles unchanged**: `emcmake cmake -DGHG_GLES2=OFF` with `-sUSE_SDL=2`. The
   only warning is the unused `firstLine` of `data_search.cpp` (no folder dialog there).
@@ -140,7 +143,7 @@ Built in W1 (2026-11-07): `tools/web_manifest.py`, `src/platform/web_data.cpp` (
   in one transaction before the player presses Play; another cabinet (hash) gets a cache of its
   own. Without IndexedDB (a private window) the blocks come from the network every time.
 * **Fallback** (not built yet): the same loader reading a `data1.cab` the player chooses
-  (`File.slice` instead of `fetch`), for when the data domain is down or gone.
+  (`File.slice` instead of `fetch`), so that the page needs no data on a server at all.
 
 ### Measured in the browser
 
@@ -225,21 +228,15 @@ Indycar's sounds; "Impact Wrench" in the workshop's pictures), the Santa car, an
   `Cache-Control: public, max-age=31536000, immutable`; the page and the engine with
   `Cache-Control: no-cache` (revalidated, so a new version reaches the players at once), the
   engine as `application/wasm`; and https (the service worker, IndexedDB and the hash checks need
-  a secure context). `data1.cab` is 28 MB, more than some static hosts take (Cloudflare Pages: 25
-  MB a file).
+  a secure context). `data1.cab` is 28 MB, more than some static hosts take in one file.
 * Two layouts, both in the release package (`tools/package/web/`: README.txt, nginx.conf,
   r2-cors.json):
-  1. *One server* (nginx on a small VPS): the page at the root, the data in `data/`; no CORS.
-  2. *The page on a static host, the data on an object store* (for example Cloudflare Pages and
-     Cloudflare R2 with a subdomain: no egress fees, ranges from the cache): the data's origin
-     allows the page's with CORS (the `Range` header). The package takes the data's URL
+  1. *One server* (nginx): the page at the root, the data in `data/`; no CORS.
+  2. *The page and the data on two origins* (a static host and an object store, say): the data's
+     origin allows the page's with CORS (the `Range` header). The package takes the data's URL
      (`GHG_WEB_DATA_URL`, written into the page's `ghg-data` tag). Tried locally: the package's
      page on one origin and the data on another (`tools/web_serve.py --cors`) reach the sign-in
      screen.
-* Serving `data1.cab` publishes the game's copyrighted data (Ratloop, published by Mekada; "Snap-on"
-  is a trademark). The separate domain keeps the engine's repository, its releases and the
-  project's web page apart from it; if the data has to go, the page would keep working with the
-  player's own `data1.cab` (the fallback, not built yet).
 
 ## 3. Decisions
 
@@ -266,12 +263,11 @@ Indycar's sounds; "Impact Wrench" in the workshop's pictures), the Santa car, an
 5. **The data from the server** as in section 2: the original `data1.cab` and `updates.cab` with
    the official updates' files (the newest version), a manifest, 16 KB blocks, the start first,
    the rest in the background, kept in the browser.
-6. **The game on the project's web page, the data on a host of its own** (changed 2026-11-07, the
-   project going browser first; it was a separate domain for all three): the page and the engine
-   under `play/` of GitHub Pages, built from main by its deploy, and started right in the home
-   page's Workshop view; one origin, so the game embedded there and on its own page share the
-   saves and the downloaded data. `data1.cab` and its manifest stay off GitHub, on the data host
-   that `GHG_WEB_DATA_URL` names (section 2, "The server", the second way).
+6. **The game on the project's web page**: the page and the engine under `play/` of GitHub Pages,
+   built from main by its deploy, and started right in the home page's Workshop view; one origin, so
+   the game embedded there and on its own page share the saves and the downloaded data. The game's
+   files are never on GitHub: `GHG_WEB_DATA_URL` names where the page looks for them (section 2,
+   "The server"), and without them `play/` says the data is not there.
 7. **Saves and settings** in IndexedDB (Emscripten's IDBFS mounted at the prefDir), written back
    after every save and settings write. The page asks for persistent storage
    (`navigator.storage.persist()`) and can export and import the saves (the `.mek` files, the same
@@ -519,7 +515,7 @@ Done after W4 (2026-11-07; W5's "WebGL 2 GPU renderer"), checked in headless Chr
 Firefox takes the GPU too (WebGL 2, its GPU named "Apple M1, or similar"); with WebGL turned off
 (`webgl.forbid-hardware`) the rasteriser draws. Safari takes it (WebGL 2, "Apple GPU"; a view
 costs 3.14, 2.36 and 2.22 ms there, at 59 frames a second). Not checked: a real GL in software
-in Firefox or Safari (on this Mac Firefox's "software" WebGL is the GPU still), and phones (a weak
+in Firefox or Safari (on macOS Firefox's "software" WebGL is the GPU still), and phones (a weak
 GPU, where the rasteriser might be the better "auto").
 
 ### Tests
@@ -547,7 +543,7 @@ GPU, where the rasteriser might be the better "auto").
 
 ### The release
 
-Done (W4, 2026-11-07), as far as it goes without the domain:
+Done (W4, 2026-11-07):
 
 * `tools/package.sh web` makes `gearhead-garage-web.zip` (768 KB): the page, the engine, the data
   loader, the saves, the service worker, the web manifest with the project page's icons, and the
@@ -556,19 +552,12 @@ Done (W4, 2026-11-07), as far as it goes without the domain:
 * The CI job `web` (`.github/workflows/build.yml`) builds it in `emscripten/emsdk:5.0.7`, runs the
   unit tests and the loader's in Node, and the release job attaches the zip to a `v*` tag's
   release with the other packages; the repository variable `GHG_WEB_DATA_URL` sets the data's URL.
-  Not run yet: the repository has no remote, and the image's tag was not pulled here.
 
 * The project's web page (2026-11-07, browser first): its deploy (`.github/workflows/pages.yml`)
   builds the browser version from main and puts the package's page and engine under `play/`; the
   home page leads with Play (the hero, its Workshop view, the first plate of the rack) and has a
   Help entry on what the browser keeps. `tools/web_serve.py --site site` serves the same layout
   locally (the page at `/`, the game at `play/`, the data at `play/data/`).
-
-Left, waiting for the data host (section 6):
-
-* `data1.cab`, `updates.cab` and the manifest (made by `tools/web_manifest.py`, as BUILDING.md
-  tells) on the data host, with CORS for the project page's origin, once, by hand, and its URL in
-  the repository variable `GHG_WEB_DATA_URL`. Until then `play/` says the data is not there.
 
 ## 5. Phases
 
@@ -578,23 +567,17 @@ Left, waiting for the data host (section 6):
 | W1. Data from the server | `web_data.cpp`, the manifest tool, the loader with its queues and cache, a local range server | on a throttled line the game starts at once, plays the same, and a second visit fetches nothing: **done 2026-11-07** |
 | W2. Saves | IDBFS, writing back after saves, saving when the tab goes away, export/import, Exit | the saves survive a reload and a killed tab; an exported save loads in the PC build: **done 2026-11-07** (a real killed tab on a phone not tried) |
 | W3. Browsers and devices | frame pacing, keys and full screen, touch, pads, sound, PWA, the cost of a frame | the game plays through with a mouse in Chrome, Firefox and Safari, with touch on Android and iOS: **Chrome, Firefox and Safari done 2026-11-07** (Firefox's full screen in a window left); phones, pads and hearing the sound left to try by hand |
-| W4. Release | the host, CI, the deploy, the project page's link | a `v*` tag gives the browser version, and the project's web page plays it: **package, CI, and the game on the project's web page done 2026-11-07**; the data host waits |
+| W4. Release | the package, CI, the deploy, the project page's link | a `v*` tag gives the browser version, and the project's web page plays it: **package, CI, and the game on the project's web page done 2026-11-07** |
 | W5. Later (optional) | a smaller binary (Asyncify lists or JSPI), threads with cross-origin isolation, a WebGL 2 GPU renderer | each when there is a reason; **the GPU renderer done 2026-11-07** |
 
 ## 6. To decide
 
-* **The data host**: an object store for the 28 MB cabinet, the 24 MB `updates.cab` and the
-  manifest (Cloudflare R2 with a subdomain, CORS for the project page's origin: `r2-cors.json`),
-  or a small server of its own.
-  The page and the engine are on the project's web page now (decision 6).
 * **Saving when the tab goes away** (decision 8): built (W2) as recommended. It behaves like
   closing the window, which the original only does at the end; without it a phone loses the
   progress since the last job. Taking it out is one line of the page (`ghg_page_hidden()`).
 
 ## 7. Risks
 
-* **The game's copyright** (section 2, "The server"): a takedown would hit the data domain; the fallback
-  keeps the page usable with the player's own file.
 * **The first visit on mobile data**: 6.8 MB before the sign-in screen (5.8 MB with the
   directories in the manifest); the page says how much it will fetch, and "fetch only what is
   played" stops the background.
