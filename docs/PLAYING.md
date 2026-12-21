@@ -1,7 +1,7 @@
 # Playing
 
 Where the game's files go, the controls and the settings. The [README](../README.md) has the short
-version, the [project's page](https://mszula.github.io/gearhead-garage/) a guide for each device.
+version, the [project's page](https://gearhead.dx9.eu/) a guide for each device.
 
 ## The game's files
 

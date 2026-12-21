@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Help with starting and playing
-    url: https://mszula.github.io/gearhead-garage/#help
+    url: https://gearhead.dx9.eu/#help
     about: Where the game's files go, sound, saves, controls and the look of the picture.
   - name: The original's bugs
     url: https://github.com/mszula/gearhead-garage/blob/main/docs/FIXES.md

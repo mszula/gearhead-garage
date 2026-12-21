@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://mszula.github.io/gearhead-garage/"><img src="site/og.png" alt="Gearhead Garage: the 1999 car-repair game, rebuilt for today's computers and handhelds" width="720"></a>
+  <a href="https://gearhead.dx9.eu/"><img src="site/og.png" alt="Gearhead Garage: the 1999 car-repair game, rebuilt for today's computers and handhelds" width="720"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/mszula/gearhead-garage/actions/workflows/build.yml"><img src="https://github.com/mszula/gearhead-garage/actions/workflows/build.yml/badge.svg?branch=main" alt="Build status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
   <img src="https://img.shields.io/badge/C%2B%2B17-SDL2-555555" alt="C++17 and SDL2">
-  <a href="https://mszula.github.io/gearhead-garage/"><img src="https://img.shields.io/badge/website-gearhead--garage-c98a1b" alt="Website"></a>
+  <a href="https://gearhead.dx9.eu/"><img src="https://img.shields.io/badge/website-gearhead.dx9.eu-c98a1b" alt="Website"></a>
 </p>
 
 # Gearhead Garage
@@ -91,7 +91,7 @@ cmake --build build/macos
 | [docs/GRAPHICS.md](docs/GRAPHICS.md), [docs/GLES2.md](docs/GLES2.md) | the graphics options and the GPU renderer |
 | [docs/WEB.md](docs/WEB.md) | the browser version |
 
-[How it was made](https://mszula.github.io/gearhead-garage/how-it-was-made.html) tells the story.
+[How it was made](https://gearhead.dx9.eu/how-it-was-made.html) tells the story.
 
 ## Contributing
 

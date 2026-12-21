@@ -263,11 +263,11 @@ Indycar's sounds; "Impact Wrench" in the workshop's pictures), the Santa car, an
 5. **The data from the server** as in section 2: the original `data1.cab` and `updates.cab` with
    the official updates' files (the newest version), a manifest, 16 KB blocks, the start first,
    the rest in the background, kept in the browser.
-6. **The game on the project's web page**: the page and the engine under `play/` of GitHub Pages,
-   built from main by its deploy, and started right in the home page's Workshop view; one origin, so
-   the game embedded there and on its own page share the saves and the downloaded data. The game's
-   files are never on GitHub: `GHG_WEB_DATA_URL` names where the page looks for them (section 2,
-   "The server"), and without them `play/` says the data is not there.
+6. **The game on the project's web page**, https://gearhead.dx9.eu: the page and the engine under
+   `play/` of GitHub Pages, built from main by its deploy, and started right in the home page's
+   Workshop view; one origin, so the game embedded there and on its own page share the saves and the
+   downloaded data. The game's files are never on GitHub: `GHG_WEB_DATA_URL` names where the page
+   looks for them (section 2, "The server"), and without them `play/` says the data is not there.
 7. **Saves and settings** in IndexedDB (Emscripten's IDBFS mounted at the prefDir), written back
    after every save and settings write. The page asks for persistent storage
    (`navigator.storage.persist()`) and can export and import the saves (the `.mek` files, the same

@@ -3,7 +3,8 @@
 # The game's data is not here: the repository variable GHG_WEB_DATA_URL says where the page looks for
 # it (docs/WEB.md); without it play/ says the data is not there. The latest release is read by the page
 # itself from the GitHub API, so a new release needs no redeploy.
-# Needs Settings > Pages > Source: GitHub Actions.
+# Needs Settings > Pages > Source: GitHub Actions, and gearhead.dx9.eu as the custom domain there (a
+# CNAME file is not read when a workflow publishes).
 name: pages
 
 on:
