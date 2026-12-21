@@ -32,7 +32,7 @@ renderer); the settings are saved with the others.
 ```bash
 cmake --preset macos && cmake --build build/macos     # both renderers (the desktop builds have the GPU)
 GAME=/path/to/the/installed/game
-build/macos/gearhead-garage --data "$GAME"            # auto: on this Mac the GPU, everything on
+build/macos/gearhead-garage --data "$GAME"            # auto: the GPU, everything on
 # The software rasteriser with its options
 build/macos/gearhead-garage --data "$GAME" --set renderer=software --set antialiasing=ssaa --set texture_filter=trilinear --set photo=raytraced
 ```
@@ -77,9 +77,9 @@ multisampled renderbuffers (OpenGL 3.0, OpenGL ES 3.0) resolved by `glBlitFrameb
 before the readback (in the frame's own format: ES 3.0 resolves only between equal formats). Without
 either the device takes ssaa and the game warns once.
 
-![Antialiasing](../runs/graphics/aa-car.png)
+![The same car with each antialiasing setting](img/aa-car.webp)
 
-`runs/graphics/aa-car.png` (2× enlarged): software off and ssaa, GPU off, ssaa and msaa.
+2× enlarged: software off and ssaa, GPU off, ssaa and msaa.
 
 ## 2. Texture filtering (`texture_filter`)
 
@@ -136,12 +136,14 @@ agree; `msaa` alone does not help textures, as expected.
 
 In the original the far band changes more from frame to frame than the near one, though it moves
 less on the screen: that is the shimmer. Trilinear removes 60 % of it, anisotropic 41 % while keeping
-the texture's detail (raw data: runs/graphics/shimmer.txt, the runs in shimmer-runs.txt).
+the texture's detail.
 
-![Car Lot](../runs/graphics/filter-carlot.png)
+![The Car Lot with each texture filter](img/filter-carlot.webp)
 
-`runs/graphics/filter-carlot.png` and `runs/graphics/filter-junkyard.png`: software original and
-trilinear, GPU original, trilinear, anisotropic, anisotropic + msaa.
+![The JunkYard with each texture filter](img/filter-junkyard.webp)
+
+The Car Lot and the JunkYard: software original and trilinear, GPU original, trilinear, anisotropic,
+anisotropic + msaa.
 
 ## 3. Lighting (`lighting=enhanced`, GPU)
 
@@ -180,11 +182,12 @@ the glass, the tinted glass and the bright trim, no engine or running-gear part.
   a 4×4 ordered pattern, as 16-bit cards of the time did. A plain alpha blend of the gradient broke
   into rings that change tint, because red and blue step at different places than green.
 
-![Lighting](../runs/graphics/lighting-side.png)
+![The car from the side, original and enhanced lighting](img/lighting-side.webp)
 
-`runs/graphics/lighting-side.png`, `runs/graphics/lighting-top.png` (2× enlarged; original, then
-enhanced), `runs/graphics/all-workshop.png` and `runs/graphics/all-carlot.png` (the defaults against
-everything on: msaa, anisotropic, enhanced).
+![The car from above, original and enhanced lighting](img/lighting-top.webp)
+
+2× enlarged: original, then enhanced. The original's look against everything on (msaa, anisotropic,
+enhanced), in the [workshop](img/all-workshop.webp) and on the [Car Lot](img/all-carlot.webp).
 
 ## 4. Ray-traced photos (`photo=raytraced`)
 
@@ -227,9 +230,9 @@ photo can take a few seconds. `photo=raytraced` renders it with an offline CPU r
 That is 0.65 µs per sample a pixel and core; with some 4 to 5 rays a sample, about 7 million rays a
 second and core.
 
-![Photo](../runs/graphics/photo.png)
+![The camera's photo, original and ray traced](img/photo.webp)
 
-`runs/graphics/photo.png`: the original photo, the same with `lighting=enhanced`, ray traced with 16
+The original photo, the same with `lighting=enhanced`, ray traced with 16
 and with 64 samples.
 
 **Effort**: the prototype is some 700 lines (about a day of work); a finished feature needs about two
@@ -242,7 +245,7 @@ auction views as a second use.
 
 Apple M1 Pro, macOS, a machine loaded by other programs; null platform builds (`build/macos-null`,
 `build/macos-null-gles2`), `tests/scripts/bench.txt`, 7 interleaved rounds of all configurations,
-medians in ms per view (raw data: runs/graphics/bench-aa-filter.*, bench-lighting.*). The software
+medians in ms per view. The software
 path with 1 thread shows its whole CPU work; with 4 threads the view's wall time.
 
 | Software rasteriser | workshop, car turning | JunkYard walk | Car Lot walk |
