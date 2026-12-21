@@ -198,7 +198,7 @@ directories is gone too: the manifest carries those directory entries (197 of 31
 
 ### The newest version (done 2026-11-08)
 
-The browser version plays the newest game with every official update (docs/re/UPDATES.md), as an
+The browser version plays the newest game with every official update, as an
 installed game that took them all: Service Pack 1's data (its random jobs, `Data\Jobs\random.dat`
 with 29 customer faces; the new job fees in the `.jpk` files; the reworked dune buggy and the
 Indycar's sounds; "Impact Wrench" in the workshop's pictures), the Santa car, and the 2002

@@ -14,7 +14,7 @@ namespace Gearhead {
  * Data\Jobs\random\Comments.txt in random.dat). Lines are variables ("%Damaged = Random: "a", "b"")
  * or entries ("PartDam: "..."", "Symptom: Engine: "...""): texts under one or two keys. Texts are
  * handed out in turn, not at random; every list starts at the same random offset, so lists of equal
- * length (the customers' faces, greetings, requests and thanks) stay in step. docs/re/logic/jobgen.md.
+ * length (the customers' faces, greetings, requests and thanks) stay in step.
  */
 class Comments {
 public:

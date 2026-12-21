@@ -62,9 +62,9 @@ otherwise, as on the handhelds. See [docs/GRAPHICS.md](GRAPHICS.md) and
 
 ## Game versions
 
-Mekada released updates for the game (`.upd` files, installed by the original's updater; see
-[docs/re/UPDATES.md](re/UPDATES.md)). The game follows the build whose `ghg.exe` is in the data
-(setting `game_version`, pause menu "Game version": `auto`, `1.0`, `sp1`, `cf1`, `2002`):
+Mekada released updates for the game (`.upd` files, installed by the original's updater). The
+game follows the build whose `ghg.exe` is in the data (setting `game_version`, pause menu "Game
+version": `auto`, `1.0`, `sp1`, `cf1`, `2002`):
 
 - **1.0** (the CD): the original as released.
 - **Service Pack 1**: random jobs once every job of the files is done ("Get A Job" never runs dry), part
@@ -78,5 +78,3 @@ Mekada released updates for the game (`.upd` files, installed by the original's 
 The data of Service Pack 1 (the job fees, `Data\Jobs\random.dat` with the customers) come from an installed
 game that was updated; with the CD the rules of a later build can be chosen, but there are no random jobs.
 The console (`--console`) has `version [name]` and `genjob [n]` (random jobs without offering them).
-Details: [docs/re/logic/sp1_changes.md](re/logic/sp1_changes.md),
-[docs/re/logic/jobgen.md](re/logic/jobgen.md), [docs/re/logic/cf1_2002_changes.md](re/logic/cf1_2002_changes.md).

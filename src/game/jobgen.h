@@ -21,7 +21,7 @@ const int kRandomJobId = 2047;
  * The random job generator of Service Pack 1 (jobgen.cpp, JobGen 0x8c bytes at JobEngine+0x290).
  * When no file job is left, "Get A Job" asks it for a new one: a random car the skill allows, clusters
  * of neighbouring parts damaged or removed, a fee from the repair prices, and the customer's texts from
- * random.dat's Comments.txt. docs/re/logic/jobgen.md; Crash Fix 1 changes: docs/re/logic/cf1_2002_changes.md 1.2.
+ * random.dat's Comments.txt.
  */
 class JobGen {
 public:

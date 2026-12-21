@@ -14,9 +14,9 @@ decisions and what is next. [CONTRIBUTING.md](CONTRIBUTING.md) applies to every 
 * **The same picture on every platform.** The software rasteriser is the reference; `-ffp-contract=off`
   keeps the platforms alike. A change that is not meant to change the picture must leave the test
   scripts' screenshots identical to the pixel.
-* **The engine follows the notes** in [docs/re](docs/re/README.md), and its comments give the original's
-  function names (`String_nextToken`). When you learn something new about the
-  original, correct the note too.
+* **The engine follows the original**, and its comments name the original's function where
+  they matter (`String_nextToken`), never its address. The notes and tools of the reverse engineering are not part
+  of the repository: never add them, or excerpts of them, to it.
 * **SDL only in `src/platform`** (and the entry point); the rest builds without it (`GHG_PLATFORM=null`).
 * **No ScummVM code.** The engine began as a ScummVM engine; only std and `src/core` are used now.
 * The oldest compiler is **GCC 8.3** (the Miyoo Mini): no C++20, and no C++17 library parts it lacks.
@@ -51,7 +51,6 @@ packages and the browser build.
 | `src/core` | strings, streams, surfaces, settings, log |
 | `web` | the browser version's page, data loader, saves and service worker |
 | `site` | the project's web page (GitHub Pages; `pages.yml` publishes every push to `main`) |
-| `docs/re`, `re` | the reverse-engineering notes; the tools and symbol tables |
 | `tools`, `tests` | packaging, measuring, the web server for development; unit tests and scripts |
 
 ## Conventions

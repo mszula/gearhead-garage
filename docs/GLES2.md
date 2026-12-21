@@ -41,8 +41,7 @@ rasteriser it replaces.
   draws it scaled. This uploads 600 KB to the GPU every frame, on every target already.
 * The original worked the same way. Its `d3d.vd` drew into the DirectDraw back buffer. The game then
   locked the surfaces (`Lock(3)` front, `Lock(2)` back) and copied raw rows for the UI, the fonts and
-  the screenshots (docs/re/logic/alibi_api.md §3.4.9 and checklist §4.6.1: "CPU access to the front
-  and back buffers"). On 1999 hardware that lock was a readback from video memory.
+  the screenshots. On 1999 hardware that lock was a readback from video memory.
 
 ## 2. Three approaches
 

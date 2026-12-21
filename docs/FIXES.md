@@ -16,6 +16,4 @@ pause menu's "Fix original bugs", off by default) fixes these:
 | The Car Lot's sounds (a car leaving, the crows) wait for absolute times, so they come ever more rarely | the waits count from the previous sound | `src/game/carlot.cpp` |
 | Service Pack 1's random jobs: a request that lists parts takes its words for the damage from the previous job; one can start with "Plus," or "And"; the words for a region's condition are always the strongest (or reversed for a single region) | the words follow the damage of this job | `src/game/jobgen.cpp` |
 
-The original's other bugs and quirks, which the setting leaves alone, are listed in
-[docs/re/logic/README.md](re/logic/README.md) and in the module notes (the "Quirks" sections, for
-example [jobgen.md](re/logic/jobgen.md) §9).
+The setting leaves the original's other bugs and quirks alone.

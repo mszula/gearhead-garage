@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Side-by-side of an engine screenshot and an original-game screenshot taken under Wine.
 usage: compare.py <ours.png> <original.png> <out.png> [yoff]
-yoff: rows dropped from the top of the original. 0 (the default) for re/tools/wine/ghg.sh shot, which
-moves the picture back into game coordinates; 44 for a raw capture of the Wine window and the shots
-taken before 2026-10-12, where the picture sits 44 px low (docs/re/WINE.md). The bottom 44 rows are
-missing from a capture either way, so rows 0..435 are compared."""
+yoff: rows dropped from the top of the original. 0 (the default) for a shot already moved back
+into game coordinates; 44 for a raw capture of the Wine window, where the picture sits 44 px low. The
+bottom 44 rows are missing from a capture either way, so rows 0..435 are compared."""
 import sys
 from PIL import Image, ImageChops, ImageDraw, ImageStat
 ours = Image.open(sys.argv[1]).convert("RGB")

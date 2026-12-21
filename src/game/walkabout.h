@@ -14,7 +14,7 @@ class Widget;
 
 /**
  * First-person rail camera of the car lot and the junkyard (Walkabout,
- * 0x48 bytes, main_video §3.8): the camera slides between the nodes play_01
+ * 0x48 bytes): the camera slides between the nodes play_01
  * and play_02 at 500 units/s, bobs while walking and plays a footstep.
  */
 class Walkabout {

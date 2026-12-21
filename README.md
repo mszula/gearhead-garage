@@ -90,8 +90,6 @@ cmake --build build/macos
 | [docs/FIXES.md](docs/FIXES.md) | the original's bugs that can be fixed |
 | [docs/GRAPHICS.md](docs/GRAPHICS.md), [docs/GLES2.md](docs/GLES2.md) | the graphics options and the GPU renderer |
 | [docs/WEB.md](docs/WEB.md) | the browser version |
-| [docs/re](docs/re/README.md) | the reverse-engineering notes: file formats and game logic |
-| [re](re/README.md) | the reverse-engineering tools and symbol tables |
 
 [How it was made](https://mszula.github.io/gearhead-garage/how-it-was-made.html) tells the story.
 

@@ -30,8 +30,6 @@ sound, for automated runs and measurements on toolchains without SDL2 (the Miyoo
 | `src/third_party` | `stb_image_write.h` |
 | `tests/unit` | unit tests |
 | `tests/scripts` | automation scripts (see below) |
-| `docs/re` | the reverse-engineering notes |
-| `re` | the reverse-engineering tools and the symbol tables of the original's program ([re/README.md](../re/README.md)) |
 | `site` | the project's web page |
 
 ## macOS
@@ -116,7 +114,7 @@ Play starts the game, `?args=...` adds options (`?args=-CarID%204` starts in the
 The game data is the newest version: the CD's `data1.cab`, unchanged, and `updates.cab` with the
 files of every official update (Service Pack 1's data, the 2002 `ghg.exe`, the Santa car), with a
 manifest that tells where each file's pieces are and in which order to fetch them (docs/WEB.md).
-`tools/latest_game.sh` applies the updates (`work/updates`, docs/re/UPDATES.md) to the installed
+`tools/latest_game.sh` applies the updates (unpacked in `work/updates`) to the installed
 CD game; the manifest is made from the cabinet, that game and the read logs of a batch run on it
 with `--read-log`, the campaign's first; the page finds them under `data/` (`tools/web_serve.py`
 serves `work/web-data` there, with range requests, and can be slow on purpose):
@@ -201,12 +199,10 @@ build gives the same screenshots every time; `tests/compare_batches.py` compares
 `run_all.sh` pixel by pixel and line by line, which is how changes to the engine are checked.
 `GHG_BIN=build/macos-asan/gearhead-garage` runs them on the sanitizer build. Each run writes
 `runs/<timestamp>/` (log, screenshots, saves). `tools/compare.py` puts a screenshot next to one of
-the original game taken under Wine ([docs/re/WINE.md](re/WINE.md)).
+the original game taken under Wine.
 
 The rules of the official updates (setting `game_version`) need a game folder with Service Pack 1
-installed (in the reverse-engineering workspace, [re/README.md](../re/README.md):
-`work/wine-sp1/prefix/drive_c/GearheadGarage`); `tests/scripts/sp1` holds their scripts, which
-`run_all.sh` leaves out:
+installed; `tests/scripts/sp1` holds their scripts, which `run_all.sh` leaves out:
 
 ```bash
 GHG_DATA=/path/to/the/SP1/folder tools/run_script.sh tests/scripts/sp1/random_jobs.txt gearhead_seed=1

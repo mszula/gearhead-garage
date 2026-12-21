@@ -116,8 +116,8 @@ class GhgSaves {
 	}
 
 	/**
-	 * The name and the cash in a mechanic's save (MECHANICFILE > MECHANIC > MECH_NAME, MECH_CASH:
-	 * docs/re/logic/datamodel.md §5), or null when it is not one
+	 * The name and the cash in a mechanic's save (MECHANICFILE > MECHANIC > MECH_NAME, MECH_CASH),
+	 * or null when it is not one
 	 */
 	static mechanic(data) {
 		const v = new DataView(data.buffer, data.byteOffset, data.length);

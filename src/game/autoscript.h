@@ -15,7 +15,7 @@ class Widget;
 /**
  * Development aid: drives the engine from a text file given in the
  * "gearhead_script" configuration key, so that runs can be compared with
- * the original game under Wine (re/tools/wine/ghg.sh). One command per line:
+ * the original game under Wine. One command per line:
  *   wait MS | frames N | move X Y | click X Y | down | up | rdown | rup |
  *   key NAME | keydown NAME | keyup NAME | type TEXT | shot HOSTPATH.png |
  *   log TEXT | quit

@@ -46,7 +46,7 @@ class WorkShopScreen;
 
 /**
  * The build of the original that the engine follows (setting game_version, "auto" = the ghg.exe of the
- * game data). The rules of every build: docs/re/logic/sp1_changes.md, docs/re/logic/cf1_2002_changes.md.
+ * game data). docs/PLAYING.md lists what each one changed.
  */
 enum GameVersion {
 	kVersion10,  ///< 1.0, the CD (1999-10-26)

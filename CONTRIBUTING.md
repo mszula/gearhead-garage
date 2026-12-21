@@ -39,8 +39,8 @@ Steam Deck or a Miyoo Mini, a short report of how the game starts, looks, sounds
   not even in an issue or a test. Tests make up their own data.
 * **Faithful by default.** The original's behaviour stays, its bugs included. A fix goes behind "Fix
   original bugs" and into the table of [docs/FIXES.md](docs/FIXES.md).
-* **Write from the notes.** The engine is written from the notes in [docs/re](docs/re/README.md), not from the
-  decompiled code. If you found out something new about the original, add it to the notes.
+* **Your own code.** Describe what the original does and write the engine's code from that; never paste or
+  translate decompiled code. Say in the pull request how you found out what the original does.
 * **Portable.** C++17 as GCC 8.3 knows it, no new dependencies without talking about it first, and SDL only in
   `src/platform`. The software rasteriser draws the same picture on every platform.
 * **The style of the code around it**: tabs, `_members`, `kConstants`, and an SPDX line at the top of new files.

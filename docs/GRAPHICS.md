@@ -147,7 +147,7 @@ anisotropic + msaa.
 
 ## 3. Lighting (`lighting=enhanced`, GPU)
 
-**How the original lights the car** (CarView_render3D, docs/re/logic/alibi_api.md §3.4.4): the
+**How the original lights the car** (`CarView_render3D`): the
 workshop clears to (0.3, 0.29, 0.3) and has an ambient of 0.3 and one point light fixed to the camera
 at (−400, 1000, −600) in camera space (left, above, behind), k1 = 2, k2 = 2/3000. The drivers light
 the vertices on the CPU: `lit = vertex colour + ambient + Σ (k1/|L| − k2)·(N·L)` (L not normalised,

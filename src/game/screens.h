@@ -7,7 +7,7 @@
 
 namespace Gearhead {
 
-/** Name and cash shown on every game screen (Mechanic HUD, main_video §5.2) */
+/** Name and cash shown on every game screen (Mechanic HUD) */
 void drawMechanicHud();
 
 /** Credits: full-screen image, a back button, Esc returns to the sign-in screen */

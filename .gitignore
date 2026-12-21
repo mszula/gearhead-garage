@@ -2,11 +2,9 @@
 /dist/
 /data
 /runs/
-# The local workspace of the reverse engineering (game data, Wine, Ghidra; re/README.md)
+# The local workspace: the game's files and what is made from them
 /work/
 /.venv/
 __pycache__/
-/re/tools/wine/*.exe
-/re/tools/wine/winlist
 /.claude/
 .DS_Store

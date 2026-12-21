@@ -90,7 +90,7 @@ def chunks_of(cab, f):
     return out
 
 
-# The cLib archives' key stream (src/game/archive.cpp, re/tools/ghg/cdat.py)
+# The cLib archives' key stream (src/game/archive.cpp)
 KEY = (b"98ru91nb98fH98ufkfQkRAnf09i09kmvVnSjzAc9iu28rir09akdnBCn289ua9f09aRFnf029ur09akQRtan"
        b"mzlkAvjb983ur9jaopVAkfmlzrWknlRzxc90i3r09uqtARankfnQdf")
 
