@@ -1,0 +1,81 @@
+name: Bug report
+description: The game crashes, looks or sounds wrong, or does not do what the original did.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you! Please don't attach files of the game itself. A saved mechanic (`.mek`) is fine.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release, or the commit you built.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Steam Deck
+        - PortMaster handheld
+        - Miyoo Mini
+        - Browser on a computer
+        - Browser on a phone or tablet
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: System or device
+      placeholder: Windows 11, Anbernic RG35XX with muOS, Firefox on Ubuntu 24.04...
+  - type: dropdown
+    id: data
+    attributes:
+      label: The game's files
+      options:
+        - The CD, or a copy or image of it
+        - An installed game (1.0)
+        - An installed game with official updates
+        - The browser version's
+        - The game does not find them
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Sign in, Get A Job
+        2. Take off the left front wheel
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: original
+    attributes:
+      label: Does the original game do the same?
+      options:
+        - I don't know
+        - "No"
+        - "Yes"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: What the game prints when started with `-d 1 --debugflags all`. In a browser, the console.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshots, saves, anything else

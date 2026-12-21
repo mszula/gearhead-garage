@@ -1,0 +1,15 @@
+name: Idea
+description: A new option, a platform, or something that would make the port better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it make possible?
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How could it work?
+      description: The game stays faithful to the original by default, so a change to how it plays needs an option.

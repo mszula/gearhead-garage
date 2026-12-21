@@ -1,0 +1,11 @@
+* text=auto eol=lf
+
+*.png binary
+*.webp binary
+*.mek binary
+
+# What GitHub counts and folds
+src/third_party/** linguist-vendored
+site/** linguist-documentation
+docs/** linguist-documentation
+tests/unit/zlib_vectors.h linguist-generated

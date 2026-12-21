@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Help with starting and playing
+    url: https://mszula.github.io/gearhead-garage/#help
+    about: Where the game's files go, sound, saves, controls and the look of the picture.
+  - name: The original's bugs
+    url: https://github.com/mszula/gearhead-garage/blob/main/docs/FIXES.md
+    about: The port keeps the original's bugs on purpose. These are the ones "Fix original bugs" takes away.
