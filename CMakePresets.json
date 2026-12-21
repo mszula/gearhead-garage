@@ -47,7 +47,7 @@
     {
       "name": "miyoo-mini",
       "inherits": "base",
-      "displayName": "Miyoo Mini (toolchain checks only until SDL2 is set up)",
+      "displayName": "Miyoo Mini (toolchain checks only; tools/build-miyoo-mini.sh builds the game)",
       "toolchainFile": "${sourceDir}/cmake/toolchains/miyoo-mini.cmake",
       "cacheVariables": {
         "GHG_WITH_SDL": "OFF"
