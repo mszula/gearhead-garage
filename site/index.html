@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gearhead Garage: play it in your browser</title>
 <meta name="description" content="Gearhead Garage, the 1999 car-repair game, rebuilt to play in your browser and on today's computers and handhelds.">
+<meta name="author" content="Mateusz Szuła">
 <meta name="theme-color" content="#262626">
 <link rel="canonical" href="https://gearhead.dx9.eu/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -28,6 +29,10 @@
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+	<symbol id="i-github" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+	<symbol id="i-coffee" viewBox="0 0 16 16"><path d="M1.5 6h10v6a2.5 2.5 0 0 1-2.5 2.5H4A2.5 2.5 0 0 1 1.5 12z"/><path d="M11.5 7.5h1a2 2 0 0 1 0 4h-1M4.5 4.2c-.8-1 .8-1.6 0-2.7M8 4.2c-.8-1 .8-1.6 0-2.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+</svg>
 
 <header class="topbar">
 	<a class="wordmark" href="#top">Gearhead Garage</a>
@@ -50,11 +55,13 @@
 				</h1>
 				<div class="hero__intro">
 					<p class="hero__lede">The 1999 car-repair game, ready to play in your browser: no CD, nothing to install. Fix up wrecks, buy parts from the catalog and the junkyard, paint the bodywork and sell the cars at auction.</p>
-					<p class="hero__note" id="hero-note">Press Play and the garage opens right here: the newest version, with every official update. The first start fetches about 8&nbsp;MB, and your mechanics are kept in this browser. Chrome, Firefox and Safari on a computer; phones and tablets are in beta.</p>
+					<p class="hero__note" id="hero-note">Press Play and the garage opens right here, in the newest version. The first start fetches about 8&nbsp;MB, and your mechanics are kept in this browser. Chrome, Firefox and Safari on a computer; phones and tablets are in beta.</p>
 					<div class="hero__actions">
 						<a class="plate plate--go" href="play/" data-play>Play In Your Browser <span class="plate__chev" aria-hidden="true">›</span></a>
 					</div>
 					<p class="hero__alt">Have the CD? <a href="#download">Get the app</a> for Windows, macOS, Linux or a handheld.</p>
+					<p class="hero__by">Free and open source, with no account and no ads, made after hours by <a href="#support">Mateusz Szuła</a>.
+						<span class="hero__links"><a href="https://github.com/mszula/gearhead-garage"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Code on GitHub</a> <a href="#support"><svg class="icon" aria-hidden="true"><use href="#i-coffee"/></svg>Buy me a coffee</a></span></p>
 				</div>
 			</div>
 
@@ -122,173 +129,6 @@
 			</div>
 		</section>
 
-		<!-- ======================================================= In your browser -->
-		<section class="bay" id="browser" data-screen="In Your Browser" aria-labelledby="browser-title">
-			<div class="bay__head">
-				<h2 class="bay__title" id="browser-title">Nothing to install</h2>
-				<p class="bay__lede">The game comes to the browser as you play it, the newest version with every official update, and your garage stays there for the next time.</p>
-			</div>
-
-			<ul class="adds adds--grid">
-				<li class="adds__item">
-					<span class="adds__title">No CD, no download</span>
-					<span class="adds__text">The first start fetches about 8&nbsp;MB: the engine and the parts of the game it reads first. The rest, about 19&nbsp;MB, follows in the background while you play, and all of it stays in the browser: the next start is at once, and once it is all in, the game plays without a network too.</span>
-				</li>
-				<li class="adds__item">
-					<span class="adds__title">Your garage stays in this browser</span>
-					<span class="adds__text">The game saves as it always did, and also whenever you leave the tab. The game’s <a href="play/">own page</a> exports your mechanics as a zip and imports them again: the same files as the apps’ and the original’s, so a garage moves between browsers and machines.</span>
-				</li>
-				<li class="adds__item">
-					<span class="adds__title">Keys and mouse, as in 1999</span>
-					<span class="adds__text">The mouse does the work; W A S D or the arrows turn the car and walk, and F10 or Esc opens the pause menu. Full Screen sits under the picture, and “Play In A Tab Of Its Own” gives the game a page to itself.</span>
-				</li>
-				<li class="adds__item">
-					<span class="adds__title">Chrome, Firefox and Safari</span>
-					<span class="adds__text">On a computer, and in the browsers built on them. Where the browser can use the graphics card, the game draws on it through WebGL&nbsp;2 with every <a href="#extras">extra</a> on, ray-traced photos included.</span>
-				</li>
-				<li class="adds__item">
-					<span class="adds__title">Phones, tablets and gamepads <span class="stamp stamp--part adds__status">Beta</span></span>
-					<span class="adds__text">The touch and gamepad controls are in the game, but in a browser they haven’t been tried on a real phone or with a real pad yet. Hold the phone sideways, and on an iPhone or iPad <a href="#faq-phone">put the game on the home screen</a>.</span>
-				</li>
-				<li class="adds__item">
-					<span class="adds__title">Free, with nothing to sign up for</span>
-					<span class="adds__text">The port is free software. The page asks for no account and shows no ads: Play is all there is to it.</span>
-				</li>
-			</ul>
-			<div class="adds__actions">
-				<a class="plate plate--go" href="play/" data-play>Play In Your Browser <span class="plate__chev" aria-hidden="true">›</span></a>
-			</div>
-		</section>
-
-		<!-- ======================================================= Job Help -->
-		<section class="bay" id="help" data-screen="Job Help" aria-labelledby="help-title">
-			<div class="bay__head">
-				<h2 class="bay__title" id="help-title">Something not working?</h2>
-				<p class="bay__lede">The questions that come up most, the browser’s first. If yours isn’t here, report it and it will be.</p>
-			</div>
-
-			<div class="help">
-				<div class="help__title">
-					<svg class="help__icon" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="10.5" y="8" width="3" height="14" rx="1"/><path d="M7 2h3v4.5h4V2h3v4a5 5 0 0 1-10 0z"/></g></svg>
-					Job Help
-				</div>
-				<h3 class="help__group">In the browser</h3>
-				<details class="faq" id="faq-browser">
-					<summary class="faq__q">Where does the browser keep my game?</summary>
-					<div class="faq__a">
-						<p>In the browser’s own storage for this site: your mechanics and settings, and the parts of the game it has fetched, so the next start downloads nothing new. Clearing this site’s data in the browser clears them too.</p>
-						<p>The game’s <a href="play/">own page</a> exports the mechanics as a zip and imports them again, in another browser or in the apps: they are the same <code>mechanicN.mek</code> files the apps write.</p>
-					</div>
-				</details>
-				<details class="faq" id="faq-start">
-					<summary class="faq__q">The game doesn’t start</summary>
-					<div class="faq__a">
-						<p>It needs a browser from the last few years: Chrome, Firefox, Safari, or one built on them. A private window may refuse the storage the game keeps its data in, or forget it when it closes.</p>
-						<p>If the bar stops, check the connection and press Try Again: every part that came is kept, so it goes on from there. Still stuck? <a href="#faq-log">Report it</a> with what the browser’s console says.</p>
-					</div>
-				</details>
-				<details class="faq" id="faq-sound">
-					<summary class="faq__q">There’s no sound</summary>
-					<div class="faq__a">
-						<p>Browsers allow sound only after a click on the page: click the picture once. If it stays quiet, check that the tab isn’t muted, and Sound in the game’s pause menu.</p>
-					</div>
-				</details>
-				<details class="faq" id="faq-data">
-					<summary class="faq__q">How much does it download?</summary>
-					<div class="faq__a">
-						<p>About 8&nbsp;MB before the sign-in sheet: the engine and the parts of the game it reads first. While you play, the rest follows in the background, about 19&nbsp;MB more, unless the browser asks pages to save data; then only what you play is fetched. What came once stays for the next visit.</p>
-					</div>
-				</details>
-				<details class="faq" id="faq-phone">
-					<summary class="faq__q">Can I play on a phone or a tablet?</summary>
-					<div class="faq__a">
-						<p>Yes, in beta: the touch controls are in the game, but they haven’t been tried on a real phone yet. Hold it sideways. Tap and drag, two fingers turn the car, and a tap on the black bar beside the picture opens the pause menu.</p>
-						<p>On an iPhone or iPad, put the game on the home screen: open its <a href="play/">own page</a> in Safari, tap Share, then Add to Home Screen. Started from there it fills the whole screen, and Safari keeps its saves, which it otherwise clears after seven days without a visit.</p>
-						<p><a href="https://github.com/mszula/gearhead-garage/issues/new">Tell us how it goes</a>.</p>
-					</div>
-				</details>
-				<h3 class="help__group">Either way</h3>
-				<details class="faq" id="faq-version">
-					<summary class="faq__q">Which version of the game does it play?</summary>
-					<div class="faq__a">
-						<p>In the browser, the newest: version 2002 with every official update, Service Pack 1’s random jobs and the Santa car included.</p>
-						<p>The apps play the version you have. The CD is version 1.0; an installed game may carry Mekada’s later updates, and the port reads which one from its files. Service Pack 1’s random jobs, which keep Get A Job going after the regular jobs, need an installed game that was updated, because the CD doesn’t have them. The rules of every build can be picked under Game version in the pause menu.</p>
-					</div>
-				</details>
-				<details class="faq" id="faq-mechanics">
-					<summary class="faq__q">Will my old mechanics come along?</summary>
-					<div class="faq__a">
-						<p>Yes. In the browser, import them on the game’s <a href="play/">own page</a>: it takes the original’s <code>Data\Mechanics</code> files, such as <code>3.mek</code>, or a zip of them.</p>
-						<p>The apps do it by themselves when they play from your installed original: on their very first start they copy the mechanics from its <code>Data\Mechanics</code> folder into their own saves, and leave the original’s files as they are. The CD holds no mechanics, so a game played from the CD starts with an empty sign-in sheet.</p>
-					</div>
-				</details>
-				<details class="faq" id="faq-original-look">
-					<summary class="faq__q">I want the game to look exactly as it did in 1999</summary>
-					<div class="faq__a">
-						<p>Press Esc for the pause menu and choose Graphics…. Set Renderer to Software, Antialiasing to Off, and Textures, Lighting and Photos to Original. The game then draws every pixel the way the original did. On PortMaster handhelds and the Miyoo Mini it looks like that already.</p>
-					</div>
-				</details>
-				<details class="faq" id="faq-log">
-					<summary class="faq__q">What do I send with a bug report?</summary>
-					<div class="faq__a">
-						<dl class="places">
-							<dt>Browser</dt><dd>The browser’s name and version, and the lines its console shows: open it with F12 in Chrome and Firefox, or Option-Command-C in Safari once “Show features for web developers” is on in its Advanced settings.</dd>
-							<dt>Windows</dt><dd>In Command Prompt, in the port’s folder, run <code>gearhead-garage.exe -d 1 --debugflags all</code>. The log appears in that window, mixed in with the prompt.</dd>
-							<dt>macOS</dt><dd>Run <code>"/Applications/Gearhead Garage.app/Contents/MacOS/gearhead-garage" -d 1 --debugflags all</code> in Terminal.</dd>
-							<dt>Linux</dt><dd>Run <code>./gearhead-garage -d 1 --debugflags all</code> in a terminal.</dd>
-							<dt>PortMaster, Miyoo Mini</dt><dd><code>log.txt</code> in the port’s folder on the SD card.</dd>
-						</dl>
-						<p>In the apps, the <code>-d 1 --debugflags all</code> options make the log tell more, such as which game folder the port found. <a href="https://github.com/mszula/gearhead-garage/issues/new">Report the problem</a> with the log, your machine and the port’s version.</p>
-					</div>
-				</details>
-				<h3 class="help__group">In the apps</h3>
-				<details class="faq" id="faq-not-found">
-					<summary class="faq__q">The port can’t find my game</summary>
-					<div class="faq__a">
-						<p>It looks on every CD drive and mounted disc, on Windows for the installed original too, and in a <code>data</code> folder next to the program. When it finds nothing, it asks you to pick the folder: choose the CD itself, the one with <code>data1.cab</code>, or the folder of the installed game, the one with <code>ghg.exe</code> and <code>Data</code>.</p>
-						<p>Handhelds have no folder picker: the game goes into the port’s own <code>data</code> folder, as the <a href="#download/portmaster">PortMaster</a> and <a href="#download/miyoo">Miyoo Mini</a> guides show.</p>
-					</div>
-				</details>
-				<details class="faq" id="faq-cd">
-					<summary class="faq__q">Do I need the CD in the drive every time?</summary>
-					<div class="faq__a">
-						<p>Only if that’s where the game is. Copy the CD’s files into the <code>data</code> folder next to the program, or pick a copy of them when the port asks, and the CD can stay in its box.</p>
-					</div>
-				</details>
-				<details class="faq" id="faq-wrong-folder">
-					<summary class="faq__q">I picked the wrong folder. How do I choose again?</summary>
-					<div class="faq__a">
-						<p>The port remembers the folder you picked in <code>gearhead.cfg</code>, in its user folder (see where your saves are, below). Delete the line that starts with <code>data_dir</code> and the next start looks for the game again.</p>
-						<p>To use another folder just once, start the port with <code>--data</code> and the folder.</p>
-					</div>
-				</details>
-				<details class="faq" id="faq-saves">
-					<summary class="faq__q">Where are my saves and settings?</summary>
-					<div class="faq__a">
-						<p>In the port’s user folder: the mechanics in <code>saves</code>, the settings in <code>gearhead.cfg</code>. To take your mechanics to another machine, copy the <code>saves</code> folder.</p>
-						<dl class="places">
-							<dt>Windows</dt><dd><code>%APPDATA%\gearhead-garage</code></dd>
-							<dt>macOS</dt><dd><code>~/Library/Application Support/gearhead-garage</code></dd>
-							<dt>Linux, Steam Deck</dt><dd><code>~/.local/share/gearhead-garage</code></dd>
-							<dt>PortMaster</dt><dd><code>ports/gearheadgarage</code> on the SD card</dd>
-							<dt>Miyoo Mini</dt><dd><code>App/GearheadGarage</code> on the SD card</dd>
-						</dl>
-					</div>
-				</details>
-				<details class="faq" id="faq-macos">
-					<summary class="faq__q">macOS says the app can’t be opened, or is damaged</summary>
-					<div class="faq__a">
-						<p>That’s Gatekeeper: the port isn’t notarized by Apple. Open System Settings, go to Privacy &amp; Security and click <em>Open Anyway</em>, or run this once in Terminal:</p>
-						<div class="code"><pre><code>xattr -dr com.apple.quarantine "/Applications/Gearhead Garage.app"</code></pre><button class="code__copy" type="button">Copy</button></div>
-						<p>Move the app to Applications before you start it: started from Downloads, macOS runs a hidden copy that can’t see the files next to it.</p>
-					</div>
-				</details>
-			</div>
-			<div class="help__actions">
-				<a class="plate" href="https://github.com/mszula/gearhead-garage/issues/new">Report A Problem <span class="plate__chev" aria-hidden="true">›</span></a>
-			</div>
-		</section>
-
 		<!-- ======================================================= Paused -->
 		<section class="bay" id="pause" data-screen="Paused" aria-labelledby="pause-title">
 			<div class="bay__head">
@@ -322,11 +162,11 @@
 					</li>
 					<li class="adds__item">
 						<span class="adds__title">Every version of the game</span>
-						<span class="adds__text">The browser plays 2002, the newest, with every official update; the apps follow the version your files come from. The pause menu lets you pick the rules of any of them: 1.0, Service Pack 1 with its endless random jobs, Crash Fix 1 or 2002.</span>
+						<span class="adds__text">The browser plays 2002, the newest; the apps follow your files. The pause menu picks the rules of any of them: the CD’s 1.0, Service Pack 1 with its endless random jobs, Crash Fix 1 or 2002.</span>
 					</li>
 					<li class="adds__item">
 						<span class="adds__title">Faithful by default</span>
-						<span class="adds__text">With “Fix original bugs” off, the game behaves exactly like the 1999 original, quirks included. Turn it on for the fixes.</span>
+						<span class="adds__text">With “Fix original bugs” off, the game behaves exactly like the 1999 original, quirks included. Turn it on for the fixes. In the apps the original’s options, such as <code>-CarID</code> and <code>-JobID</code>, still work too.</span>
 					</li>
 					<li class="adds__item">
 						<span class="adds__title">Ten save slots</span>
@@ -444,24 +284,6 @@
 						<span class="roster__devices">Miyoo Mini and Mini Plus with OnionOS</span>
 						<span class="roster__state"><span class="stamp stamp--part">Beta</span></span>
 					</button>
-					<button class="roster__row" type="button" role="radio" aria-checked="false" data-platform="android">
-						<span class="roster__mark" aria-hidden="true"></span>
-						<span class="roster__platform">Android</span>
-						<span class="roster__devices">Phones, tablets and Android handhelds</span>
-						<span class="roster__state"><span class="stamp stamp--no">Not yet</span></span>
-					</button>
-					<button class="roster__row" type="button" role="radio" aria-checked="false" data-platform="switch">
-						<span class="roster__mark" aria-hidden="true"></span>
-						<span class="roster__platform">Nintendo Switch</span>
-						<span class="roster__devices">Homebrew</span>
-						<span class="roster__state"><span class="stamp stamp--no">Not yet</span></span>
-					</button>
-					<button class="roster__row" type="button" role="radio" aria-checked="false" data-platform="vita">
-						<span class="roster__mark" aria-hidden="true"></span>
-						<span class="roster__platform">PS Vita</span>
-						<span class="roster__devices">Homebrew</span>
-						<span class="roster__state"><span class="stamp stamp--no">Not yet</span></span>
-					</button>
 				</div>
 				<p class="form__note"><span class="stamp stamp--part">Beta</span> The package is built and tested in emulation, but not yet on a real device. Tell us how it goes.</p>
 			</div>
@@ -472,7 +294,7 @@
 				<div class="guide" id="guide-browser" data-platform="browser" data-name="Browser" role="region" aria-label="Browser">
 					<div class="guide__top">
 						<a class="plate plate--big plate--go" href="play/" data-play>Play In Your Browser <span class="plate__chev" aria-hidden="true">›</span></a>
-						<span class="guide__meta"><span class="guide__req">Nothing to download: the game comes as you play, about 8&nbsp;MB to start</span></span>
+						<span class="guide__meta"><span class="guide__req">Nothing to download: the game comes as you play</span></span>
 					</div>
 					<ol class="steps">
 						<li class="step">
@@ -629,50 +451,141 @@
 						</li>
 					</ol>
 				</div>
-				<div class="guide" id="guide-android" data-platform="android" data-name="Android" role="region" aria-label="Android">
-					<p class="guide__status">No app yet: one is planned for phones, tablets and Android handhelds, and the touch and gamepad controls it needs are already in the game. Until then, play in the browser, in beta on phones.</p>
-					<div class="guide__top guide__top--plain">
-						<a class="plate plate--go" href="play/" data-play>Play In Your Browser <span class="plate__chev" aria-hidden="true">›</span></a>
-						<a class="plate" href="https://github.com/mszula/gearhead-garage/releases">Watch The Releases <span class="plate__chev" aria-hidden="true">›</span></a>
-					</div>
-				</div>
-				<div class="guide" id="guide-switch" data-platform="switch" data-name="Nintendo Switch" role="region" aria-label="Nintendo Switch">
-					<p class="guide__status">Not released yet. Planned as a homebrew app; the code has been kept ready for it from the start.</p>
-					<div class="guide__top guide__top--plain">
-						<a class="plate" href="https://github.com/mszula/gearhead-garage/releases">Watch The Releases <span class="plate__chev" aria-hidden="true">›</span></a>
-					</div>
-				</div>
-				<div class="guide" id="guide-vita" data-platform="vita" data-name="PS Vita" role="region" aria-label="PS Vita">
-					<p class="guide__status">Not released yet. Planned as a homebrew app; its build preset waits for the toolchain.</p>
-					<div class="guide__top guide__top--plain">
-						<a class="plate" href="https://github.com/mszula/gearhead-garage/releases">Watch The Releases <span class="plate__chev" aria-hidden="true">›</span></a>
-					</div>
-				</div>
 				<details class="release" id="release" hidden>
 					<summary class="release__sum"><span>What’s new in <span id="release-tag"></span>, released <time id="release-date"></time></span></summary>
 					<ul class="release__notes" id="release-notes"></ul>
 					<a class="release__all" id="release-all" href="https://github.com/mszula/gearhead-garage/releases">All releases</a>
 				</details>
 			</div>
+		</section>
 
-			<ul class="adds adds--grid apps">
-				<li class="adds__item">
-					<span class="adds__title">Finds your game by itself</span>
-					<span class="adds__text">It reads the game straight off the CD, or from the installed original, and asks for the folder only when it can’t find either. There is nothing to install.</span>
-				</li>
-				<li class="adds__item">
-					<span class="adds__title">The version your files come from</span>
-					<span class="adds__text">1.0 from the CD, or the update an installed game carries; the browser plays the newest, 2002, with every official update.</span>
-				</li>
-				<li class="adds__item">
-					<span class="adds__title">The original's options still work</span>
-					<span class="adds__text"><code>-CarID</code>, <code>-JobID</code>, <code>-Skill</code> and <code>-PrintableSnaps</code> on the command line do what they did in 1999.</span>
-				</li>
-				<li class="adds__item">
-					<span class="adds__title">Handhelds without a graphics card</span>
-					<span class="adds__text">PortMaster handhelds and the Miyoo Mini play with the port’s own software renderer, in the original look, with the sticks and buttons as the mouse.</span>
-				</li>
-			</ul>
+		<!-- ======================================================= Job Help -->
+		<section class="bay" id="help" data-screen="Job Help" aria-labelledby="help-title">
+			<div class="bay__head">
+				<h2 class="bay__title" id="help-title">Something not working?</h2>
+				<p class="bay__lede">The questions that come up most, the browser’s first. If yours isn’t here, report it and it will be.</p>
+			</div>
+
+			<div class="help">
+				<div class="help__title">
+					<svg class="help__icon" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="10.5" y="8" width="3" height="14" rx="1"/><path d="M7 2h3v4.5h4V2h3v4a5 5 0 0 1-10 0z"/></g></svg>
+					Job Help
+				</div>
+				<h3 class="help__group">In the browser</h3>
+				<details class="faq" id="faq-browser">
+					<summary class="faq__q">Where does the browser keep my game?</summary>
+					<div class="faq__a">
+						<p>In the browser’s own storage for this site: your mechanics and settings, and the parts of the game it has fetched, so the next start downloads nothing new. Clearing this site’s data in the browser clears them too.</p>
+						<p>The game’s <a href="play/">own page</a> exports the mechanics as a zip and imports them again, in another browser or in the apps: they are the same <code>mechanicN.mek</code> files the apps write.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-start">
+					<summary class="faq__q">The game doesn’t start</summary>
+					<div class="faq__a">
+						<p>It needs a browser from the last few years: Chrome, Firefox, Safari, or one built on them. A private window may refuse the storage the game keeps its data in, or forget it when it closes.</p>
+						<p>If the bar stops, check the connection and press Try Again: every part that came is kept, so it goes on from there. Still stuck? <a href="#faq-log">Report it</a> with what the browser’s console says.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-sound">
+					<summary class="faq__q">There’s no sound</summary>
+					<div class="faq__a">
+						<p>Browsers allow sound only after a click on the page: click the picture once. If it stays quiet, check that the tab isn’t muted, and Sound in the game’s pause menu.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-data">
+					<summary class="faq__q">How much does it download?</summary>
+					<div class="faq__a">
+						<p>About 8&nbsp;MB before the sign-in sheet: the engine and the parts of the game it reads first. While you play, the rest follows in the background, about 19&nbsp;MB more, unless the browser asks pages to save data; then only what you play is fetched. What came once stays for the next visit, and once it is all in, the game plays without a network too.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-phone">
+					<summary class="faq__q">Can I play on a phone or a tablet?</summary>
+					<div class="faq__a">
+						<p>Yes, in beta: the touch controls are in the game, but they haven’t been tried on a real phone yet. Hold it sideways. Tap and drag, two fingers turn the car, and a tap on the black bar beside the picture opens the pause menu.</p>
+						<p>On an iPhone or iPad, put the game on the home screen: open its <a href="play/">own page</a> in Safari, tap Share, then Add to Home Screen. Started from there it fills the whole screen, and Safari keeps its saves, which it otherwise clears after seven days without a visit.</p>
+						<p><a href="https://github.com/mszula/gearhead-garage/issues/new">Tell us how it goes</a>.</p>
+					</div>
+				</details>
+				<h3 class="help__group">Either way</h3>
+				<details class="faq" id="faq-version">
+					<summary class="faq__q">Which version of the game does it play?</summary>
+					<div class="faq__a">
+						<p>In the browser, the newest: version 2002 with every official update, Service Pack 1’s random jobs and the Santa car included.</p>
+						<p>The apps play the version you have. The CD is version 1.0; an installed game may carry Mekada’s later updates, and the port reads which one from its files. Service Pack 1’s random jobs, which keep Get A Job going after the regular jobs, need an installed game that was updated, because the CD doesn’t have them. The rules of every build can be picked under Game version in the pause menu.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-mechanics">
+					<summary class="faq__q">Will my old mechanics come along?</summary>
+					<div class="faq__a">
+						<p>Yes. In the browser, import them on the game’s <a href="play/">own page</a>: it takes the original’s <code>Data\Mechanics</code> files, such as <code>3.mek</code>, or a zip of them.</p>
+						<p>The apps do it by themselves when they play from your installed original: on their very first start they copy the mechanics from its <code>Data\Mechanics</code> folder into their own saves, and leave the original’s files as they are. The CD holds no mechanics, so a game played from the CD starts with an empty sign-in sheet.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-original-look">
+					<summary class="faq__q">I want the game to look exactly as it did in 1999</summary>
+					<div class="faq__a">
+						<p>Press Esc for the pause menu and choose Graphics…. Set Renderer to Software, Antialiasing to Off, and Textures, Lighting and Photos to Original. The game then draws every pixel the way the original did. On PortMaster handhelds and the Miyoo Mini it looks like that already.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-log">
+					<summary class="faq__q">What do I send with a bug report?</summary>
+					<div class="faq__a">
+						<dl class="places">
+							<dt>Browser</dt><dd>The browser’s name and version, and the lines its console shows: open it with F12 in Chrome and Firefox, or Option-Command-C in Safari once “Show features for web developers” is on in its Advanced settings.</dd>
+							<dt>Windows</dt><dd>In Command Prompt, in the port’s folder, run <code>gearhead-garage.exe -d 1 --debugflags all</code>. The log appears in that window, mixed in with the prompt.</dd>
+							<dt>macOS</dt><dd>Run <code>"/Applications/Gearhead Garage.app/Contents/MacOS/gearhead-garage" -d 1 --debugflags all</code> in Terminal.</dd>
+							<dt>Linux</dt><dd>Run <code>./gearhead-garage -d 1 --debugflags all</code> in a terminal.</dd>
+							<dt>PortMaster, Miyoo Mini</dt><dd><code>log.txt</code> in the port’s folder on the SD card.</dd>
+						</dl>
+						<p>In the apps, the <code>-d 1 --debugflags all</code> options make the log tell more, such as which game folder the port found. <a href="https://github.com/mszula/gearhead-garage/issues/new">Report the problem</a> with the log, your machine and the port’s version.</p>
+					</div>
+				</details>
+				<h3 class="help__group">In the apps</h3>
+				<details class="faq" id="faq-not-found">
+					<summary class="faq__q">The port can’t find my game</summary>
+					<div class="faq__a">
+						<p>It looks on every CD drive and mounted disc, on Windows for the installed original too, and in a <code>data</code> folder next to the program. When it finds nothing, it asks you to pick the folder: choose the CD itself, the one with <code>data1.cab</code>, or the folder of the installed game, the one with <code>ghg.exe</code> and <code>Data</code>.</p>
+						<p>Handhelds have no folder picker: the game goes into the port’s own <code>data</code> folder, as the <a href="#download/portmaster">PortMaster</a> and <a href="#download/miyoo">Miyoo Mini</a> guides show.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-cd">
+					<summary class="faq__q">Do I need the CD in the drive every time?</summary>
+					<div class="faq__a">
+						<p>Only if that’s where the game is. Copy the CD’s files into the <code>data</code> folder next to the program, or pick a copy of them when the port asks, and the CD can stay in its box.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-wrong-folder">
+					<summary class="faq__q">I picked the wrong folder. How do I choose again?</summary>
+					<div class="faq__a">
+						<p>The port remembers the folder you picked in <code>gearhead.cfg</code>, in its user folder (see where your saves are, below). Delete the line that starts with <code>data_dir</code> and the next start looks for the game again.</p>
+						<p>To use another folder just once, start the port with <code>--data</code> and the folder.</p>
+					</div>
+				</details>
+				<details class="faq" id="faq-saves">
+					<summary class="faq__q">Where are my saves and settings?</summary>
+					<div class="faq__a">
+						<p>In the port’s user folder: the mechanics in <code>saves</code>, the settings in <code>gearhead.cfg</code>. To take your mechanics to another machine, copy the <code>saves</code> folder.</p>
+						<dl class="places">
+							<dt>Windows</dt><dd><code>%APPDATA%\gearhead-garage</code></dd>
+							<dt>macOS</dt><dd><code>~/Library/Application Support/gearhead-garage</code></dd>
+							<dt>Linux, Steam Deck</dt><dd><code>~/.local/share/gearhead-garage</code></dd>
+							<dt>PortMaster</dt><dd><code>ports/gearheadgarage</code> on the SD card</dd>
+							<dt>Miyoo Mini</dt><dd><code>App/GearheadGarage</code> on the SD card</dd>
+						</dl>
+					</div>
+				</details>
+				<details class="faq" id="faq-macos">
+					<summary class="faq__q">macOS says the app can’t be opened, or is damaged</summary>
+					<div class="faq__a">
+						<p>That’s Gatekeeper: the port isn’t notarized by Apple. Open System Settings, go to Privacy &amp; Security and click <em>Open Anyway</em>, or run this once in Terminal:</p>
+						<div class="code"><pre><code>xattr -dr com.apple.quarantine "/Applications/Gearhead Garage.app"</code></pre><button class="code__copy" type="button">Copy</button></div>
+						<p>Move the app to Applications before you start it: started from Downloads, macOS runs a hidden copy that can’t see the files next to it.</p>
+					</div>
+				</details>
+			</div>
+			<div class="help__actions">
+				<a class="plate" href="https://github.com/mszula/gearhead-garage/issues/new">Report A Problem <span class="plate__chev" aria-hidden="true">›</span></a>
+			</div>
 		</section>
 
 		<!-- ======================================================= Under the hood -->
@@ -690,7 +603,6 @@
 				</div>
 				<div class="hood__panel" role="tabpanel" id="hood-engine-panel" aria-labelledby="hood-engine">
 					<p>The game's rules are rebuilt from the original program. All 2,392 of its functions were identified and named, so the jobs, the prices, the auctioneer and the paint work the way they did.</p>
-					<p>Read <a href="how-it-was-made.html">how it was made</a>.</p>
 				</div>
 				<div class="hood__panel" role="tabpanel" id="hood-body-panel" aria-labelledby="hood-body" hidden>
 					<p>The 3D views are drawn by the port's own software renderer, in the original's 16-bit colour. It needs no graphics card, which handhelds like the Miyoo Mini don't have, and it can share the work across several processor cores. Its picture comes out the same, pixel for pixel, on every machine, which lets the tests compare screenshots exactly.</p>
@@ -708,14 +620,21 @@
 		<section class="bay" id="support" data-screen="Tip Jar" aria-labelledby="support-title">
 			<div class="bay__head">
 				<h2 class="bay__title" id="support-title">Keep the garage running</h2>
-				<p class="bay__lede">The port is free and open source, and it stays that way. If it brought the garage back for you, you can chip in for the work on it.</p>
 			</div>
 
-			<div class="support__actions">
-				<a class="plate" href="https://ko-fi.com/mszula" target="_blank" rel="noopener">Tip On Ko-fi <span class="plate__chev" aria-hidden="true">›</span></a>
-				<a class="plate" href="https://suppi.pl/mszula" target="_blank" rel="noopener">Tip On Suppi <span class="plate__chev" aria-hidden="true">›</span></a>
+			<div class="support">
+				<div class="support__text">
+					<p>Hi, I’m Mateusz, from Rybnik in Poland. After hours I take old games apart and put them back together so that they run on today’s machines. The others so far: <a href="https://mszula.github.io/wacki/">Wacki</a>, a Polish adventure game from 1998, and <a href="https://oelgame.com/">Oel Pompowacze</a>, an oil-tycoon game from the Commodore 64.</p>
+					<p>The port is free and open source, and it stays that way. If it brought the garage back for you, you can buy me a coffee: it fuels the next fixes. A star on GitHub or a bug report helps too.</p>
+					<p class="support__sign">Mateusz Szuła <a href="https://mszula.github.io/">mszula.github.io</a></p>
+				</div>
+				<div class="support__actions">
+					<a class="plate plate--go" href="https://ko-fi.com/mszula" target="_blank" rel="noopener"><span class="plate__label"><svg class="icon" aria-hidden="true"><use href="#i-coffee"/></svg>Buy Me A Coffee On Ko-fi</span> <span class="plate__chev" aria-hidden="true">›</span></a>
+					<a class="plate plate--go" href="https://suppi.pl/mszula" target="_blank" rel="noopener"><span class="plate__label" lang="pl"><svg class="icon" aria-hidden="true"><use href="#i-coffee"/></svg>Postaw Kawę Na Suppi</span> <span class="plate__chev" aria-hidden="true">›</span></a>
+					<a class="plate" href="https://github.com/mszula/gearhead-garage" target="_blank" rel="noopener"><span class="plate__label"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>The Code On GitHub</span> <span class="plate__chev" aria-hidden="true">›</span></a>
+					<p class="support__note">Suppi is in Polish and takes BLIK. Tips go to the author of the port, not to the makers of the game.</p>
+				</div>
 			</div>
-			<p class="support__note">Suppi is in Polish and takes BLIK. Tips go to the author of the port, not to the makers of the game.</p>
 		</section>
 	</main>
 
@@ -723,15 +642,14 @@
 		<nav class="rack__nav" aria-label="Sections">
 			<a class="plate plate--go" href="play/" data-play>Play <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#screens" data-for="screens">Screens <span class="plate__chev" aria-hidden="true">›</span></a>
-			<a class="plate" href="#browser" data-for="browser">In Your Browser <span class="plate__chev" aria-hidden="true">›</span></a>
-			<a class="plate" href="#help" data-for="help">Help <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#pause" data-for="pause">Pause Menu <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#extras" data-for="extras">Extras <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#download" data-for="download">Apps <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#help" data-for="help">Help <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="#hood" data-for="hood">Under The Hood <span class="plate__chev" aria-hidden="true">›</span></a>
-			<a class="plate" href="#support" data-for="support">Tip Jar <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#support" data-for="support"><span class="plate__label"><svg class="icon" aria-hidden="true"><use href="#i-coffee"/></svg>Buy Me A Coffee</span> <span class="plate__chev" aria-hidden="true">›</span></a>
 			<a class="plate" href="how-it-was-made.html">How It Was Made <span class="plate__chev" aria-hidden="true">›</span></a>
-			<a class="plate" href="https://github.com/mszula/gearhead-garage">Source Code <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="https://github.com/mszula/gearhead-garage"><span class="plate__label"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>GitHub</span> <span class="plate__chev" aria-hidden="true">›</span></a>
 		</nav>
 	</aside>
 </div>
@@ -740,13 +658,13 @@
 	<div class="footer__inner">
 		<div>
 			<p>Gearhead Garage (© 1999 Ratloop, Inc.) was developed by Mekada and published by Head Games. This is an unofficial reimplementation of its engine; it contains none of the game's files.</p>
-			<p>Gearhead Garage and Snap-on are trademarks of their respective owners. This project is not affiliated with them. The port's code is released under the GPL-3.0-or-later.</p>
+			<p>Gearhead Garage and Snap-on are trademarks of their respective owners. This project is not affiliated with them. The port is made by Mateusz Szuła, and its code is released under the GPL-3.0-or-later.</p>
 		</div>
 		<ul class="footer__links">
-			<li><a href="https://github.com/mszula/gearhead-garage">Source code</a></li>
+			<li><a href="https://github.com/mszula/gearhead-garage"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>GitHub</a></li>
 			<li><a href="https://github.com/mszula/gearhead-garage/blob/main/docs/BUILDING.md">Building</a></li>
 			<li><a href="how-it-was-made.html">How it was made</a></li>
-			<li><a href="#support">Support the port</a></li>
+			<li><a href="#support"><svg class="icon" aria-hidden="true"><use href="#i-coffee"/></svg>Buy me a coffee</a></li>
 		</ul>
 	</div>
 </footer>
@@ -1064,20 +982,9 @@
 	});
 
 	/* ---------------------------------------------------- download: pick a machine */
-	// Platforms with a published package; the others keep their steps but grey out the button (the
-	// browser's is Play)
-	const RELEASED = ['windows', 'macos', 'linux', 'portmaster', 'miyoo'];
 	const rows = [...document.querySelectorAll('.roster__row')];
 	const guides = [...document.querySelectorAll('.guide')];
 	const guideTab = document.getElementById('guide-tab');
-	guides.forEach((g) => {
-		const dl = g.querySelector('.plate--big:not([data-play])');
-		if (dl && !RELEASED.includes(g.dataset.platform)) {
-			dl.removeAttribute('href');
-			dl.setAttribute('aria-disabled', 'true');
-			dl.firstChild.textContent = 'Not released yet ';
-		}
-	});
 	const pick = (id, focus) => {
 		rows.forEach((r) => {
 			const on = r.dataset.platform === id;
@@ -1108,9 +1015,9 @@
 	});
 	const sys = `${(navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ''} ${navigator.userAgent}`.toLowerCase();
 	const first = linked();
-	// (an iPad says it is a Mac, but a Mac has no touch screen; iPhones, iPads and Chromebooks get the browser)
+	// (an iPad says it is a Mac, but a Mac has no touch screen; phones, tablets and Chromebooks get the browser)
 	const ipad = /mac/.test(sys) && navigator.maxTouchPoints > 1;
-	pick(first || (/android/.test(sys) ? 'android' : /iphone|ipad|cros/.test(sys) || ipad ? 'browser' : /mac/.test(sys) ? 'macos' : /linux|x11/.test(sys) ? 'linux' : 'windows'));
+	pick(first || (/iphone|ipad|android|cros/.test(sys) || ipad ? 'browser' : /mac/.test(sys) ? 'macos' : /linux|x11/.test(sys) ? 'linux' : 'windows'));
 	if (first) requestAnimationFrame(() => download.scrollIntoView());
 	addEventListener('hashchange', () => {
 		const id = linked();
@@ -1130,14 +1037,20 @@
 	});
 
 	/* ---------------------------------------------------- the latest release, read from GitHub */
+	// A machine whose package isn't in it keeps its steps, but its button is greyed out; so are all of
+	// them before the first release (rel is null)
 	const showRelease = (rel) => {
-		if (!rel || !rel.tag_name) return;
-		const date = new Date(rel.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-		const sizes = new Map((rel.assets || []).map((a) => [a.name, a.size]));
+		const sizes = new Map(((rel && rel.assets) || []).map((a) => [a.name, a.size]));
 		document.querySelectorAll('.guide__file').forEach((f) => {
 			const size = sizes.get(f.textContent);
-			if (size) f.textContent += `, ${(size / 1048576).toFixed(1)} MB`;
+			if (size) { f.textContent += `, ${(size / 1048576).toFixed(1)} MB`; return; }
+			const dl = f.closest('.guide').querySelector('.plate--big');
+			dl.removeAttribute('href');
+			dl.setAttribute('aria-disabled', 'true');
+			dl.firstChild.textContent = 'Not released yet ';
 		});
+		if (!rel || !rel.tag_name) return;
+		const date = new Date(rel.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 		// The bullet points of the release text, as plain text
 		const all = (rel.body || '').split(/\r?\n/)
 			.map((l) => l.trim())
@@ -1167,9 +1080,9 @@
 		} catch { /* no storage: ask GitHub */ }
 		try {
 			const r = await fetch('https://api.github.com/repos/mszula/gearhead-garage/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
-			if (!r.ok) return;
-			const rel = await r.json();
-			const keep = {
+			if (!r.ok && r.status !== 404) return; // (no answer, such as the rate limit: the links stay)
+			const rel = r.ok ? await r.json() : null;
+			const keep = rel && {
 				tag_name: rel.tag_name, published_at: rel.published_at, body: rel.body, html_url: rel.html_url,
 				assets: (rel.assets || []).map((a) => ({ name: a.name, size: a.size })),
 			};

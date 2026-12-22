@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How the Gearhead Garage port was made</title>
 <meta name="description" content="How the Gearhead Garage port took the 1999 game apart, wrote down its rules and bugs, and built it again for today's computers and handhelds.">
+<meta name="author" content="Mateusz Szuła">
 <meta name="theme-color" content="#262626">
 <link rel="canonical" href="https://gearhead.dx9.eu/how-it-was-made.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -143,6 +144,10 @@
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+	<symbol id="i-github" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+	<symbol id="i-coffee" viewBox="0 0 16 16"><path d="M1.5 6h10v6a2.5 2.5 0 0 1-2.5 2.5H4A2.5 2.5 0 0 1 1.5 12z"/><path d="M11.5 7.5h1a2 2 0 0 1 0 4h-1M4.5 4.2c-.8-1 .8-1.6 0-2.7M8 4.2c-.8-1 .8-1.6 0-2.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+</svg>
 
 <header class="topbar">
 	<a class="wordmark" href="index.html">Gearhead Garage</a>
@@ -284,7 +289,7 @@
 				<div class="job"><span class="job__tag">Job 6</span><h2 class="job__title" id="everywhere-title">Take it everywhere</h2></div>
 				<div class="prose">
 					<p>Everything that talks to the operating system sits in one thin layer on top of SDL: SDL 2 on computers, SDL 1.2 on the Miyoo Mini. Gamepads and touch screens turn into the mouse the game expects, so the game itself never knows the difference. The port reads the CD’s installer archives itself and finds the game on its own.</p>
-					<p>Packages for Windows, macOS, Linux, PortMaster handhelds and the Miyoo Mini come out of every release. Android, the Switch and the Vita are next.</p>
+					<p>Packages for Windows, macOS, Linux, PortMaster handhelds and the Miyoo Mini come out of every release. The browser gets the same code, built as WebAssembly.</p>
 				</div>
 			</section>
 
@@ -298,7 +303,8 @@
 				</div>
 				<div class="next">
 					<a class="plate plate--go" href="play/">Play In Your Browser <span class="plate__chev" aria-hidden="true">›</span></a>
-					<a class="plate" href="https://github.com/mszula/gearhead-garage">Source Code <span class="plate__chev" aria-hidden="true">›</span></a>
+					<a class="plate" href="https://github.com/mszula/gearhead-garage"><span class="plate__label"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>The Code On GitHub</span> <span class="plate__chev" aria-hidden="true">›</span></a>
+					<a class="plate" href="index.html#support"><span class="plate__label"><svg class="icon" aria-hidden="true"><use href="#i-coffee"/></svg>Buy Me A Coffee</span> <span class="plate__chev" aria-hidden="true">›</span></a>
 				</div>
 			</section>
 
@@ -320,7 +326,7 @@
 					<div class="credits__panel">
 						<h3 class="credits__title">The port:</h3>
 						<ul class="credits__list">
-							<li><span class="credits__name">Mateusz Szuła</span><span class="credits__role">Reverse engineering, engine, ports</span></li>
+							<li><span class="credits__name"><a href="https://github.com/mszula">Mateusz Szuła</a></span><span class="credits__role">Reverse engineering, engine, ports</span></li>
 							<li><span class="credits__name">Claude (Anthropic)</span><span class="credits__role">AI assistant</span></li>
 						</ul>
 						<p class="credits__note">Built with Ghidra, Wine and SDL.</p>
@@ -349,12 +355,12 @@
 	<div class="footer__inner">
 		<div>
 			<p>Gearhead Garage (© 1999 Ratloop, Inc.) was developed by Mekada and published by Head Games. This is an unofficial reimplementation of its engine; it contains none of the game's files.</p>
-			<p>Gearhead Garage and Snap-on are trademarks of their respective owners. This project is not affiliated with them. The port's code is released under the GPL-3.0-or-later.</p>
+			<p>Gearhead Garage and Snap-on are trademarks of their respective owners. This project is not affiliated with them. The port is made by Mateusz Szuła, and its code is released under the GPL-3.0-or-later.</p>
 		</div>
 		<ul class="footer__links">
 			<li><a href="index.html">Home</a></li>
-			<li><a href="https://github.com/mszula/gearhead-garage">Source code</a></li>
-			<li><a href="index.html#support">Support the port</a></li>
+			<li><a href="https://github.com/mszula/gearhead-garage"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>GitHub</a></li>
+			<li><a href="index.html#support"><svg class="icon" aria-hidden="true"><use href="#i-coffee"/></svg>Buy me a coffee</a></li>
 		</ul>
 	</div>
 </footer>

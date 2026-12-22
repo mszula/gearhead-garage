@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://gearhead.dx9.eu/"><img src="site/og.png" alt="Gearhead Garage: the 1999 car-repair game, rebuilt for today's computers and handhelds" width="720"></a>
+  <a href="https://gearhead.dx9.eu/"><img src="site/og.png" alt="Gearhead Garage: the 1999 car-repair game, rebuilt to play in your browser" width="720"></a>
 </p>
 
 <p align="center">
