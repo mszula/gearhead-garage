@@ -90,7 +90,8 @@ for target in "$@"; do
 			"* a folder called data next to Gearhead Garage.app, with the files of the CD or the installed game;" \
 			"* otherwise the game asks for the folder at the first start and remembers it." \
 			"" \
-			"The app is not signed by a developer: open it the first time with right-click > Open, or run" \
+			"The app is not signed by a developer, so macOS blocks its first start: open System Settings," \
+			"Privacy & Security, and choose Open Anyway, or run" \
 			"  xattr -dr com.apple.quarantine \"/Applications/Gearhead Garage.app\""
 		cp "$ROOT/LICENSE" "$work/LICENSE"
 		out="$DIST/gearhead-garage-macos.zip"; rm -f "$out"
