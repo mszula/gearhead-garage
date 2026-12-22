@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How the Gearhead Garage port was made</title>
-<meta name="description" content="How the Gearhead Garage port took the 1999 game apart, wrote down its rules and bugs, and built it again for today's computers and handhelds.">
+<meta name="description" content="How the Gearhead Garage port took the 1999 game apart, wrote down its rules and bugs, and built it again for today’s computers and handhelds.">
 <meta name="author" content="Mateusz Szuła">
 <meta name="theme-color" content="#262626">
 <link rel="canonical" href="https://gearhead.dx9.eu/how-it-was-made.html">
@@ -159,7 +159,7 @@
 		<article>
 			<header class="bay story" id="top" data-screen="Manual">
 				<h1 class="story__title">How it was made</h1>
-				<p class="story__lede">Gearhead Garage came out in 1999 for Windows and never left it. This is how the port took the game apart, wrote down its rules, bugs included, and built it again for today's computers and handhelds.</p>
+				<p class="story__lede">Gearhead Garage came out in 1999 for Windows and never left it. This is how the port took the game apart, wrote down its rules, bugs included, and built it again for today’s computers and handhelds.</p>
 				<p class="story__ai">Built with the help of Claude, Anthropic’s AI model, from reading the decompiled program to the engine, the renderer and the tests.</p>
 			</header>
 
@@ -167,16 +167,16 @@
 			<section class="bay chapter" id="apart" data-screen="Job 1" aria-labelledby="apart-title">
 				<div class="job"><span class="job__tag">Job 1</span><h2 class="job__title" id="apart-title">Take it apart</h2></div>
 				<div class="prose">
-					<p>The game came from Lucas Pope, years before Papers, Please and Return of the Obra Dinn: concept, design, code, art and sound, with vehicle models by Tan Sian Yue, Chris Mullins and James Anderson. The port starts from what is on the game's CD: <code>ghg.exe</code>, the program, and its data files.</p>
-					<p>Ghidra, a free reverse-engineering tool, turns the program's machine code into something close to C. Then comes the slow part: working out what each function does and giving it a name. All 2,392 functions of the game have one now, from <code>Button_onLUp</code> to <code>Auctioneer_startCar</code>, and the notes on how they fit together run to nearly 6,000 lines.</p>
+					<p>The game came from Lucas Pope, years before Papers, Please and Return of the Obra Dinn: concept, design, code, art and sound, with vehicle models by Tan Sian Yue, Chris Mullins and James Anderson. The port starts from what is on the game’s CD: <code>ghg.exe</code>, the program, and its data files.</p>
+					<p>Ghidra, a free reverse-engineering tool, turns the program’s machine code into something close to C. Then comes the slow part: working out what each function does and giving it a name. All 2,392 functions of the game have one now, from <code>Button_onLUp</code> to <code>Auctioneer_startCar</code>, and the notes on how they fit together run to more than 6,000 lines.</p>
 					<p>The data was the friendlier half. The graphics, sounds and 3D scenes sit in archives that open with a polite request:</p>
 					<blockquote>This is an internal binary data file, and should not be deleted or modified.</blockquote>
 					<p>Inside, every file is scrambled with a 1,024-byte key stream made from a 138-character password, then compressed. Cars, jobs, decal packs and saved mechanics all share one simple format, a list of tagged values, so one reader handles them all.</p>
 				</div>
 				<figure class="shot">
 					<img src="assets/story/cars.webp" width="1600" height="1080" loading="lazy"
-						alt="Thirteen of the game's cars, from an F350 and an Indycar racer to a 1967 Ford Mustang, a Doom Buggy and a 1972 Torino, all painted red and flat-shaded.">
-					<figcaption>Thirteen of the game's cars, read from their <code>.car</code> files and drawn by a small Python script, long before there was an engine.</figcaption>
+						alt="Thirteen of the game’s cars, from an F350 and an Indycar racer to a 1967 Ford Mustang, a Doom Buggy and a 1972 Torino, all painted red and flat-shaded.">
+					<figcaption>Thirteen of the game’s cars, read from their <code>.car</code> files and drawn by a small Python script, long before there was an engine.</figcaption>
 				</figure>
 				<div class="prose">
 					<p>The original was the referee. It still runs on a Mac under Wine, in its 8-bit software mode, and a small harness clicks through it and takes screenshots. Whenever the notes and the port disagreed, the original had the last word.</p>
@@ -197,22 +197,22 @@
 			<section class="bay chapter" id="rules" data-screen="Job 2" aria-labelledby="rules-title">
 				<div class="job"><span class="job__tag">Job 2</span><h2 class="job__title" id="rules-title">Write down the rules</h2></div>
 				<div class="prose">
-					<p>A car-repair game is mostly arithmetic: what a part is worth, what it costs to fix, what a wreck fetches at auction. The port doesn't approximate any of it. The formulas come straight out of the original's code.</p>
-					<p>Take a part. Its value starts at the catalogue's lowest price and adds a third of the price range for each step of its condition, from Scrap through Barely and Worn to Perfect, less a random 10 to 20 percent of that, decided once when the part is made. Fixing it costs 30 to 40 percent of what it lacks to a new part's price.</p>
+					<p>A car-repair game is mostly arithmetic: what a part is worth, what it costs to fix, what a wreck fetches at auction. The port doesn’t approximate any of it. The formulas come straight out of the original’s code.</p>
+					<p>Take a part. Its value starts at the catalogue’s lowest price and adds a third of the price range for each step of its condition, from Scrap through Barely and Worn to Perfect, less a random 10 to 20 percent of that, decided once when the part is made. Fixing it costs 30 to 40 percent of what it lacks to a new part’s price.</p>
 					<p>The auction runs on a clock:</p>
 				</div>
 				<div class="auction">
 					<p class="auction__title">Auction</p>
 					<dl>
 						<dt>Opening bid</dt><dd><span class="money">$100</span></dd>
-						<dt>Next asking price</dt><dd>The current bid plus 1/18 of the car's top estimate, rounded down to $5</dd>
+						<dt>Next asking price</dt><dd>The current bid plus 1/18 of the car’s top estimate, rounded down to $5</dd>
 						<dt>No bids for 2 seconds</dt><dd>The price drops <span class="money">$25</span></dd>
 						<dt>Rival bidders</dt><dd>Think it over every 0.75 seconds</dd>
 						<dt>Time on the block</dt><dd>20 seconds a car</dd>
 					</dl>
 				</div>
 				<div class="prose">
-					<p>Even chance is the original's. The game used the random number generator of Microsoft's C library, so the port carries an exact copy of it, and prices and rival bidders behave the way they did in 1999.</p>
+					<p>Even chance is the original’s. The game used the random number generator of Microsoft’s C library, so the port carries an exact copy of it, and prices and rival bidders behave the way they did in 1999.</p>
 					<p>And a mechanic still climbs from Learning to Novice, Handy, Expert and, eventually, God-like.</p>
 				</div>
 			</section>
@@ -280,7 +280,7 @@
 				<div class="job"><span class="job__tag">Job 5</span><h2 class="job__title" id="testing-title">Test it like a player</h2></div>
 				<div class="prose">
 					<p>The port can be played by a script: clicks, keys, waits and screenshots. On virtual time, where the clock only moves when the game waits, a script gives the same screenshots on every run, so any change in the engine shows up as changed pixels.</p>
-					<p>Thirty scripts walk through the screens, and a bot plays the whole campaign, all 31 jobs, in about 25 seconds. The same scripts run with a gamepad or a touch screen standing in for the mouse, and under sanitizers that catch memory mistakes the moment they happen.</p>
+					<p>More than thirty scripts walk through the screens, and a bot plays the whole campaign, all 31 jobs, in about 25 seconds. The same scripts run with a gamepad or a touch screen standing in for the mouse, and under sanitizers that catch memory mistakes the moment they happen.</p>
 				</div>
 			</section>
 
@@ -354,7 +354,7 @@
 <footer class="footer">
 	<div class="footer__inner">
 		<div>
-			<p>Gearhead Garage (© 1999 Ratloop, Inc.) was developed by Mekada and published by Head Games. This is an unofficial reimplementation of its engine; it contains none of the game's files.</p>
+			<p>Gearhead Garage (© 1999 Ratloop, Inc.) was developed by Mekada and published by Head Games. This is an unofficial reimplementation of its engine; it contains none of the game’s files.</p>
 			<p>Gearhead Garage and Snap-on are trademarks of their respective owners. This project is not affiliated with them. The port is made by Mateusz Szuła, and its code is released under the GPL-3.0-or-later.</p>
 		</div>
 		<ul class="footer__links">

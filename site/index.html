@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gearhead Garage: play it in your browser</title>
-<meta name="description" content="Gearhead Garage, the 1999 car-repair game, rebuilt to play in your browser and on today's computers and handhelds.">
+<meta name="description" content="Gearhead Garage, the 1999 car-repair game, rebuilt to play in your browser and on today’s computers and handhelds.">
 <meta name="author" content="Mateusz Szuła">
 <meta name="theme-color" content="#262626">
 <link rel="canonical" href="https://gearhead.dx9.eu/">
@@ -194,7 +194,7 @@
 			<figure class="compare">
 				<div class="compare__stage" id="compare" style="--split: 50%">
 					<img class="compare__img" src="assets/extras/photo-original.webp" width="640" height="360" loading="lazy"
-						alt="An orange late-sixties coupe on a grey backdrop, as the original's camera tool takes it: flat, without a shadow.">
+						alt="An orange late-sixties coupe on a grey backdrop, as the original’s camera tool takes it: flat, without a shadow.">
 					<img class="compare__img compare__img--after" src="assets/extras/photo-raytraced.webp" width="640" height="360" loading="lazy"
 						alt="The same photo ray traced: a soft shadow under the car and a faint reflection of it in the floor.">
 					<span class="compare__handle" aria-hidden="true"></span>
@@ -258,7 +258,7 @@
 						<span class="roster__mark" aria-hidden="true"></span>
 						<span class="roster__platform">Windows</span>
 						<span class="roster__devices">PCs and handheld PCs like the ROG Ally and Legion Go</span>
-						<span class="roster__state"><span class="stamp stamp--ok">Runs</span></span>
+						<span class="roster__state"><span class="stamp stamp--part">Beta</span></span>
 					</button>
 					<button class="roster__row" type="button" role="radio" aria-checked="false" data-platform="macos">
 						<span class="roster__mark" aria-hidden="true"></span>
@@ -285,7 +285,7 @@
 						<span class="roster__state"><span class="stamp stamp--part">Beta</span></span>
 					</button>
 				</div>
-				<p class="form__note"><span class="stamp stamp--part">Beta</span> The package is built and tested in emulation, but not yet on a real device. Tell us how it goes.</p>
+				<p class="form__note"><span class="stamp stamp--part">Beta</span> The package is built and tested, but not yet on a real machine. Tell us how it goes.</p>
 			</div>
 
 			<div class="bin guide-bin">
@@ -602,14 +602,14 @@
 					<button class="tab" role="tab" type="button" id="hood-gear" aria-controls="hood-gear-panel" aria-selected="false" tabindex="-1">Running Gear</button>
 				</div>
 				<div class="hood__panel" role="tabpanel" id="hood-engine-panel" aria-labelledby="hood-engine">
-					<p>The game's rules are rebuilt from the original program. All 2,392 of its functions were identified and named, so the jobs, the prices, the auctioneer and the paint work the way they did.</p>
+					<p>The game’s rules are rebuilt from the original program. All 2,392 of its functions were identified and named, so the jobs, the prices, the auctioneer and the paint work the way they did.</p>
 				</div>
 				<div class="hood__panel" role="tabpanel" id="hood-body-panel" aria-labelledby="hood-body" hidden>
-					<p>The 3D views are drawn by the port's own software renderer, in the original's 16-bit colour. It needs no graphics card, which handhelds like the Miyoo Mini don't have, and it can share the work across several processor cores. Its picture comes out the same, pixel for pixel, on every machine, which lets the tests compare screenshots exactly.</p>
+					<p>The 3D views are drawn by the port’s own software renderer, in the original’s 16-bit colour. It needs no graphics card, which handhelds like the Miyoo Mini don’t have, and it can share the work across several processor cores. Its picture comes out the same, pixel for pixel, on every machine, which lets the tests compare screenshots exactly.</p>
 					<p>On computers with a capable graphics card, a second renderer draws the same views on the GPU, through OpenGL in the apps and WebGL&nbsp;2 in the browser, and adds the <a href="#extras">extras</a>.</p>
 				</div>
 				<div class="hood__panel" role="tabpanel" id="hood-gear-panel" aria-labelledby="hood-gear" hidden>
-					<p>Plain C++17 on top of SDL2. Everything that talks to the system sits in one thin layer, so a new handheld needs a new layer, not a new game. The game's archives, images and the CD's installer files are read by the project's own code. In the browser the same code runs as WebAssembly, built with Emscripten, and reads the game in small blocks as it needs them.</p>
+					<p>Plain C++17 on top of SDL2. Everything that talks to the system sits in one thin layer, so a new handheld needs a new layer, not a new game. The game’s archives, images and the CD’s installer files are read by the project’s own code. In the browser the same code runs as WebAssembly, built with Emscripten, and reads the game in small blocks as it needs them.</p>
 					<p>Test scripts play the game like a person would, with clicks, keys and screenshots, and a bot finishes the whole campaign: all 31 jobs.</p>
 					<p>Want to build it yourself? The <a href="https://github.com/mszula/gearhead-garage/blob/main/docs/BUILDING.md">build notes</a> cover every platform.</p>
 				</div>
@@ -657,7 +657,7 @@
 <footer class="footer">
 	<div class="footer__inner">
 		<div>
-			<p>Gearhead Garage (© 1999 Ratloop, Inc.) was developed by Mekada and published by Head Games. This is an unofficial reimplementation of its engine; it contains none of the game's files.</p>
+			<p>Gearhead Garage (© 1999 Ratloop, Inc.) was developed by Mekada and published by Head Games. This is an unofficial reimplementation of its engine; it contains none of the game’s files.</p>
 			<p>Gearhead Garage and Snap-on are trademarks of their respective owners. This project is not affiliated with them. The port is made by Mateusz Szuła, and its code is released under the GPL-3.0-or-later.</p>
 		</div>
 		<ul class="footer__links">
