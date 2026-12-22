@@ -17,7 +17,7 @@ jobs:
   linux-tests:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y cmake g++ libsdl2-dev
       - run: cmake --preset linux && cmake --build build/linux -j4
       - run: ./build/linux/cxx-check
@@ -27,7 +27,7 @@ jobs:
   linux-asan:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y cmake g++ libsdl2-dev
       - run: cmake --preset linux-asan && cmake --build build/linux-asan -j4
       - run: cd build/linux-asan && ./gearhead-tests
@@ -39,11 +39,11 @@ jobs:
       matrix:
         arch: [x86_64, arm64, armhf]
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
         if: matrix.arch != 'x86_64'
       - run: tools/build-linux.sh ${{ matrix.arch }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: build-linux-${{ matrix.arch }}
           path: build/linux-${{ matrix.arch }}/gearhead-garage
@@ -53,7 +53,7 @@ jobs:
     env:
       SDL2_VERSION: 2.30.10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y cmake g++-mingw-w64-x86-64
       - name: SDL2 MinGW development package
         run: |
@@ -61,7 +61,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/sdl2" && tar -xzf sdl2.tar.gz -C "$RUNNER_TEMP/sdl2"
           echo "GHG_SDL2_MINGW=$RUNNER_TEMP/sdl2/SDL2-$SDL2_VERSION/x86_64-w64-mingw32" >> "$GITHUB_ENV"
       - run: cmake --preset windows-mingw -DCMAKE_BUILD_TYPE=Release && cmake --build build/windows-mingw -j4
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: build-windows-mingw
           path: |
@@ -73,9 +73,9 @@ jobs:
     runs-on: ubuntu-24.04
     container: aemiii91/miyoomini-toolchain:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sh tools/docker/miyoo-mini.sh "$GITHUB_WORKSPACE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: build-miyoo-mini
           path: build/miyoo-mini/gearhead-garage
@@ -84,7 +84,7 @@ jobs:
   macos:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - run: brew install sdl2
@@ -93,7 +93,7 @@ jobs:
       - run: cd build/macos && ./gearhead-tests
       - run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/macos/gearhead-garage --hello --smoke 30 --novsync
       - run: tools/package.sh macos
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-macos
           path: dist/gearhead-garage-macos.zip
@@ -107,7 +107,7 @@ jobs:
     env:
       EMSCRIPTEN_ROOT: /emsdk/upstream/emscripten
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - run: apt-get update && apt-get install -y cmake zip
@@ -120,7 +120,7 @@ jobs:
       - run: tools/package.sh web
         env:
           GHG_WEB_DATA_URL: ${{ vars.GHG_WEB_DATA_URL }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-web
           path: dist/gearhead-garage-web.zip
@@ -129,11 +129,11 @@ jobs:
     needs: [linux, windows-mingw, miyoo-mini]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - run: sudo apt-get update && sudo apt-get install -y binutils-mingw-w64-x86-64 llvm zip
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
       - name: The builds where tools/package.sh looks for them
@@ -142,7 +142,7 @@ jobs:
             mkdir -p "build/$a" && cp -r "artifacts/build-$a/." "build/$a/"
           done
       - run: tools/package.sh windows linux portmaster miyoo
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: dist/*
@@ -155,10 +155,10 @@ jobs:
       contents: write
     steps:
       # First: a checkout after the download would clean the workspace
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
       - run: find artifacts -type f \( -name '*.zip' -o -name '*.tar.gz' \) -exec mv {} . \; && ls -la gearhead-garage-*

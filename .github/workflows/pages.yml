@@ -27,7 +27,7 @@ jobs:
     env:
       EMSCRIPTEN_ROOT: /emsdk/upstream/emscripten
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - run: apt-get update && apt-get install -y cmake zip
@@ -36,7 +36,7 @@ jobs:
       - run: tools/package.sh web
         env:
           GHG_WEB_DATA_URL: ${{ vars.GHG_WEB_DATA_URL }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: play
           path: dist/gearhead-garage-web.zip
@@ -48,8 +48,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: play
       # The page and the engine only (the package's README, server configurations and LICENSE are
@@ -60,9 +60,9 @@ jobs:
           cd gearhead-garage-web
           cp index.html gearhead-garage.js gearhead-garage.wasm data.js saves.js sw.js manifest.webmanifest \
              icon-192.png icon-512.png apple-touch-icon.png favicon.svg ../site/play/
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
