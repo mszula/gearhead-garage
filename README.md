@@ -97,6 +97,12 @@ cmake --build build/macos
 
 Bug reports, tries on real devices and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Support
+
+The port is free and stays free. If it brought the garage back for you, you can leave a tip
+[on Ko-fi](https://ko-fi.com/mszula) or, with BLIK, [on Suppi](https://suppi.pl/mszula). Tips go to the
+author of the port, not to the makers of the game.
+
 ## License
 
 Copyright (C) 2026 Mateusz Szuła. The code is free software under the GNU General Public License,

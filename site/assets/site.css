@@ -810,6 +810,12 @@ main { min-width: 0; padding: 0 clamp(1rem, 4vw, 3rem) 3rem; }
 .hood__panel p { margin: 0 0 1rem; max-width: 42rem; color: #d2cfc8; }
 .hood__panel p:last-child { margin-bottom: 0; }
 
+/* ------------------------------------------------------------ Tip Jar */
+
+.support__actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.support__actions .plate { min-width: 14rem; }
+.support__note { margin: 1rem 0 0; max-width: 42rem; color: var(--steel-300); }
+
 /* ------------------------------------------------------------ footer */
 
 .footer {
@@ -864,6 +870,7 @@ main { min-width: 0; padding: 0 clamp(1rem, 4vw, 3rem) 3rem; }
 	.roster__row > .roster__devices { grid-area: devices; padding-top: 0; font-size: .9rem; }
 	.roster__row > .roster__state { grid-area: state; padding-bottom: .1rem; }
 	.plate--big { min-width: 0; width: 100%; }
+	.support__actions .plate { min-width: 0; width: 100%; }
 	.places { grid-template-columns: minmax(0, 1fr); gap: .1rem; }
 	.places dd { margin-bottom: .5rem; }
 	.faq__a { padding-left: 1rem; }
