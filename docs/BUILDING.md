@@ -166,11 +166,16 @@ the program, README.txt, LICENSE and an empty `data` folder for the game):
 | Package | From | Inside |
 | --- | --- | --- |
 | `gearhead-garage-windows-x86_64.zip` | `build/windows-mingw` | `gearhead-garage\`: the exe, SDL2.dll |
-| `gearhead-garage-macos.zip` | `build/macos` | `Gearhead Garage.app` with Homebrew's SDL2, signed ad hoc |
+| `gearhead-garage-macos.zip` | `build/macos` | `Gearhead Garage.app` with SDL2 inside, signed ad hoc |
 | `gearhead-garage-linux-x86_64.tar.gz` | `build/linux-x86_64` | `gearhead-garage/` (needs the system's SDL2) |
 | `gearhead-garage-portmaster.zip` | `build/linux-arm64`, `build/linux-armhf` | `Gearhead Garage.sh`, `gearheadgarage/` with both programs and port.json |
 | `gearhead-garage-miyoo-mini.zip` | `build/miyoo-mini` | `App/GearheadGarage/` for OnionOS (launch.sh, config.json) |
 | `gearhead-garage-web.zip` | `build/web` | `gearhead-garage-web/`: the page and the engine for a web server, its set-up (README.txt, nginx.conf, r2-cors.json); `GHG_WEB_DATA_URL` sets where it finds the data |
+
+The macOS app needs a real SDL2. Homebrew's `sdl2` is sdl2-compat now, which loads SDL3 when it starts:
+fine for playing where it was built, but an app with it does not start on a Mac without SDL3, and
+`tools/package.sh` refuses it. The CI builds SDL2 from its source as a static library and links it with
+`-DGHG_STATIC_SDL2=ON`.
 
 The CI (`.github/workflows/build.yml`) builds them all and attaches them to a GitHub Release when a
 `v*` tag is pushed.

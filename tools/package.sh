@@ -2,7 +2,7 @@
 # Packages for the players, in dist/ (the names the project's download page links to):
 #   tools/package.sh [windows] [macos] [linux] [portmaster] [miyoo]      (default: all)
 #   gearhead-garage-windows-x86_64.zip    build/windows-mingw (gearhead-garage.exe, SDL2.dll)
-#   gearhead-garage-macos.zip             build/macos, with Homebrew's SDL2 in the app
+#   gearhead-garage-macos.zip             build/macos, with SDL2 in the program or in the app
 #   gearhead-garage-linux-x86_64.tar.gz   build/linux-x86_64 (tools/build-linux.sh x86_64)
 #   gearhead-garage-portmaster.zip        build/linux-arm64 and build/linux-armhf (tools/build-linux.sh)
 #   gearhead-garage-miyoo-mini.zip        build/miyoo-mini (tools/build-miyoo-mini.sh): an OnionOS app
@@ -73,6 +73,9 @@ for target in "$@"; do
 		sdl="$(otool -L "$B/gearhead-garage" | awk '/libSDL2/ { print $1 }')"
 		if [ -n "$sdl" ]; then
 			need "$sdl"
+			# Homebrew's sdl2-compat is an SDL2 that loads SDL3 at the start: the app would run only here
+			! strings "$sdl" | grep -q 'libSDL3' || {
+				echo "$sdl is sdl2-compat, which needs SDL3: build with a real SDL2 (docs/BUILDING.md, Packages)"; exit 1; }
 			mkdir -p "$app/Contents/Frameworks"
 			cp "$sdl" "$app/Contents/Frameworks/libSDL2-2.0.0.dylib"
 			chmod u+w "$app/Contents/Frameworks/libSDL2-2.0.0.dylib"
@@ -81,6 +84,9 @@ for target in "$@"; do
 			install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/gearhead-garage" 2> /dev/null
 			codesign --force --sign - "$app/Contents/Frameworks/libSDL2-2.0.0.dylib" 2> /dev/null
 		fi
+		# Nothing from this machine: the app must start where Homebrew is not installed
+		own="$(otool -L "$app/Contents/MacOS/gearhead-garage" | awk 'NR > 1 { print $1 }' | grep -vE '^(/System/Library/|/usr/lib/|@rpath/libSDL2-)' || true)"
+		[ -z "$own" ] || { echo "the app needs libraries of this machine: $own"; exit 1; }
 		minos="$(otool -l "$B/gearhead-garage" | awk '/minos/ { print $2; exit }')"
 		sed -e "s|@VERSION@|$VERSION|g" -e "s|@MINOS@|${minos:-11.0}|" "$P/macos/Info.plist" > "$app/Contents/Info.plist"
 		# Not notarised: signed ad hoc (Apple silicon runs nothing unsigned)

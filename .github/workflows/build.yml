@@ -80,19 +80,35 @@ jobs:
           name: build-miyoo-mini
           path: build/miyoo-mini/gearhead-garage
 
-  # macOS: Homebrew's SDL2 goes into the app (so the app needs the runner's macOS or later)
+  # macOS: SDL2 is linked into the program. Homebrew's "sdl2" is sdl2-compat now, which loads SDL3 when
+  # it starts: an app with it runs only where SDL3 is installed. The app needs the runner's macOS or later
   macos:
     runs-on: macos-15
+    env:
+      SDL2_VERSION: 2.32.10
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: brew install sdl2
-      - run: cmake --preset macos -DCMAKE_BUILD_TYPE=Release && cmake --build build/macos -j4
+      - name: SDL2 as a static library
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/sdl2.tar.gz" "https://github.com/libsdl-org/SDL/releases/download/release-$SDL2_VERSION/SDL2-$SDL2_VERSION.tar.gz"
+          tar -xzf "$RUNNER_TEMP/sdl2.tar.gz" -C "$RUNNER_TEMP"
+          cmake -S "$RUNNER_TEMP/SDL2-$SDL2_VERSION" -B "$RUNNER_TEMP/sdl2-build" -DCMAKE_BUILD_TYPE=Release \
+            -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdl2"
+          cmake --build "$RUNNER_TEMP/sdl2-build" -j4
+          cmake --install "$RUNNER_TEMP/sdl2-build"
+      - run: cmake --preset macos -DCMAKE_BUILD_TYPE=Release -DGHG_STATIC_SDL2=ON -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdl2" && cmake --build build/macos -j4
       - run: ./build/macos/cxx-check
       - run: cd build/macos && ./gearhead-tests
       - run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/macos/gearhead-garage --hello --smoke 30 --novsync
       - run: tools/package.sh macos
+      # The app as the players get it; no SDL is installed on the runner, as on their Macs
+      - name: The packaged app starts
+        run: |
+          ditto -x -k dist/gearhead-garage-macos.zip "$RUNNER_TEMP/package"
+          codesign --verify --deep --strict "$RUNNER_TEMP/package/Gearhead Garage.app"
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$RUNNER_TEMP/package/Gearhead Garage.app/Contents/MacOS/gearhead-garage" --hello --smoke 30 --novsync
       - uses: actions/upload-artifact@v7
         with:
           name: package-macos
