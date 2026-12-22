@@ -558,6 +558,8 @@ Done (W4, 2026-11-07):
   home page leads with Play (the hero, its Workshop view, the first plate of the rack) and has a
   Help entry on what the browser keeps. `tools/web_serve.py --site site` serves the same layout
   locally (the page at `/`, the game at `play/`, the data at `play/data/`).
+  The pages count their visits with Umami, without cookies and only at the real address; the deploy
+  copies that script tag into `play/`, so the package for other servers has none.
 
 ## 5. Phases
 

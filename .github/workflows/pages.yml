@@ -61,6 +61,14 @@ jobs:
           cd gearhead-garage-web
           cp index.html gearhead-garage.js gearhead-garage.wasm data.js saves.js sw.js manifest.webmanifest \
              icon-192.png icon-512.png apple-touch-icon.png favicon.svg ../site/play/
+      # The visits are counted like the other pages' (their script tag, if they have one). Only here: a
+      # package on somebody else's server must not report to this site's statistics
+      - run: |
+          tag=$(grep -m1 'data-website-id=' site/index.html || true)
+          if [ -n "$tag" ]; then
+            awk -v tag="$tag" '/<\/head>/ && !done { print tag; done = 1 } { print }' site/play/index.html > play.html
+            mv play.html site/play/index.html
+          fi
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
