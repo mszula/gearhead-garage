@@ -29,6 +29,16 @@ EM_JS(void, ghgShowError, (const char *message), {
 		alert(UTF8ToString(message));
 });
 
+// A new tab. The browser allows it for a moment after a click or a key, and the game asks within a
+// frame; 0 when it was blocked all the same (SDL_OpenURL would not tell)
+EM_JS(int, ghgOpenUrl, (const char *url), {
+	const tab = window.open(UTF8ToString(url), '_blank');
+	if (!tab)
+		return 0;
+	tab.opener = null;
+	return 1;
+});
+
 // Full screen is the whole page's: SDL's own request would wait for the next click or key. The
 // browser allows it for a moment after a click or a key, and the game asks within a frame. In the
 // home page's Workshop view (a frame of the same origin), its button may put the frame full screen
@@ -830,6 +840,19 @@ std::string baseDir() {
 
 void allowDialogs(bool on) {
 	g_dialogs = on;
+}
+
+bool openUrl(const char *url) {
+	if (!g_dialogs)
+		return false;
+#ifdef __EMSCRIPTEN__
+	return ghgOpenUrl(url) != 0;
+#elif SDL_VERSION_ATLEAST(2, 0, 14)
+	return SDL_OpenURL(url) == 0;
+#else
+	(void)url;
+	return false;
+#endif
 }
 
 void setPageHiddenHandler(const std::function<void()> &handler) {

@@ -14,6 +14,8 @@
 #include "game/pausemenu.h"
 #include "game/renderer3d.h"
 #include "game/resources.h"
+#include "game/sound.h"
+#include "game/supportnote.h"
 #include "platform/mixer.h"
 #include "platform/platform.h"
 
@@ -37,6 +39,14 @@ int indexOf(const char *const *names, int n, const std::string &value) {
 			return i;
 	return 0;
 }
+
+// The tip jars (also in README.md, site/index.html and .github/FUNDING.yml)
+const char *const kTipJars[][2] = {
+	{ "Buy me a coffee on Ko-fi", "ko-fi.com/mszula" },
+	{ "Pay with BLIK on Suppi (in Polish)", "suppi.pl/mszula" },
+};
+/** The note comes unasked: what was pressed for the game a moment before must not choose in it */
+const uint32 kSupportGraceMs = 700;
 
 // Overlays\Dialog\Frame.tga (247x171): the black title bar is in the top 33 rows
 const int kFrameTop = 33, kFrameBottom = 10, kFrameSide = 10, kFrameIcon = 40;
@@ -76,6 +86,7 @@ void PauseMenu::build() {
 	GearheadEngine *e = g_engine;
 	Core::Config &cfg = Core::config();
 	_items.clear();
+	_text.clear();
 	auto add = [this](const std::string &label, bool enabled, const std::string &why, std::function<void()> fn) {
 		_items.push_back(Item{ label, enabled, why, std::move(fn) });
 	};
@@ -155,6 +166,10 @@ void PauseMenu::build() {
 	}
 	if (_page == kPageGraphics) {
 		buildGraphics();
+		return;
+	}
+	if (_page == kPageSupport || _page == kPageThanks) {
+		buildSupport();
 		return;
 	}
 	const bool save = _page == kPageSave;
@@ -244,9 +259,54 @@ void PauseMenu::buildGraphics() {
 	});
 }
 
+void PauseMenu::buildSupport() {
+	SupportNote *note = g_engine->_supportNote;
+	auto add = [this](const std::string &label, std::function<void()> fn) {
+		_items.push_back(Item{ label, true, "", std::move(fn) });
+	};
+	if (_page == kPageThanks) {
+		_title = "Thank You!";
+		_text = { { "The tip jar is open in your web browser. Every cup goes into the next fixes.", 2 } };
+		add("Back to the garage", [this]() { _close = true; });
+		return;
+	}
+	const int minutes = note->minutes();
+	const std::string time = minutes < 120 ? format("%d minutes", minutes) : format("%d hours", minutes / 60);
+	_title = "Will Wrench For Coffee";
+	_text = {
+		{ "You have spent " + time + " in this garage! The port is free and stays free, but its author runs on coffee. "
+		  "Can you spare a cup?", 3 },
+		{ "Tips go to the author of the port, not to the makers of the game.", 2 },
+	};
+	for (const auto &jar : kTipJars) {
+		const std::string address = jar[1];
+		add(jar[0], [this, note, address]() {
+			if (Platform::openUrl(("https://" + address).c_str())) {
+				note->never();
+				_page = kPageThanks;
+			} else {
+				_status = "Open " + address + " on a phone or a PC";
+			}
+		});
+	}
+	add("Don't ask again", [this, note]() {
+		note->never();
+		_close = true;
+	});
+	// The last one, as "Back" on the other pages, and what Esc does: run() puts the note off
+	add("Maybe later", [this]() { _close = true; });
+}
+
+int PauseMenu::textHeight() const {
+	int h = 0;
+	for (const auto &t : _text)
+		h += t.second * g_engine->_fonts[kFontDialog].lineHeight() + 8;
+	return h;
+}
+
 Rect PauseMenu::itemRect(int index) const {
 	const int lineH = g_engine->_fonts[kFontDialog].lineHeight() + 4;
-	const int top = _panel.top + kFrameTop + 10 + index * lineH;
+	const int top = _panel.top + kFrameTop + 10 + textHeight() + index * lineH;
 	return Rect(_panel.left + 20, top, _panel.right - 20, top + lineH);
 }
 
@@ -259,8 +319,9 @@ void PauseMenu::drawPanel(const Rect &r) {
 	const int dstY[4] = { r.top, r.top + kFrameTop, r.bottom - kFrameBottom, r.bottom };
 	for (int b = 0; b < 3; b++) {
 		const int left = b == 0 ? kFrameIcon : kFrameSide;
-		const Rect from(0, bands[b][0], fw, bands[b][1]);
 		const Rect dst(r.left, dstY[b], r.right, dstY[b + 1]);
+		// (a panel lower than the frame's picture takes only a part of its middle)
+		const Rect from(0, bands[b][0], fw, std::min<int>(bands[b][1], bands[b][0] + dst.height()));
 		gfx.blitRect(kPageFront, f, Rect(0, from.top, left, from.bottom), dst.left, dst.top);
 		tile(gfx, f, Rect(left, from.top, fw - kFrameSide, from.bottom), Rect(dst.left + left, dst.top, dst.right - kFrameSide, dst.bottom));
 		gfx.blitRect(kPageFront, f, Rect(fw - kFrameSide, from.top, fw, from.bottom), dst.right - kFrameSide, dst.top);
@@ -288,12 +349,19 @@ void PauseMenu::draw() {
 
 	const BlitFont &font = e->_fonts[kFontDialog];
 	const int lineH = font.lineHeight() + 4;
-	const int h = kFrameTop + 10 + (int)_items.size() * lineH + 10 + lineH + kFrameBottom;
+	const int h = kFrameTop + 10 + textHeight() + (int)_items.size() * lineH + 10 + lineH + kFrameBottom;
 	const int w = 420;
 	_panel = Rect((kScreenWidth - w) / 2, (kScreenHeight - h) / 2, (kScreenWidth + w) / 2, (kScreenHeight + h) / 2);
 	drawPanel(_panel);
 	e->_fonts[kFontDialogTitle].drawText(gfx, _title, Rect(_panel.left + kFrameIcon, _panel.top + 5, _panel.right - 10, _panel.top + kFrameTop - 4),
 	                                     kAlignStart, kAlignCenter, kKeyColor, kPageFront);
+	int textTop = _panel.top + kFrameTop + 10;
+	for (const auto &t : _text) {
+		const int textH = t.second * font.lineHeight();
+		font.drawText(gfx, t.first, Rect(_panel.left + 26, textTop, _panel.right - 26, textTop + textH), kAlignStart, kAlignStart,
+		              kKeyDefault, kPageFront);
+		textTop += textH + 8;
+	}
 	const uint32 dark = gfx.rgb(0.1f, 0.07f, 0.0f);
 	for (int i = 0; i < (int)_items.size(); i++) {
 		const Rect r = itemRect(i);
@@ -317,8 +385,13 @@ void PauseMenu::draw() {
 	const Rect status(_panel.left + 20, _panel.bottom - kFrameBottom - lineH - 4, _panel.right - 20, _panel.bottom - kFrameBottom - 4);
 	const Controls::Profile profile = e->_controls ? e->_controls->profile() : Controls::kProfileMouse;
 	const char *back = profile == Controls::kProfilePad ? "Start or B: back to the game"
-	                 : profile == Controls::kProfileTouch ? "Resume: back to the game" : "F10 or Esc: back to the game";
-	font.drawText(gfx, _status.empty() ? back : _status, status, kAlignCenter, kAlignCenter, kKeyDefault, kPageFront);
+	                 : profile == Controls::kProfileTouch ? (_page == kPageSupport || _page == kPageThanks ? "Tap your answer" : "Resume: back to the game")
+	                 : "F10 or Esc: back to the game";
+	std::string foot = _status.empty() ? back : _status;
+	// The address of the tip jar chosen, to type elsewhere where the game cannot open it
+	if (_status.empty() && _page == kPageSupport && _selected < countOf(kTipJars))
+		foot = kTipJars[_selected][1];
+	font.drawText(gfx, foot, status, kAlignCenter, kAlignCenter, kKeyDefault, kPageFront);
 }
 
 void PauseMenu::activate(int index) {
@@ -333,7 +406,7 @@ void PauseMenu::activate(int index) {
 	it.action();
 }
 
-void PauseMenu::run() {
+void PauseMenu::run(Page page) {
 	if (_open || !_frame)
 		return;
 	GearheadEngine *e = g_engine;
@@ -341,11 +414,11 @@ void PauseMenu::run() {
 	Input &in = *e->_input;
 	_open = true;
 	_close = false;
-	_page = kPageMain;
+	_page = page;
 	_selected = 0;
 	_status.clear();
 	e->setPaused(true);
-	debugC(1, kDebugGame, "Pause menu open");
+	debugC(1, kDebugGame, page == kPageSupport ? "Support note open" : "Pause menu open");
 	_saved.copyFrom(gfx.front());
 	KeyHook *hook = in.keyHook();
 	in.setKeyHook(nullptr);
@@ -357,6 +430,13 @@ void PauseMenu::run() {
 	bool held[countOf(keys)] = {};
 	bool button = false;
 	Point lastMouse = in.mouse();
+	uint32 deaf = 0;
+	if (page == kPageSupport) {
+		e->_snd->play("dialog\\dialog8.wav"); // as the game's dialogs do
+		build();
+		_selected = (int)_items.size() - 1;
+		deaf = Platform::millis() + kSupportGraceMs;
+	}
 	while (!_close) {
 		if (!in.poll()) {
 			// The window was closed
@@ -370,7 +450,7 @@ void PauseMenu::run() {
 		bool pressed[countOf(keys)];
 		for (int k = 0; k < countOf(keys); k++) {
 			const bool down = in.isKeyDown(keys[k]);
-			pressed[k] = down && !held[k];
+			pressed[k] = down && !held[k] && Platform::millis() >= deaf;
 			held[k] = down;
 		}
 		const Point m = in.mouse();
@@ -380,7 +460,7 @@ void PauseMenu::run() {
 					_selected = i;
 			lastMouse = m;
 		}
-		const bool click = (in.buttons() & 1) && !button;
+		const bool click = (in.buttons() & 1) && !button && Platform::millis() >= deaf;
 		button = in.buttons() & 1;
 		if (pressed[0])
 			_selected = (_selected + (int)_items.size() - 1) % (int)_items.size();
@@ -398,7 +478,7 @@ void PauseMenu::run() {
 				}
 		}
 		if (pressed[3]) {
-			if (_page == kPageMain) {
+			if (_page == kPageMain || page == kPageSupport) { // (the note has no page to go back to)
 				_close = true;
 			} else {
 				_selected = _page == kPageGraphics ? _graphicsItem : 0;
@@ -419,6 +499,8 @@ void PauseMenu::run() {
 	gfx.front().copyFrom(_saved);
 	gfx.present();
 	_saved.free();
+	if (page == kPageSupport)
+		e->_supportNote->later(); // (nothing after "Don't ask again")
 	if (_graphicsChanged)
 		e->redrawViews();
 	_graphicsChanged = false;
@@ -429,7 +511,7 @@ void PauseMenu::run() {
 	Core::config().save();
 	e->setPaused(false);
 	_open = false;
-	debugC(1, kDebugGame, "Pause menu closed");
+	debugC(1, kDebugGame, page == kPageSupport ? "Support note closed" : "Pause menu closed");
 }
 
 } // End of namespace Gearhead

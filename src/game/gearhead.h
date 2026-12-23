@@ -42,6 +42,7 @@ class Renderer3D;
 class Resources;
 class SignInScreen;
 class SoundManager;
+class SupportNote;
 class WorkShopScreen;
 
 /**
@@ -160,6 +161,7 @@ public:
 	Mechanic *_mechanic;
 	PreFabDialog *_msgBox;   ///< the standard OK/Cancel message box (Mechanic+0x80)
 	PauseMenu *_pauseMenu;   ///< F10 (not in the original)
+	SupportNote *_supportNote; ///< when the port asks for a tip (not in the original)
 	JobEngine *_jobEngine;
 	/** Command line options of the original, as config keys gearhead_carid / gearhead_skill / gearhead_jobid */
 	int _cmdCarId, _cmdSkill, _cmdJobId;
@@ -182,6 +184,9 @@ private:
 	/** What closing the window saves (Alt+F4): the mechanic, unless a job is under way */
 	void saveAsOnClose();
 
+	/** Counts the play and, when it is time, asks for a tip: in the workshop between two jobs only */
+	void updateSupportNote();
+
 	/** Which build ghg.exe is (PE time stamp); no ghg.exe: SP1 when random.dat is there, else 1.0 */
 	GameVersion detectVersion();
 
@@ -200,6 +205,7 @@ private:
 	int _pendingLoad;   ///< slot to sign in at the next frame, -1 = none
 	int _pendingJob;    ///< job the console offers at the next frame, -1 = none
 	bool _f10Held, _escHeld; ///< the keys of the pause menu, down at the last frame
+	uint32 _playClock;       ///< Platform::millis() of the last frame, for the support note
 };
 
 /** The save file of a mechanic: mechanic<id>.mek */

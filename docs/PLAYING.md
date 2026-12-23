@@ -60,6 +60,17 @@ drawn on a GPU worth it (the desktop builds have the GPU renderer), the original
 otherwise, as on the handhelds. See [docs/GRAPHICS.md](GRAPHICS.md) and
 [docs/GLES2.md](GLES2.md).
 
+## The tip jar
+
+After half an hour of play the port asks whether you would buy its author a coffee. It asks in the
+workshop between two jobs, never over a job or right after a start, and the game's clock stands still
+meanwhile. "Maybe later" puts it off for three more hours of play; "Don't ask again", or opening one of the
+two tip jars, ends it for good. Where there is no web browser, as on most handhelds, the note shows the
+address instead.
+
+In `gearhead.cfg`: `support_note=false` turns it off, `play_minutes` is the time played so far (it stays on
+your machine) and `support_note_next` the minute of the next note.
+
 ## Game versions
 
 Mekada released updates for the game (`.upd` files, installed by the original's updater). The

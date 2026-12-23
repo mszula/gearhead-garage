@@ -24,6 +24,7 @@
 #include "game/screens.h"
 #include "game/signin.h"
 #include "game/sound.h"
+#include "game/supportnote.h"
 #include "game/ui.h"
 #include "game/workshop.h"
 #include "platform/fs.h"
@@ -35,11 +36,11 @@ GearheadEngine *g_engine;
 
 GearheadEngine::GearheadEngine() : _res(nullptr), _gfx(nullptr), _input(nullptr), _controls(nullptr), _snd(nullptr), _jukebox(nullptr),
 	_script(nullptr), _renderer3d(nullptr), _walkBobPhase(0.0f), _walkBobPrev(0.0f), _pointer(nullptr), _mechanic(nullptr),
-	_msgBox(nullptr), _pauseMenu(nullptr), _jobEngine(nullptr), _cmdCarId(-1), _cmdSkill(0), _cmdJobId(-1), _signIn(nullptr), _workShop(nullptr),
+	_msgBox(nullptr), _pauseMenu(nullptr), _supportNote(nullptr), _jobEngine(nullptr), _cmdCarId(-1), _cmdSkill(0), _cmdJobId(-1), _signIn(nullptr), _workShop(nullptr),
 	_auction(nullptr), _carLot(nullptr), _catalog(nullptr), _junkYard(nullptr), _credits(nullptr),
 	_console(nullptr), _version(kVersion10), _detectedVersion(kVersion10), _fixOriginalBugs(false), _quitRequested(false), _saveOnQuit(false), _startTime(0), _realTime(0), _gameTime(0),
 	_prevGameTime(0), _frameDelta(0.1f), _pauseStart(0), _paused(false), _pendingLoad(-1), _pendingJob(-1),
-	_f10Held(false), _escHeld(false) {
+	_f10Held(false), _escHeld(false), _playClock(0) {
 	g_engine = this;
 	_console = new Console();
 }
@@ -56,6 +57,7 @@ GearheadEngine::~GearheadEngine() {
 	delete _mechanic;
 	delete _msgBox;
 	delete _pauseMenu;
+	delete _supportNote;
 	delete _script;
 	delete _renderer3d;
 	// The textures of the car models are destroyed after the renderer
@@ -248,6 +250,9 @@ bool GearheadEngine::runFrame() {
 		if (_quitRequested)
 			return false;
 	}
+	updateSupportNote();
+	if (_quitRequested)
+		return false;
 	if (_input->isKeyDown(kScanAlt) && _input->isKeyDown(kScanF4)) {
 		_saveOnQuit = true;
 		_quitRequested = true;
@@ -259,6 +264,18 @@ bool GearheadEngine::runFrame() {
 	perf().frame.add(frameClock.ms());
 	Platform::delay(10);
 	return !_quitRequested;
+}
+
+void GearheadEngine::updateSupportNote() {
+	const uint32 now = Platform::millis();
+	_supportNote->played(now - _playClock);
+	_playClock = now;
+	// Never over a job, a dialog or something held with the mouse
+	if (!_supportNote->due() || _input->root() != _workShop || !_mechanic || _mechanic->_job || _input->buttons() || _input->keyHook())
+		return;
+	_pauseMenu->runSupportNote();
+	_f10Held = _escHeld = false; // (as after the pause menu)
+	_playClock = Platform::millis();
 }
 
 void GearheadEngine::redrawViews() {
@@ -488,7 +505,8 @@ bool GearheadEngine::run() {
 	if (cfg.hasKey("gearhead_jobid"))
 		_cmdJobId = cfg.getInt("gearhead_jobid");
 
-	_startTime = Platform::millis();
+	_supportNote = new SupportNote(cfg);
+	_startTime = _playClock = Platform::millis();
 	// srand(GetTickCount()); a fixed seed can be set for reproducible runs
 	_rnd.setSeed(cfg.hasKey("gearhead_seed") ? (uint32)cfg.getInt("gearhead_seed") : Platform::millis());
 

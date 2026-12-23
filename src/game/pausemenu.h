@@ -21,7 +21,9 @@ public:
 
 	void init();
 	/** Opens the menu and returns when it is closed */
-	void run();
+	void run() { run(kPageMain); }
+	/** The port's request for a tip (SupportNote), in the same window */
+	void runSupportNote() { run(kPageSupport); }
 	bool isOpen() const { return _open; }
 
 	// For the automation script (touch: it taps the items)
@@ -31,7 +33,7 @@ public:
 	Rect itemRect(int index) const;
 
 private:
-	enum Page { kPageMain, kPageSave, kPageLoad, kPageGraphics };
+	enum Page { kPageMain, kPageSave, kPageLoad, kPageGraphics, kPageSupport, kPageThanks };
 	struct Item {
 		std::string label;
 		bool enabled;
@@ -39,8 +41,12 @@ private:
 		std::function<void()> action;
 	};
 
+	void run(Page page);
 	void build();
 	void buildGraphics();
+	void buildSupport();
+	/** Height of the text above the items */
+	int textHeight() const;
 	void draw();
 	void drawPanel(const Rect &r);
 	void activate(int index);
@@ -51,6 +57,7 @@ private:
 	std::vector<Item> _items;
 	int _selected;
 	std::string _title, _status;
+	std::vector<std::pair<std::string, int>> _text; ///< paragraphs above the items and the lines each may take
 	Rect _panel;
 	bool _open, _close;
 	bool _graphicsChanged; ///< the 3D views are drawn again when the menu closes

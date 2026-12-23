@@ -1,0 +1,27 @@
+# The support note (settings support_note=true play_minutes=30): after five minutes in the workshop with no
+# job running; the tip jar's address where no browser opens, "Maybe later" puts it off
+# (tests/scripts/data/campaign_end.mek in slot 0)
+wait 4500
+putmech 0 @ROOT@/tests/scripts/data/campaign_end.mek
+slotload 0
+wait 2500
+shot @RUN@/n0_workshop.png
+wait 300000
+shot @RUN@/n1_note.png
+key down
+wait 200
+shot @RUN@/n2_kofi.png
+key enter
+wait 200
+shot @RUN@/n3_address.png
+key esc
+wait 300
+shot @RUN@/n4_closed.png
+wait 60000
+shot @RUN@/n5_not_again.png
+key f10
+wait 300
+shot @RUN@/n6_menu.png
+key esc
+wait 300
+quit

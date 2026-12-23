@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <cstring>
 
+#include "core/config.h"
 #include "game/random.h"
+#include "game/supportnote.h"
 #include "game/tlv.h"
 #include "platform/mixer.h"
 #include "test.h"
@@ -168,4 +170,57 @@ TEST(mixer_voice_lifetime) {
 	CHECK(Platform::Mixer::isActive(loop));
 	Platform::Mixer::stop(loop);
 	CHECK(!Platform::Mixer::isActive(loop));
+}
+
+static void playMinutes(SupportNote &note, int minutes) {
+	for (int i = 0; i < minutes * 600; i++)
+		note.played(100);
+}
+
+TEST(support_note_times) {
+	Core::Config cfg;
+	{
+		SupportNote note(cfg);
+		playMinutes(note, 29);
+		CHECK(!note.due());
+		playMinutes(note, 1);
+		CHECK(note.due());
+		note.later();
+		CHECK(!note.due());
+		playMinutes(note, 179);
+		CHECK(!note.due());
+	}
+	// The next start goes on counting, but does not ask at once
+	SupportNote note(cfg);
+	CHECK_EQ(note.minutes(), 209);
+	playMinutes(note, 4);
+	CHECK(!note.due());
+	playMinutes(note, 1);
+	CHECK(note.due());
+	note.never();
+	note.later(); // the note closes: that does not bring it back
+	CHECK(!note.due());
+	SupportNote again(cfg);
+	playMinutes(again, 1000);
+	CHECK(!again.due());
+}
+
+TEST(support_note_gaps_are_not_play) {
+	Core::Config cfg;
+	SupportNote note(cfg);
+	note.played(8 * 3600 * 1000); // a night with the lid closed
+	CHECK_EQ(note.minutes(), 0);
+	CHECK(!note.due());
+}
+
+TEST(support_note_automated_runs) {
+	Core::Config cfg;
+	cfg.setOverride("gearhead_script", "x.txt");
+	SupportNote quiet(cfg);
+	playMinutes(quiet, 60);
+	CHECK(!quiet.due());
+	cfg.setOverride("support_note", "true");
+	SupportNote asked(cfg);
+	playMinutes(asked, 60);
+	CHECK(asked.due());
 }

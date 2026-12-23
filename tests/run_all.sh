@@ -18,6 +18,7 @@ args_for() {
 		echo "gearhead_carid=4 gearhead_seed=1" ;;
 	campaign) echo "gearhead_seed=1" ;;
 	pad_dpad) echo "gearhead_seed=1 pad_pointer=dpad" ;;
+	support_note) echo "gearhead_seed=1 support_note=true play_minutes=30" ;;
 	*) echo "gearhead_seed=1" ;;
 	esac
 }

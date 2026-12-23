@@ -107,6 +107,11 @@ std::string baseDir();
 void showError(const char *message);
 /** Whether showError() and the like may open a dialog (not in automated runs); before init() too */
 void allowDialogs(bool on);
+/**
+ * Opens @p url in the player's web browser; false where there is none (most handhelds), when it
+ * did not open, and in automated runs (allowDialogs())
+ */
+bool openUrl(const char *url);
 /** Windows: the game is a window program; started from a console without redirection, it prints there */
 void attachConsole();
 /**

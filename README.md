@@ -101,7 +101,8 @@ Bug reports, tries on real devices and pull requests are welcome: see [CONTRIBUT
 
 The port is free and stays free. If it brought the garage back for you, you can leave a tip
 [on Ko-fi](https://ko-fi.com/mszula) or, with BLIK, [on Suppi](https://suppi.pl/mszula). Tips go to the
-author of the port, not to the makers of the game.
+author of the port, not to the makers of the game. The game itself asks after half an hour of play;
+"Don't ask again" (or `support_note=false`, see [docs/PLAYING.md](docs/PLAYING.md#the-tip-jar)) ends that.
 
 ## License
 

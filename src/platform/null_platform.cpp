@@ -148,6 +148,10 @@ std::string baseDir() {
 void allowDialogs(bool) {
 }
 
+bool openUrl(const char *) {
+	return false;
+}
+
 void setPageHiddenHandler(const std::function<void()> &) {
 }
 

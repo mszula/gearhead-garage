@@ -465,6 +465,10 @@ void allowDialogs(bool on) {
 	g_dialogs = on;
 }
 
+bool openUrl(const char *) {
+	return false; // the Miyoo Mini has no web browser
+}
+
 void setPageHiddenHandler(const std::function<void()> &) {
 }
 
