@@ -77,8 +77,14 @@ void Controls::init() {
 		_profile = kProfilePad;
 	else if (_setting == "touch")
 		_profile = kProfileTouch;
-	else if (_setting != "mouse" && _setting != "auto")
-		warning("Unknown controls setting '%s' (auto, mouse, pad, touch)", _setting.c_str());
+	else if (_setting != "mouse" && _setting != "auto") {
+		warning("Unknown controls setting '%s' (auto, mouse, pad, touch): auto is used", _setting.c_str());
+		_setting = "auto";
+	}
+	if (_padPointer != "auto" && _padPointer != "stick" && _padPointer != "dpad") {
+		warning("Unknown pad_pointer setting '%s' (auto, stick, dpad): auto is used", _padPointer.c_str());
+		_padPointer = "auto";
+	}
 	Platform::setPauseHint(_profile == kProfileTouch);
 	debugC(1, kDebugGame, "Controls: %s (setting %s, %d pads), keyboard %s", profileName(_profile), _setting.c_str(),
 	       Platform::padCount(), _keyboard.c_str());
@@ -542,9 +548,10 @@ void Controls::touchDown(const InputEvent &e) {
 	if (_touch == kTouchPending || _touch == kTouchLeft) {
 		// Two fingers: the right button, the pointer moved by their centre. The button goes down
 		// at the next update: the pointer may have jumped to the first finger in this frame, which
-		// the game would take for a drag with the button held.
+		// the game would take for a drag with the button held. What the first finger dragged is given up,
+		// not dropped: a third may follow, for the pause menu.
 		if (_touch == kTouchLeft)
-			_in.injectButton(0, false);
+			_in.injectLeftCancel();
 		_rightPending = true;
 		_rightPoll = _poll;
 		_touch = kTouchRight;

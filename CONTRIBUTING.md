@@ -25,11 +25,12 @@ Steam Deck or a Miyoo Mini, a short report of how the game starts, looks, sounds
 
    ```bash
    ln -s /path/to/the/installed/game data
-   tests/run_all.sh                 # writes runs/batch-<time>.txt
+   tests/run_all.sh                 # writes runs/batch-<time>.txt; fails when a script does
    tests/compare_batches.py runs/batch-<before>.txt runs/batch-<after>.txt
    ```
 
-   If you don't have it, say so in the pull request, and the scripts will be run for you.
+   They need `timeout` (macOS: `brew install coreutils`) and Python with Pillow. If you don't have the
+   game, say so in the pull request, and the scripts will be run for you.
 3. Open a pull request with one topic in it. For something large, such as a new platform or a change to how
    the game plays, open an issue first.
 

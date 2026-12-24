@@ -2,8 +2,8 @@
 # Builds the Linux targets in Docker (Debian 11 images, see tools/docker/linux.Dockerfile):
 #   tools/build-linux.sh [arm64|armhf|x86_64 ...]     (default: all three)
 # arm64 and armhf are the PortMaster handhelds, x86_64 the Steam Deck and other PCs. The output
-# is build/linux-ARCH/gearhead-garage; tools/package-portmaster.sh and tools/package-linux.sh
-# make the packages. GHG_SCRIPTS="name ..." also runs those test scripts in the container
+# is build/linux-ARCH/gearhead-garage; tools/package.sh linux portmaster makes the packages
+# of them. GHG_SCRIPTS="name ..." also runs those test scripts in the container
 # (game data from GHG_DATA or ./data).
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

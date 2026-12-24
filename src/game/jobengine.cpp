@@ -107,9 +107,9 @@ bool JobDialog::askRequest(Job &job, bool autoMode) {
 	if (!phase) {
 		// The original dereferences the missing phase
 		static const JobPhase empty;
-		return run(empty) != 0;
+		return run(empty) == 1;
 	}
-	return run(*phase) != 0;
+	return run(*phase) == 1; // (-1: the game is closed; the player may stay, then without the job)
 }
 
 bool JobDialog::askUpdate(Job &job, bool autoMode) {
@@ -224,7 +224,7 @@ void JobEngine::startJob(Job *job) {
 	debugC(1, kDebugGame, "Starting job %d (car %d, fee %.2f)", job->id, job->carId, job->fee);
 	_current = job;
 	job->createCar(g_engine->_cars, g_engine->_rnd);
-	// The save file keeps the state before the job
+	// The save file keeps the state before the job (the mechanic does, when it cannot be written)
 	m->saveToDisk();
 	m->_car = job->car;
 	if (job->car)
@@ -256,9 +256,10 @@ void JobEngine::endJob(bool success, bool silent) {
 	WorkShopScreen *ws = g_engine->_workShop;
 	debugC(1, kDebugGame, "Ending job %d: %s", _current->id, success ? "complete" : "abandoned");
 	if (!success) {
-		// Everything done during the job is discarded
-		if (!silent)
-			m->reloadFromDisk();
+		// Everything done during the job is discarded. (Leaving, the original forgets the mechanic as he
+		// is: the file has the state before the job. Where it could not be written, it is needed.)
+		if ((!silent || m->hasUnsaved()) && !m->reloadFromDisk())
+			m->_cash = (float)_savedCash; // at least not the job's budget
 	} else {
 		if (g_engine->_cmdJobId > 0)
 			g_engine->_cmdJobId++;

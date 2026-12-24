@@ -23,8 +23,20 @@ Mechanics and snapshots go to the user directory (`--saves` changes it); mechani
 original (`Data\Mechanics`) are imported on the first start. Esc or F10 opens the pause menu: saving and
 loading the mechanics of the ten slots, fullscreen, scaling, sound volume and "Fix original bugs"
 (off by default: the game behaves exactly like the original; [docs/FIXES.md](FIXES.md) lists what
-it fixes). Alt+Enter toggles fullscreen. `--help` lists the options, among them the original's
-`-CarID`, `-JobID`, `-Skill` and `-PrintableSnaps`.
+it fixes). Alt+Enter toggles fullscreen too, and is remembered like the
+menu's item. `--help` lists the options, among them the original's `-CarID`, `-JobID`, `-Skill` and
+`-PrintableSnaps`.
+
+The game saves the mechanic when he signs out, goes to another place, and starts or finishes a job, and
+when the game ends (a job under way is not kept: the pause menu's "Quit game" asks first, as the
+workshop's Exit does). "Load mechanic" with his own slot goes back to its last save; with another slot
+it saves him first. When a save fails, because the disk is full or write-protected, the game says so and
+goes on with what is in memory; Exit, "Load mechanic" and leaving the game then ask before anything is lost.
+
+"Cannot sign in" with "A car file of the game is damaged": a `.car` file in `Data\Cars` is there but
+cannot be read, and the mechanic has a car or parts of that model, which the next save would lose. The
+save is left as it is: copy the file again from the CD or the installed game (the log names it) and
+start the game again. Until then jobs and auctions go on without that car.
 
 ## Controls
 
@@ -40,6 +52,9 @@ The game follows the device used last (the pause menu's "Controls" item fixes on
 | In the pause menu | arrows or W / S, Enter, Esc | d-pad, A, B | tap the items |
 | Typing the name | the keyboard | on-screen keyboard: d-pad, A types, B deletes, X space, Y shift, Start done, Back cancel | on-screen keyboard (or the system's, pause menu "Text entry") |
 
+The pause menu and a second finger give up what the left button or the finger holds: a part dragged
+from the bin stays there, nothing is bought or scrapped.
+
 A controller without sticks (the Miyoo Mini, some handhelds) moves the pointer with the d-pad: a
 press moves it one pixel, held it runs; X + d-pad are then the arrows (`pad_pointer`: auto, stick,
 dpad; also in the pause menu).
@@ -48,7 +63,8 @@ The settings behind them (`gearhead.cfg`, or `--set KEY=VALUE`): `controls` (aut
 touch), `keyboard` (auto: the on-screen keyboard, system: the system's keyboard for touch, off),
 `pad_pointer` and `pad_speed` (pointer pixels per second at full stick, default 700), `wasd`
 (default on: W A S D are also the arrows, wherever they are on the layout, and letters while a name
-is typed).
+is typed). A value given with `--set` is for that run and not saved; changed in the pause menu, the
+menu's counts at once and is saved.
 
 ## Graphics options
 

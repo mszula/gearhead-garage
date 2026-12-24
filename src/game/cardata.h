@@ -15,6 +15,8 @@ class TLVChunk;
 enum {
 	kPaintMaterialIndex = 666, ///< POLY_MATINDEX of body-paint polygons
 	kMaxTextureSize = 256,
+	kMaxMeshes = 4096,         ///< MESH_INDEX is below (the game's cars: 66 at most)
+	kMaxPartDepth = 64,        ///< parts that need each other in a row (the game's cars: 5 at most)
 	kNumPaintColors = 27
 };
 
@@ -150,13 +152,19 @@ class CarList {
 public:
 	~CarList();
 	void loadAll(Resources &res);
-	/** AutoData_find: optionally loads the full model */
+	/** AutoData_find: optionally loads the full model (nullptr also when its file cannot be read) */
 	CarModel *find(int id, bool load);
+	/**
+	 * The game has the model, but its file cannot be read. A file whose header is damaged too (it was cut
+	 * short) does not say which model it is: with one of those any unknown model may be the one
+	 */
+	bool isUnreadable(int id) { return find(id, false) ? !find(id, true) : _hasNameless; }
 	const std::vector<CarModel *> &models() const { return _models; }
 
 private:
 	std::vector<CarModel *> _models;
 	Resources *_res = nullptr;
+	bool _hasNameless = false; ///< a car file could not even be listed
 };
 
 /** Part condition levels (g_CondLevels): 0 Scrap, 1 Barely, 2 Worn, 3 Perfect */

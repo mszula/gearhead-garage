@@ -377,7 +377,7 @@
 				<div class="guide" id="guide-linux" data-platform="linux" data-name="Linux" role="region" aria-label="Linux">
 					<div class="guide__top">
 						<a class="plate plate--big" href="https://github.com/mszula/gearhead-garage/releases/latest/download/gearhead-garage-linux-x86_64.tar.gz">Download for Linux <span class="plate__chev" aria-hidden="true">›</span></a>
-						<span class="guide__meta"><span class="guide__file">gearhead-garage-linux-x86_64.tar.gz</span><span class="guide__req">64-bit PC with glibc 2.27 or newer (Ubuntu 18.04 and later)</span></span>
+						<span class="guide__meta"><span class="guide__file">gearhead-garage-linux-x86_64.tar.gz</span><span class="guide__req">64-bit PC with SDL 2.0.14 and glibc 2.27 or newer (Ubuntu 22.04, Debian 11 and later)</span></span>
 					</div>
 					<ol class="steps">
 						<li class="step">
@@ -477,7 +477,8 @@
 				<details class="faq" id="faq-browser">
 					<summary class="faq__q">Where does the browser keep my game?</summary>
 					<div class="faq__a">
-						<p>In the browser’s own storage for this site: your mechanics and settings, and the parts of the game it has fetched, so the next start downloads nothing new. Clearing this site’s data in the browser clears them too.</p>
+						<p>In the browser’s own storage for this site: your mechanics and settings, and the parts of the game it has fetched, so the next start downloads nothing new. Clearing this site’s data in the browser clears them too, and Safari, on a Mac as on an iPhone, does it by itself after seven days without a visit: export your mechanics if you may be away longer.</p>
+						<p>Play in one tab at a time: the game tells you when another has it open. If you play in both all the same and a mechanic changes in both, both copies are kept.</p>
 						<p>The game’s <a href="play/">own page</a> exports the mechanics as a zip and imports them again, in another browser or in the apps: they are the same <code>mechanicN.mek</code> files the apps write.</p>
 					</div>
 				</details>
@@ -485,7 +486,7 @@
 					<summary class="faq__q">The game doesn’t start</summary>
 					<div class="faq__a">
 						<p>It needs a browser from the last few years: Chrome, Firefox, Safari, or one built on them. A private window may refuse the storage the game keeps its data in, or forget it when it closes.</p>
-						<p>If the bar stops, check the connection and press Try Again: every part that came is kept, so it goes on from there. Still stuck? <a href="#faq-log">Report it</a> with what the browser’s console says.</p>
+						<p>When the connection is lost, the page says so and goes on by itself once it is back; every part that came is kept. If it says that the garage could not open, press Try Again. Still stuck? <a href="#faq-log">Report it</a> with what the browser’s console says.</p>
 					</div>
 				</details>
 				<details class="faq" id="faq-sound">
@@ -504,7 +505,7 @@
 					<summary class="faq__q">Can I play on a phone or a tablet?</summary>
 					<div class="faq__a">
 						<p>Yes, in beta: the touch controls are in the game, but they haven’t been tried on a real phone yet. Hold it sideways. Tap and drag, two fingers turn the car, and a tap on the black bar beside the picture opens the pause menu.</p>
-						<p>On an iPhone or iPad, put the game on the home screen: open its <a href="play/">own page</a> in Safari, tap Share, then Add to Home Screen. Started from there it fills the whole screen, and Safari keeps its saves, which it otherwise clears after seven days without a visit.</p>
+						<p>On an iPhone or iPad, put the game on the home screen: open its <a href="play/">own page</a> in Safari, tap Share, then Add to Home Screen. Started from there it fills the whole screen, and its saves stay; those in Safari itself are cleared after seven days without a visit. The two keep their saves apart: export those you have in Safari first, and import them there.</p>
 						<p><a href="https://github.com/mszula/gearhead-garage/issues/new">Tell us how it goes</a>.</p>
 					</div>
 				</details>
@@ -763,7 +764,7 @@
 		const m = JSON.parse(localStorage.getItem('ghg-mechanic') || 'null');
 		if (m && Number.isInteger(m.slot) && m.slot >= 0 && m.slot <= 9 && typeof m.name === 'string' && m.name) resume = m;
 	} catch { /* no storage: Play as it is */ }
-	// (and the page's own ?args= go to the game too: options for a test)
+	// (and the page's own ?args= go to the game too: options for a test, of which a published play/ takes few)
 	const args = [resume && `--load ${resume.slot}`, new URLSearchParams(location.search).get('args')].filter(Boolean).join(' ');
 	if (resume) {
 		document.querySelectorAll('[data-play]').forEach((a) => {
@@ -783,12 +784,15 @@
 	const prefetch = () => {
 		if (prefetched || narrow.matches || (navigator.connection && navigator.connection.saveData)) return;
 		prefetched = true;
-		['play/gearhead-garage.wasm', 'play/gearhead-garage.js'].forEach((href) => {
-			const link = document.createElement('link');
-			link.rel = 'prefetch';
-			link.href = href;
-			document.head.appendChild(link);
-		});
+		// (play/ names its files with their version: ?v=)
+		fetch('play/').then((res) => res.text()).then((page) => {
+			new Set(page.match(/gearhead-garage\.(?:wasm|js)\?v=\w+/g)).forEach((file) => {
+				const link = document.createElement('link');
+				link.rel = 'prefetch';
+				link.href = `play/${file}`;
+				document.head.appendChild(link);
+			});
+		}).catch(() => {});
 	};
 
 	const startGame = (e) => {

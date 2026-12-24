@@ -70,7 +70,7 @@ void tile(Gfx &gfx, const Surface &src, const Rect &from, const Rect &dst) {
 } // namespace
 
 PauseMenu::PauseMenu() : _frame(nullptr), _page(kPageMain), _selected(0), _open(false), _close(false), _graphicsChanged(false),
-	_graphicsItem(0) {
+	_graphicsItem(0), _quitItem(0), _slotsRevision(0), _left(false) {
 }
 
 PauseMenu::~PauseMenu() {
@@ -80,6 +80,14 @@ PauseMenu::~PauseMenu() {
 
 void PauseMenu::init() {
 	_frame = g_engine->_res->getImage("Overlays\\Dialog\\Frame.tga");
+}
+
+void PauseMenu::readSlots() {
+	_slots.assign(kNumMechanicSlots, std::string());
+	for (int slot = 0; slot < kNumMechanicSlots; slot++)
+		if (!g_engine->describeMechanic(slot, _slots[slot]))
+			_slots[slot].clear();
+	_slotsRevision = g_engine->mechanicsRevision();
 }
 
 void PauseMenu::build() {
@@ -98,11 +106,13 @@ void PauseMenu::build() {
 		add("Save mechanic...", canSave, why, [this]() {
 			_page = kPageSave;
 			_selected = 0;
+			readSlots();
 		});
 		const bool canLoad = e->canLoadGameStateCurrently(&why);
 		add("Load mechanic...", canLoad, why, [this]() {
 			_page = kPageLoad;
 			_selected = 0;
+			readSlots();
 		});
 		add(std::string("Fullscreen: ") + (Platform::isFullscreen() ? "On" : "Off"), true, "", [&cfg]() {
 			const bool on = !Platform::isFullscreen();
@@ -158,10 +168,39 @@ void PauseMenu::build() {
 				_selected = 0;
 			});
 		}
+		_quitItem = (int)_items.size();
+		add("Quit game", true, "", [this, e]() {
+			if (e->_mechanic && e->_mechanic->_job) {
+				_page = kPageQuitJob;
+				_selected = 1;
+				return;
+			}
+			e->quitGame(true);
+			_close = true;
+		});
+		return;
+	}
+	if (_page == kPageQuitJob) {
+		// The question of the workshop's Exit
+		_title = "Job Active";
+		_text = { { "If you leave now, you'll have to restart this job when you return!", 2 } };
 		add("Quit game", true, "", [this, e]() {
 			e->quitGame(true);
 			_close = true;
 		});
+		add("Back", true, "", [this]() {
+			_page = kPageMain;
+			_selected = _quitItem;
+		});
+		return;
+	}
+	if (_page == kPageNotSaved) {
+		_title = "Not Saved";
+		_text = { { _notSaved, (int)_notSaved.size() / 40 + 1 } };
+		if (!_leave.empty())
+			add(_leave, true, "", [this]() { _left = _close = true; });
+		// The last one, and what Esc does
+		add(_leave.empty() ? "OK" : "Stay in the garage", true, "", [this]() { _close = true; });
 		return;
 	}
 	if (_page == kPageGraphics) {
@@ -174,10 +213,11 @@ void PauseMenu::build() {
 	}
 	const bool save = _page == kPageSave;
 	_title = save ? "Save mechanic in slot" : "Load mechanic";
+	if (_slotsRevision != e->mechanicsRevision())
+		readSlots();
 	for (int slot = 0; slot < kNumMechanicSlots; slot++) {
-		std::string desc;
-		const bool used = e->describeMechanic(slot, desc);
-		const std::string label = format("%d  %s", slot, used ? desc.c_str() : "(empty)");
+		const bool used = !_slots[slot].empty();
+		const std::string label = format("%d  %s", slot, used ? _slots[slot].c_str() : "(empty)");
 		if (save) {
 			add(label, true, "", [this, e, slot]() {
 				_status = e->saveGameState(slot) ? format("Saved in slot %d", slot) : format("Cannot save in slot %d", slot);
@@ -186,10 +226,12 @@ void PauseMenu::build() {
 			});
 		} else {
 			add(label, used, "The slot is empty", [this, e, slot]() {
-				if (e->loadGameState(slot))
+				if (e->loadGameState(slot)) {
 					_close = true;
-				else
+				} else {
 					_status = format("Cannot load slot %d", slot);
+					readSlots();
+				}
 			});
 		}
 	}
@@ -385,7 +427,7 @@ void PauseMenu::draw() {
 	const Rect status(_panel.left + 20, _panel.bottom - kFrameBottom - lineH - 4, _panel.right - 20, _panel.bottom - kFrameBottom - 4);
 	const Controls::Profile profile = e->_controls ? e->_controls->profile() : Controls::kProfileMouse;
 	const char *back = profile == Controls::kProfilePad ? "Start or B: back to the game"
-	                 : profile == Controls::kProfileTouch ? (_page == kPageSupport || _page == kPageThanks ? "Tap your answer" : "Resume: back to the game")
+	                 : profile == Controls::kProfileTouch ? (_page >= kPageSupport ? "Tap your answer" : "Resume: back to the game")
 	                 : "F10 or Esc: back to the game";
 	std::string foot = _status.empty() ? back : _status;
 	// The address of the tip jar chosen, to type elsewhere where the game cannot open it
@@ -406,6 +448,14 @@ void PauseMenu::activate(int index) {
 	it.action();
 }
 
+bool PauseMenu::runNotSaved(const std::string &text, const std::string &leave) {
+	_notSaved = text;
+	_leave = leave;
+	_left = false;
+	run(kPageNotSaved);
+	return _left;
+}
+
 void PauseMenu::run(Page page) {
 	if (_open || !_frame)
 		return;
@@ -418,7 +468,11 @@ void PauseMenu::run(Page page) {
 	_selected = 0;
 	_status.clear();
 	e->setPaused(true);
-	debugC(1, kDebugGame, page == kPageSupport ? "Support note open" : "Pause menu open");
+	const char *const name = page == kPageSupport ? "Support note" : page == kPageNotSaved ? "Note on a failed save" : "Pause menu";
+	debugC(1, kDebugGame, "%s open", name);
+	// The button held (a drag, the Spray Can, Show Condition) will come up in the menu, where nobody
+	// below hears of it
+	in.cancelLeft();
 	_saved.copyFrom(gfx.front());
 	KeyHook *hook = in.keyHook();
 	in.setKeyHook(nullptr);
@@ -431,7 +485,8 @@ void PauseMenu::run(Page page) {
 	bool button = false;
 	Point lastMouse = in.mouse();
 	uint32 deaf = 0;
-	if (page == kPageSupport) {
+	const bool note = page != kPageMain; // it comes by itself
+	if (note) {
 		e->_snd->play("dialog\\dialog8.wav"); // as the game's dialogs do
 		build();
 		_selected = (int)_items.size() - 1;
@@ -478,10 +533,10 @@ void PauseMenu::run(Page page) {
 				}
 		}
 		if (pressed[3]) {
-			if (_page == kPageMain || page == kPageSupport) { // (the note has no page to go back to)
+			if (_page == kPageMain || note) { // (a note has no page to go back to)
 				_close = true;
 			} else {
-				_selected = _page == kPageGraphics ? _graphicsItem : 0;
+				_selected = _page == kPageGraphics ? _graphicsItem : _page == kPageQuitJob ? _quitItem : 0;
 				_page = kPageMain;
 			}
 		}
@@ -511,7 +566,7 @@ void PauseMenu::run(Page page) {
 	Core::config().save();
 	e->setPaused(false);
 	_open = false;
-	debugC(1, kDebugGame, page == kPageSupport ? "Support note closed" : "Pause menu closed");
+	debugC(1, kDebugGame, "%s closed", name);
 }
 
 } // End of namespace Gearhead

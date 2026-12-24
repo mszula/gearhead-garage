@@ -1,6 +1,6 @@
 #!/bin/sh
 # The WebAssembly build in Node against a native batch (docs/WEB.md): the unit tests and those of the
-# page's data loader, then the automation scripts on the null platform, compared with the native
+# page's data loader and saves, then the automation scripts on the null platform, compared with the native
 # batch by tests/compare_batches.py. With GHG_WEB_DATA=<manifest> the scripts read the game data
 # from the CD's cabinet next to it, as the browser version does (tools/web_manifest.py).
 #   tools/web_tests.sh runs/batch-<native>.txt [script names...]
@@ -16,6 +16,7 @@ BUILD="$ROOT/build/web-node"
 cmake --build "$BUILD" -j4 || exit 1
 node "$BUILD/gearhead-tests.js" || exit 1
 node "$ROOT/tests/web/data_test.js" || exit 1
+node "$ROOT/tests/web/saves_test.js" || exit 1
 WRAP="$BUILD/gearhead-garage-node"
 if [ -n "${GHG_WEB_DATA:-}" ]; then
 	MANIFEST="$(cd "$(dirname "$GHG_WEB_DATA")" && pwd -P)/$(basename "$GHG_WEB_DATA")"

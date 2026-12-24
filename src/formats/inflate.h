@@ -22,6 +22,14 @@ bool inflateRawFlushed(std::uint8_t *dst, std::size_t *dstLen, const std::uint8_
 /** A zlib stream (RFC 1950: header, DEFLATE data, Adler-32 checked) */
 bool inflateZlib(std::uint8_t *dst, std::size_t *dstLen, const std::uint8_t *src, std::size_t srcLen);
 
+/**
+ * Whether @p srcLen bytes of DEFLATE data can become @p dstLen: two bits give at most 258 bytes, 1032 for
+ * each byte. To be asked before a size that a file claims is allocated.
+ */
+inline bool canInflateTo(std::size_t srcLen, std::size_t dstLen) {
+	return dstLen / 1032 <= srcLen;
+}
+
 } // namespace Formats
 
 #endif

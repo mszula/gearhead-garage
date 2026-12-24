@@ -667,6 +667,11 @@ void Rasterizer::finish() {
 }
 
 void Rasterizer::rasterize(const ScreenVert &a, const ScreenVert &b0, const ScreenVert &c0, const DrawState &state) {
+	// A damaged model can have corners at infinity or nowhere; what is allowed keeps the products below in 64 bits
+	const float kMaxPosition = 1 << 25;
+	for (const ScreenVert *v : { &a, &b0, &c0 })
+		if (!(std::fabs(v->x) <= kMaxPosition && std::fabs(v->y) <= kMaxPosition))
+			return;
 	// Fixed-point vertex positions
 	auto fx = [](float v) { return (std::int64_t)std::lround(v * kSub); };
 	std::int64_t x0 = fx(a.x), y0 = fx(a.y), x1 = fx(b0.x), y1 = fx(b0.y), x2 = fx(c0.x), y2 = fx(c0.y);

@@ -1,8 +1,11 @@
 # Every target builds and gets its package (tools/package.sh); the unit tests run where the target
 # runs, with a headless test of the platform layer (--hello, no game data needed). A pushed v* tag
-# attaches the packages to a GitHub Release, under the names the project's download page links to.
-# The browser version's package goes there too; its server and the game's data are set up by hand
-# (docs/WEB.md).
+# attaches the packages to a GitHub Release, under the names the project's download page links to,
+# once every test has passed. The browser version's package goes there too; its server and the game's
+# data are set up by hand (docs/WEB.md).
+# Pinned, so that a release is built from what was checked: the SDL2 archives by their SHA-256 (a new
+# version needs a new one), the Miyoo Mini's toolchain image by its digest, and the actions that are
+# not GitHub's own by their commit (Dependabot moves those on).
 name: build
 
 on:
@@ -40,7 +43,7 @@ jobs:
         arch: [x86_64, arm64, armhf]
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         if: matrix.arch != 'x86_64'
       - run: tools/build-linux.sh ${{ matrix.arch }}
       - uses: actions/upload-artifact@v7
@@ -52,12 +55,14 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       SDL2_VERSION: 2.30.10
+      SDL2_SHA256: a7763f9439ea25685b053e9257dac1eac012e5cd0824f1a801b27b1d92ebe321
     steps:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y cmake g++-mingw-w64-x86-64
       - name: SDL2 MinGW development package
         run: |
           curl -fsSL -o sdl2.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-$SDL2_VERSION/SDL2-devel-$SDL2_VERSION-mingw.tar.gz"
+          echo "$SDL2_SHA256  sdl2.tar.gz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/sdl2" && tar -xzf sdl2.tar.gz -C "$RUNNER_TEMP/sdl2"
           echo "GHG_SDL2_MINGW=$RUNNER_TEMP/sdl2/SDL2-$SDL2_VERSION/x86_64-w64-mingw32" >> "$GITHUB_ENV"
       - run: cmake --preset windows-mingw -DCMAKE_BUILD_TYPE=Release && cmake --build build/windows-mingw -j4
@@ -67,11 +72,36 @@ jobs:
           path: |
             build/windows-mingw/gearhead-garage.exe
             build/windows-mingw/SDL2.dll
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tests-windows-mingw
+          path: |
+            build/windows-mingw/cxx-check.exe
+            build/windows-mingw/gearhead-tests.exe
 
-  # The SDL 1.2 game for the Miyoo Mini, and the null platform for the ARM measurements
+  # The cross build on Windows itself. In Git's bash: PowerShell does not wait for a program without a
+  # console, as the game is one. (The time limit: Windows may show an error in a box nobody can close)
+  windows-tests:
+    needs: windows-mingw
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "*-windows-mingw"
+          merge-multiple: true
+      - run: ./cxx-check.exe
+      - run: ./gearhead-tests.exe
+      - run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./gearhead-garage.exe --hello --smoke 30 --novsync
+
+  # The SDL 1.2 game for the Miyoo Mini, and the null platform for the ARM measurements. The image has
+  # only the tag latest; this is the one of 2026-01-20 (tools/build-miyoo-mini.sh takes the same)
   miyoo-mini:
     runs-on: ubuntu-24.04
-    container: aemiii91/miyoomini-toolchain:latest
+    container: aemiii91/miyoomini-toolchain@sha256:e5123590ad75d27f0f4c91196e3119a255cad45f3ae15243e29a8e0a2ec50132
     steps:
       - uses: actions/checkout@v7
       - run: sh tools/docker/miyoo-mini.sh "$GITHUB_WORKSPACE"
@@ -86,6 +116,7 @@ jobs:
     runs-on: macos-15
     env:
       SDL2_VERSION: 2.32.10
+      SDL2_SHA256: 5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165
     steps:
       - uses: actions/checkout@v7
         with:
@@ -93,6 +124,7 @@ jobs:
       - name: SDL2 as a static library
         run: |
           curl -fsSL -o "$RUNNER_TEMP/sdl2.tar.gz" "https://github.com/libsdl-org/SDL/releases/download/release-$SDL2_VERSION/SDL2-$SDL2_VERSION.tar.gz"
+          echo "$SDL2_SHA256  $RUNNER_TEMP/sdl2.tar.gz" | shasum -a 256 -c -
           tar -xzf "$RUNNER_TEMP/sdl2.tar.gz" -C "$RUNNER_TEMP"
           cmake -S "$RUNNER_TEMP/SDL2-$SDL2_VERSION" -B "$RUNNER_TEMP/sdl2-build" -DCMAKE_BUILD_TYPE=Release \
             -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdl2"
@@ -132,6 +164,7 @@ jobs:
       - run: node build/web-node/cxx-check.js
       - run: node build/web-node/gearhead-tests.js
       - run: node tests/web/data_test.js
+      - run: node tests/web/saves_test.js
       - run: cmake --preset web && cmake --build build/web -j4 --target gearhead-garage
       - run: tools/package.sh web
         env:
@@ -164,7 +197,7 @@ jobs:
           path: dist/*
 
   release:
-    needs: [package, macos, web]
+    needs: [linux-tests, linux-asan, windows-tests, package, macos, web]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
@@ -184,7 +217,7 @@ jobs:
           prev="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
           git log --no-merges --pretty='- %s' ${prev:+"$prev.."}"${GITHUB_REF_NAME}" > RELEASE_NOTES.md
           cat RELEASE_NOTES.md
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: |
             gearhead-garage-*.zip

@@ -187,7 +187,8 @@ void LotPane::render() {
 			objects.push_back(_slots[i].objects[k]);
 	_walk.render(*r3d, &objects);
 	updateHover();
-	r3d->endFrame(*gfx);
+	if (!r3d->endFrame(*gfx))
+		return render(); // (the GPU was lost: once more, in software)
 	// Hover arrow (additive) under the centred car at the bottom of the view
 	if (_hovered && _arrow)
 		gfx->blitAdditive(kPageFront, *_arrow, _arrowX - 16, _rect.bottom - 32);

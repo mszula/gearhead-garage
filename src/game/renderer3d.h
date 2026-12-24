@@ -117,8 +117,12 @@ public:
 	void drawScreenQuad(const Rect &r, float u0, float v0, float u1, float v1, const Material3D *mat, float depth);
 	/** Scene(1): draw the deferred translucent polygons now (next layer) */
 	void flushTranslucent();
-	/** Draw the deferred translucent polygons and copy the viewport to the front page */
-	void endFrame(Gfx &gfx);
+	/**
+	 * Draw the deferred translucent polygons and copy the viewport to the front page. False when the
+	 * GPU was lost while it drew this view: there is no picture, and the caller draws the view again
+	 * from beginFrame(), now with the software rasteriser (which never fails)
+	 */
+	[[nodiscard]] bool endFrame(Gfx &gfx);
 
 	int trianglesDrawn() const { return _triangles; }
 	/** Threads of the rasteriser (0: as many as the CPU has, at most 4) */
@@ -132,9 +136,10 @@ public:
 	/**
 	 * Reads the graphics settings and puts them into effect, also while the game runs (the pause
 	 * menu): makes or drops the GPU renderer as needed. Returns what could not be done of what was
-	 * asked for, for the player (empty when all is as set; "auto" never complains).
+	 * asked for, for the player (empty when all is as set; "auto" never complains). Also tries the
+	 * GPU again after it was lost.
 	 */
-	std::string applySettings();
+	std::string applySettings() { return applySettings(true); }
 
 private:
 	struct Vert {
@@ -168,6 +173,10 @@ private:
 
 	/** A GPU renderer with the options @p want; nullptr and @p why when there is none */
 	std::unique_ptr<Gpu> makeGpu(const GraphicsOptions &want, std::string &why);
+	/** With @p tryGpu false the software rasteriser draws, whatever the settings say */
+	std::string applySettings(bool tryGpu);
+	/** The GPU draws no more (its context was lost): the software rasteriser from now on */
+	void gpuLost();
 
 	Render::Rasterizer _raster;
 	std::unique_ptr<Gpu> _gpu;  ///< the GPU renderer, or none

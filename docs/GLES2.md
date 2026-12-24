@@ -1,12 +1,13 @@
 # The 3D views on the GPU (OpenGL ES 2.0)
 
-Today the CPU draws everything. The game builds a frame in two 640×480 RGB565 pages. The software
-rasteriser draws the 3D views. The GPU (through SDL's renderer) only scales the finished frame to
-the window. This document compares three ways to move the 3D views to the GPU at the OpenGL ES 2.0
-level (the Mali-G31/G52 handhelds, Android, the Vita through vitaGL, the Switch). It recommends one
-of them and describes a prototype of it, with measurements. The software rasteriser stays the
-default and the reference: the Miyoo Mini has no 3D GPU, and the test scripts compare pictures
-pixel by pixel.
+The game builds a frame in two 640×480 RGB565 pages, and the CPU draws the 2D into them. The 3D
+views come from the software rasteriser or, in the desktop and browser builds on a machine with a
+GPU worth it, from the GPU renderer. SDL's renderer scales the finished frame to the window. This
+document compares three ways to draw the 3D views on the GPU at the OpenGL ES 2.0 level (also with
+the Mali-G31/G52 handhelds, Android, the Vita through vitaGL and the Switch in mind). It recommends
+one of them and describes what was built of it, with measurements. The software rasteriser stays the
+reference, and the only renderer of the other builds: the Miyoo Mini has no 3D GPU, and the test
+scripts compare pictures pixel by pixel.
 
 **Recommendation**: (a). Draw each view on the GPU and read it back into the page. The game stays
 as it is. The desktop builds have it (`GHG_GLES2`); `renderer=auto`, the default, uses it where the
@@ -54,7 +55,8 @@ page. Everything after that (overlays, dialogs, pause menu, camera, drag, screen
 unchanged, because the page holds the same kind of pixels as before.
 
 * **Changes**: renderer3d.cpp (a branch in six functions), a new device (render/gles2), a GL context
-  from the platform, and a texture identity (`Texture3D::id`). The game modules are not touched.
+  from the platform, and a texture identity (`Texture3D::id`). The game modules stay as they are, but
+  for one line in each view: it draws itself again when `endFrame()` says that the GPU was lost.
 * **Cost**: `glReadPixels` in ES 2.0 is synchronous (there are no pixel buffer objects or fences
   before ES 3.0). The driver flushes the queued commands. On a tile-based GPU (Mali, PowerVR,
   Adreno) it then runs the whole render pass of the framebuffer object. The CPU waits, then copies
@@ -151,7 +153,17 @@ GHG_SET=renderer=gles2 GHG_BIN=build/macos-null-gles2/gearhead-garage tools/benc
 
 If the GPU cannot be used (no context, a missing entry point, a shader or framebuffer error), the
 software rasteriser draws: `renderer=gles2` says so once, `renderer=auto` quietly. The same happens
-with `renderer=gles2` in a build without the option. The same device also draws the antialiasing,
+with `renderer=gles2` in a build without the option.
+
+A GPU that worked can also be lost while the game runs: a driver starts again, the memory runs out, a
+browser takes the context away. `glReadPixels` then gives nothing new, so each view asks. In a
+browser it is the context's own flag, which costs no wait; elsewhere `glGetError` after the
+readback, when the GPU has just finished. `endFrame()` then returns false, the GPU renderer is
+dropped with a warning in the log, and the view is drawn again by the software rasteriser, as are all
+after it. Nothing tries the GPU again by itself, as what broke once may break at every view: the next
+change on the pause menu's "Graphics..." page does, or the next start.
+
+The same device also draws the antialiasing,
 texture filters and per-pixel lighting of docs/GRAPHICS.md. `--debugflags graphics` logs the GL and
 the formats chosen.
 
@@ -162,7 +174,7 @@ the formats chosen.
 | `src/platform/gl_context.h` | a GL context of the renderer's own, without a window |
 | `src/platform/gl_context_cgl.cpp` | macOS: offscreen CGL, OpenGL 4.1 core. Needs no SDL, so it also works on the null platform and with SDL's dummy driver (the test scripts) |
 | `src/platform/gl_context_sdl2.cpp` | elsewhere: a hidden 1×1 SDL window, ES 2.0 if the system has it, else desktop GL (`GHG_GLES2_SDL_CONTEXT=ON` uses it on macOS too) |
-| `src/platform/gl_context_web.cpp` | the browser: WebGL 2 (else 1) on a hidden canvas of its own, next to SDL's context on the page's canvas (docs/WEB.md, "The GPU renderer") |
+| `src/platform/gl_context_web.cpp` | the browser: WebGL 2 (else 1) on a hidden canvas, a new one for each context, next to SDL's context on the page's canvas (docs/WEB.md, "The GPU renderer") |
 | `tests/gles2/test_gles2.cpp` | the GPU against the rasteriser in `gearhead-tests` (macOS builds with the option; skipped without a GPU) |
 
 How it keeps the picture close to the rasteriser:
@@ -247,15 +259,15 @@ scripts).
    draw one quad, which is what SDL's renderer does now. Then hand that context to `Renderer3D`
    instead of making a second one. This touches sdl2_platform.cpp, so it comes after phase 4.
    Approach (b) would need the same step.
-2. **Android context loss**: recreate the device on resume. The texture cache uploads again by
-   itself.
+2. **Context loss**: a lost GPU leaves the views to the software rasteriser (section 3). Android takes
+   the context at every pause, so there the device should be made again on resume; the texture cache
+   uploads again by itself. In a browser a fault of the whole GPU process also takes the context SDL
+   shows the frame with, and the page stays black: the platform would have to make SDL's renderer again.
 3. **Devices**: run `tools/bench.sh` with `renderer=gles2` on a G31 and a G52 handheld, the Vita
    (vitaGL: RGB565 FBO, readback format, run-time GLSL) and the Switch. Pick the default renderer
    per platform from that.
-4. **Settings UI**: a "Renderer" entry in the pause menu. The device is chosen at start; switching
-   at run time is possible because views are redrawn when they change.
-5. **mediump-only GPUs** (Mali-400/450): check the approximate rounding path. Consider RGB565 or
+4. **mediump-only GPUs** (Mali-400/450): check the approximate rounding path. Consider RGB565 or
    RGBA4444 textures where memory is short.
-6. **(b) for the car view**, if a device shows the readback is the bottleneck. Keep the workshop
+5. **(b) for the car view**, if a device shows the readback is the bottleneck. Keep the workshop
    view on the GPU while only its two additive overlays are drawn on it, and fall back to the
    readback for anything else. Draw it at display resolution as a bonus.

@@ -96,11 +96,14 @@ public:
 	void onLeftUp(const Point &p) override;
 	/** SprayCan_onLHeld: spray */
 	void onLeftHeld(const Point &p) override;
+	void onLeftCancel() override;
 
 	/** SprayCan_setDecal */
 	void setDecal(DecalEdit *edit);
 	/** SprayCan_clearDecal */
 	void clearDecal();
+	/** The car goes away, and its triangles with it */
+	void forgetGrid() { _gridValid = false; }
 	/** Test helper: the triangle grid */
 	void debugDump();
 	/** Test helper: the centre of the n-th largest paint triangle on screen */
@@ -147,6 +150,7 @@ private:
 	Vec3 _lastAngles, _lastTarget;
 	float _lastDist;
 	bool _gridValid;
+	const CarInstance *_gridCar; ///< the car the grid was built of (the port's own check, see updateGrid)
 	Sound *_spray, *_bead1, *_bead2;
 	bool _shakeDown;           ///< g_SprayShakeDown
 	Surface *_ghostPart;
@@ -187,6 +191,8 @@ public:
 	void init();
 	/** DecalBrowser_open */
 	void openBrowser();
+	/** The mechanic's decals go away: there is no last used one, and the list is empty */
+	void forgetDecals();
 
 	DecalEdit _edit;
 	DecalList _list;

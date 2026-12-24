@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The browser version's GPU renderer in a headless Chrome (docs/WEB.md, "The GPU renderer"): "auto"
 // takes the GPU on a real one and the rasteriser on SwiftShader (a GL in software), and the GPU forced
-// on SwiftShader draws tests/scripts/render_views.txt like the rasteriser. Needs the game's data, so
+// on SwiftShader draws tests/scripts/render_views.txt like the rasteriser, also after a change of its
+// options, and leaves the views to the rasteriser when its context is lost. Needs the game's data, so
 // local only, like tools/web_tests.sh: build/web served with its data by tools/web_serve.py.
 //   node tests/web/gpu_test.js [http://localhost:8643/]
 // $CHROME: the browser (default: Google Chrome's place on macOS, else google-chrome).
@@ -71,7 +72,11 @@ async function openChrome(flags) {
 		return r.result.result.value;
 	};
 	await send('Page.enable');
-	await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__log = []; const __l = console.log.bind(console); console.log = t => { window.__log.push(String(t)); __l(t); };' });
+	await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__log = [];
+		for (const f of ['log', 'warn']) { // (the game's output and its warnings)
+			const print = console[f].bind(console);
+			console[f] = t => { window.__log.push(String(t)); print(t); };
+		}` });
 	const close = () => {
 		ws.close();
 		proc.kill();
@@ -80,9 +85,9 @@ async function openChrome(flags) {
 	return { send, evaluate, close };
 }
 
-// Starts the game with these arguments (and a script at /t.txt) and waits until `done` (an
-// expression in the page) is true
-async function play(chrome, args, script, done) {
+// Starts the game with these arguments (and a script at /t.txt, settings at /t.cfg) and waits until
+// `done` (an expression in the page) is true
+async function play(chrome, args, script, done, settings) {
 	await chrome.send('Page.navigate', { url: url + '?args=' + encodeURIComponent(args) });
 	await sleep(500);
 	await chrome.evaluate(`(async () => {
@@ -91,6 +96,7 @@ async function play(chrome, args, script, done) {
 		while (!(typeof loaded === 'function' && loaded()) && performance.now() - t0 < 30000)
 			await new Promise(r => setTimeout(r, 50));
 		${script ? `Module.FS.mkdir('/shots'); Module.FS.writeFile('/t.txt', ${JSON.stringify(script)});` : ''}
+		${settings ? `Module.FS.writeFile('/t.cfg', ${JSON.stringify(settings.join('\n') + '\n')});` : ''}
 		play.click();
 	})()`);
 	const t0 = Date.now();
@@ -108,6 +114,39 @@ const gotGraphics = 'window.__log.some(l => l.startsWith("Graphics: "))';
 const viewsArgs = renderer => `--script /t.txt --virtual-time --novsync --mute --set gearhead_carid=4 --set gearhead_seed=1 ` +
 	`--set renderer=${renderer} --set antialiasing=off --set texture_filter=original --set lighting=original -d 1 --debugflags graphics`;
 const gotShots = `Module.FS && Module.FS.analyzePath('/shots/${shots[shots.length - 1]}.png').exists`;
+
+const gotShot = name => `Module.FS && Module.FS.analyzePath('/shots/${name}.png').exists`;
+
+// In the page: the pixels of a PNG (the browser decodes it) and the share of those that differ by more
+// than one RGB565 step, in the whole picture or in a rectangle of it
+const compareInPage = `
+	const pixels = async bytes => {
+		const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+		const c = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+		c.drawImage(bitmap, 0, 0);
+		return c.getImageData(0, 0, bitmap.width, bitmap.height).data;
+	};
+	const share = (a, b, x0 = 0, y0 = 0, x1 = 640, y1 = 480) => {
+		let differ = 0;
+		for (let y = y0; y < y1; y++)
+			for (let i = (y * 640 + x0) * 4; i < (y * 640 + x1) * 4; i += 4)
+				differ += Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 8;
+		return differ / ((x1 - x0) * (y1 - y0));
+	};`;
+const percent = share => (100 * share).toFixed(2) + '%';
+
+// The workshop's car view, two shots of one run compared: the share of the pixels that differ
+const carView = '5, 85, 385, 342';
+const compareCar = (chrome, a, b) => chrome.evaluate(`(async () => {${compareInPage}
+	return share(await pixels(Module.FS.readFile('/shots/${a}.png')), await pixels(Module.FS.readFile('/shots/${b}.png')), ${carView});
+})()`);
+
+// The settings in a file, which the pause menu can change (it cannot change those of --set)
+const menuArgs = '--script /t.txt --config /t.cfg --virtual-time --novsync --mute -d 1 --debugflags graphics';
+const menuSettings = ['gearhead_carid=4', 'gearhead_seed=1', 'renderer=gles2', 'antialiasing=off', 'texture_filter=original'];
+// The pause menu's Graphics page: `down` items below "Renderer", its next value
+const nextValue = down => 'key f10\nwait 300\nkey up\nkey up\nkey enter\nwait 200\n' + 'key down\n'.repeat(down) +
+	'key enter\nwait 200\nkey esc\nkey f10\nwait 1000\n';
 
 const tests = {
 	async 'auto on the machine\'s GPU takes it, and the page shows its frames'() {
@@ -164,19 +203,7 @@ const tests = {
 			if (!/^Graphics: GPU/m.test(log))
 				throw new Error('GPU run: ' + graphicsLine(log));
 			const result = await chrome.evaluate(`(async () => {
-				const reference = ${JSON.stringify(reference)};
-				const pixels = async bytes => {
-					const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-					const c = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
-					c.drawImage(bitmap, 0, 0);
-					return c.getImageData(0, 0, bitmap.width, bitmap.height).data;
-				};
-				const share = (a, b) => {
-					let differ = 0;
-					for (let i = 0; i < a.length; i += 4)
-						differ += Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 8;
-					return differ / (a.length / 4);
-				};
+				const reference = ${JSON.stringify(reference)};${compareInPage}
 				const out = {}, gpu = {};
 				for (const s of Object.keys(reference)) {
 					gpu[s] = await pixels(Module.FS.readFile('/shots/' + s + '.png'));
@@ -199,6 +226,68 @@ const tests = {
 		} finally {
 			chrome.close();
 		}
+	},
+	async 'the car is still drawn after Lighting is changed in the pause menu'() {
+		// The menu's change makes the device again: a new context, not the old one with what it was left in
+		const chrome = await openChrome(['--disable-gpu']);
+		try {
+			const script = 'wait 4500\nshot /shots/enhanced.png\n' + nextValue(3) + 'shot /shots/original.png\n' + nextValue(0) +
+				'shot /shots/software.png\nquit\n';
+			const log = await play(chrome, menuArgs, script, gotShot('software'), menuSettings);
+			const lines = log.match(/^Graphics: .*$/mg) || [];
+			if (lines.length !== 3 || !/^Graphics: GPU.*enhanced lighting/.test(lines[0]) || !/^Graphics: GPU.*original lighting/.test(lines[1]) ||
+				!/^Graphics: software/.test(lines[2]))
+				throw new Error('not the settings asked for: ' + lines.join(' / '));
+			// A GL in software is known for one by the browser's word each time, not only the first
+			const contexts = log.match(/^3D views on the GPU: .*$/mg) || [];
+			if (contexts.length !== 2 || !contexts.every(l => /, in software \(/.test(l)))
+				throw new Error('a GL in software not told: ' + contexts.join(' / '));
+			const changed = await compareCar(chrome, 'enhanced', 'original'), off = await compareCar(chrome, 'original', 'software');
+			if (!(changed > 0.02))
+				throw new Error(`the car looks the same with enhanced lighting (${percent(changed)})`);
+			if (!(off <= defaultLimit))
+				throw new Error(`${percent(off)} of the view differ from the rasteriser's`);
+			return `pixels off: ${percent(off)}`;
+		} finally {
+			chrome.close();
+		}
+	},
+	async 'a lost GL context leaves the views to the rasteriser'() {
+		// Lost at the readback of a view (the GPU's fault shows there), and between two views
+		const notes = [];
+		for (const when of ['at', 'after']) {
+			const chrome = await openChrome(['--disable-gpu']);
+			try {
+				await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `{
+					const readPixels = WebGL2RenderingContext.prototype.readPixels;
+					let lost = false;
+					WebGL2RenderingContext.prototype.readPixels = function (...a) {
+						const now = !lost && Module.FS.analyzePath('/shots/before.png').exists;
+						lost = lost || now;
+						if (now && ${when === 'at'})
+							this.getExtension('WEBGL_lose_context').loseContext();
+						readPixels.apply(this, a);
+						if (now && ${when === 'after'})
+							this.getExtension('WEBGL_lose_context').loseContext();
+					};
+				}` });
+				// Turned a little after the loss; then the same view from the rasteriser, asked for in the menu
+				const script = 'wait 4500\nshot /shots/before.png\nkeydown right\nwait 400\nkeyup right\nwait 1500\nshot /shots/lost.png\n' +
+					nextValue(0) + 'shot /shots/software.png\nquit\n';
+				const log = await play(chrome, menuArgs, script, gotShot('software'), [...menuSettings, 'lighting=original']);
+				const turned = await compareCar(chrome, 'before', 'lost'), off = await compareCar(chrome, 'lost', 'software');
+				if (!(turned > 0.02))
+					throw new Error(`lost ${when} a readback: the view stands still`);
+				if (off !== 0)
+					throw new Error(`lost ${when} a readback: ${percent(off)} of the view differ from the rasteriser's`);
+				if (!/^WARNING: The GPU renderer lost its GL context/m.test(log))
+					throw new Error(`lost ${when} a readback: the log does not say so`);
+				notes.push(`${when} a readback`);
+			} finally {
+				chrome.close();
+			}
+		}
+		return 'lost ' + notes.join(', ');
 	},
 };
 

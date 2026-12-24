@@ -25,7 +25,9 @@ ray-traced photo; `render_threads`, when set, also limits its threads (otherwise
 The pause menu's "Graphics..." page changes them while the game runs: each item cycles through its
 values, "Automatic" shows in brackets what it does here, and a note says what the machine cannot do
 of an explicit value. `Renderer3D::applySettings()` puts them into effect (it makes or drops the GPU
-renderer); the settings are saved with the others.
+renderer); the settings are saved with the others. When the GPU is lost while the game runs, the
+software rasteriser takes over with what it can do of the options, and the next change on this page
+tries the GPU again (docs/GLES2.md, section 3).
 
 ## Trying it
 
@@ -220,7 +222,8 @@ photo can take a few seconds. `photo=raytraced` renders it with an offline CPU r
   Halton sequence shifted per pixel (Cranley-Patterson), so the result depends on the pixel and the
   sample number only: the same picture for any number of threads, and the test scripts stay
   repeatable (the virtual clock does not move while the photo renders). A BVH (binned SAH, up to 4
-  triangles a leaf) over the 2 000 to 3 000 triangles of a car takes 1.1 ms to build.
+  triangles a leaf, 16 where no split pays) over the 2 000 to 3 000 triangles of a car takes 1.1 ms
+  to build.
 * **Display and file**: after 1, 2, 4, 8 ... passes the picture so far goes to the screen (dithered to
   RGB565) with the logo, so the photo visibly sharpens; the saved picture keeps 24 bits (the original
   saves its 16-bit page). Everything else of the camera tool is as before.

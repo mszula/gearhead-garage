@@ -24,6 +24,11 @@ public:
 	void run() { run(kPageMain); }
 	/** The port's request for a tip (SupportNote), in the same window */
 	void runSupportNote() { run(kPageSupport); }
+	/**
+	 * The port's word on a save that failed (GearheadEngine::askNotSaved()), in the same window: @p text and
+	 * "OK"; or, with @p leave ("Quit without saving"), that answer or to stay. True when @p leave was chosen
+	 */
+	bool runNotSaved(const std::string &text, const std::string &leave = std::string());
 	bool isOpen() const { return _open; }
 
 	// For the automation script (touch: it taps the items)
@@ -33,7 +38,7 @@ public:
 	Rect itemRect(int index) const;
 
 private:
-	enum Page { kPageMain, kPageSave, kPageLoad, kPageGraphics, kPageSupport, kPageThanks };
+	enum Page { kPageMain, kPageSave, kPageLoad, kPageGraphics, kPageSupport, kPageThanks, kPageQuitJob, kPageNotSaved };
 	struct Item {
 		std::string label;
 		bool enabled;
@@ -45,6 +50,8 @@ private:
 	void build();
 	void buildGraphics();
 	void buildSupport();
+	/** Reads what the Save and Load pages show of the ten slots (files, so not every frame) */
+	void readSlots();
 	/** Height of the text above the items */
 	int textHeight() const;
 	void draw();
@@ -62,6 +69,11 @@ private:
 	bool _open, _close;
 	bool _graphicsChanged; ///< the 3D views are drawn again when the menu closes
 	int _graphicsItem;     ///< "Graphics..." on the main page
+	int _quitItem;         ///< "Quit game" there
+	std::vector<std::string> _slots; ///< the mechanics on the Save and Load pages, "" = an empty slot
+	uint32 _slotsRevision; ///< GearheadEngine::mechanicsRevision() when they were read
+	std::string _notSaved, _leave; ///< runNotSaved()
+	bool _left;
 };
 
 } // End of namespace Gearhead

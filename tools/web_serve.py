@@ -6,6 +6,7 @@ the project's web page at / and all that under play/, as GitHub Pages has them.
 
   tools/web_serve.py [--port 8643] [--root build/web] [--data work/web-data] [--site site]
                      [--rate KB/s] [--latency ms] [--fail 0.05] [--no-ranges] [--cors]
+                     [--max-age seconds]
 """
 import argparse
 import os
@@ -28,6 +29,8 @@ def main():
     ap.add_argument('--fail', type=float, default=0, help='the share of data requests answered 503')
     ap.add_argument('--no-ranges', action='store_true', help='answer every request with the whole file')
     ap.add_argument('--cors', action='store_true', help='let pages of other origins fetch the data (the page is served elsewhere)')
+    ap.add_argument('--max-age', type=int, default=0,
+                    help='let the browser keep the page and the engine that long, as GitHub Pages does (600), to test an update')
     ap.add_argument('--site', help='the project\'s web page (site/) at /, the browser version under play/')
     opt = ap.parse_args()
     line = {'lock': threading.Lock(), 'free': 0.0}
@@ -68,7 +71,9 @@ def main():
             return super().translate_path(p or '/')
 
         def end_headers(self):
-            self.send_header('Cache-Control', 'no-store')
+            p = self.game_path(self.path)
+            kept = opt.max_age and not (p and p.startswith('/data/'))
+            self.send_header('Cache-Control', 'max-age=%d' % opt.max_age if kept else 'no-store')
             self.send_header('Accept-Ranges', 'none' if opt.no_ranges else 'bytes')
             if opt.cors:
                 self.send_header('Access-Control-Allow-Origin', '*')

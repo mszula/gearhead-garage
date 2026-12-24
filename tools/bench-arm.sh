@@ -7,7 +7,8 @@ set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DATA="${GHG_DATA:-$ROOT/data}"
 DATA="$(cd "$DATA" && pwd -P)"
-docker run --rm --platform linux/amd64 -v "$ROOT:/src" aemiii91/miyoomini-toolchain:latest sh /src/tools/docker/miyoo-mini.sh > /dev/null
+docker run --rm --platform linux/amd64 -v "$ROOT:/src" \
+	aemiii91/miyoomini-toolchain@sha256:e5123590ad75d27f0f4c91196e3119a255cad45f3ae15243e29a8e0a2ec50132 sh /src/tools/docker/miyoo-mini.sh > /dev/null
 RUN="$ROOT/runs/arm-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$RUN/saves"
 sed "s|@RUN@|/out|g" "$ROOT/tests/scripts/bench.txt" > "$RUN/script.txt"

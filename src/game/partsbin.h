@@ -124,8 +124,8 @@ private:
 	void onScrollDown(Button *b);
 	void onRepairClick(Button *b);
 	void onScrapClick(Button *b);
-	/** Screen_dragImage: drag a screen area while the left button is held */
-	Point dragImage(const Rect &r);
+	/** Screen_dragImage: drag a screen area while the left button is held; false = dropped nowhere (cancelled) */
+	bool dragImage(const Rect &r, Point &drop);
 
 	Sound *_pageSound;
 	Rect _repairRect, _scrapRect;

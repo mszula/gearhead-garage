@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const fake = require('./fake_browser.js');
 
 const BLOCK = 16384;
 const cab = crypto.randomBytes(BLOCK * 20 + 1234);
@@ -41,14 +42,19 @@ function manifest() {
 }
 
 /** A fetch of test.cab: ranges (unless @p ranges is false), some requests failing, a log of them;
- * with @p piece, a body that arrives in pieces of that many bytes (a stream's reader) */
-function server({ ranges = true, failEvery = 0, corrupt = -1, piece = 0 } = {}) {
-	const log = [];
+ * with @p piece, a body that arrives in pieces of that many bytes (a stream's reader), counted in
+ * sent.bytes; while state.down is set every request fails, with that status or (true) as without a line */
+function server({ ranges = true, failEvery = 0, corrupt = -1, piece = 0, down = false } = {}) {
+	const log = [], state = { down, bytes: 0 };
 	let n = 0;
 	const fetch = async (url, opts) => {
 		assert.strictEqual(url, 'data/test.cab');
 		const m = /bytes=(\d+)-(\d+)/.exec(opts.headers.Range);
 		log.push([+m[1], +m[2]]);
+		if (state.down === true)
+			throw new TypeError('Failed to fetch');
+		if (state.down)
+			return { status: state.down };
 		if (failEvery && ++n % failEvery === 0)
 			return { status: 503, arrayBuffer: async () => new ArrayBuffer(0) };
 		const body = Buffer.from(ranges ? cab.subarray(+m[1], +m[2] + 1) : cab);
@@ -60,16 +66,19 @@ function server({ ranges = true, failEvery = 0, corrupt = -1, piece = 0 } = {}) 
 			let at = 0;
 			res.body = { getReader: () => ({ read: async () => {
 				await new Promise(r => setTimeout(r, 1));
+				if (state.down || opts.signal.aborted)
+					throw new TypeError('network error');
 				if (at >= body.length)
 					return { done: true };
 				const value = new Uint8Array(body.subarray(at, at + piece));
 				at += piece;
+				state.bytes += value.length;
 				return { done: false, value };
 			} }) };
 		}
 		return res;
 	};
-	return { fetch, log };
+	return { fetch, log, state };
 }
 
 // Format 2: test.cab and updates.cab one after the other, the second from the block after the first
@@ -117,8 +126,9 @@ function server2({ ranges = true } = {}) {
 	return { fetch, log };
 }
 
-function loader(fetch, events = {}, m = manifest()) {
-	const context = vm.createContext({ navigator: {}, fetch, crypto: crypto.webcrypto, TextDecoder, setTimeout, clearTimeout,
+function loader(fetch, events = {}, m = manifest(), browser = {}) {
+	const context = vm.createContext({ navigator: { locks: browser.locks }, indexedDB: browser.indexedDB, IDBKeyRange: fake.IDBKeyRange,
+	                                   addEventListener: browser.addEventListener, AbortController, fetch, crypto: crypto.webcrypto, TextDecoder, setTimeout, clearTimeout,
 	                                   console, Promise, Uint8Array, DataView, ArrayBuffer, Map, Set, Math, Error, Array, String });
 	vm.runInContext(fs.readFileSync(path.join(__dirname, '../../web/data.js'), 'utf8') + '\nthis.GhgData = GhgData;', context);
 	const g = new context.GhgData(m, 'data/', events);
@@ -133,6 +143,9 @@ async function readsMatch(g) {
 		assert.ok(got && Buffer.from(got).equals(cab.subarray(offset, offset + length)), `read ${offset}+${length}`);
 	}
 }
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const loaded = async g => { while (g.pending.size) await wait(5); };
 
 const tests = {
 	async 'the manifest is parsed'() {
@@ -230,6 +243,132 @@ const tests = {
 		assert.strictEqual(await g.read(7 * BLOCK + 5, 10), null);
 		assert.ok(/block 7/.test(error), error);
 		assert.ok(await g.read(0, 100));
+	},
+	async 'an outage, however long, ends by itself'() {
+		for (const down of [true, 503]) {
+			const s = server({ down, piece: 4000 }), told = [];
+			let error = '';
+			const g = loader(s.fetch, { onError: m => { error = m; }, onTrouble: on => { if (told[told.length - 1] !== on) told.push(on); } });
+			g.retryLimit = 2;
+			await g.open();
+			g.begin();
+			const read = g.read(5 * BLOCK, 100);
+			while (s.log.length < 40) // (5 tries were all there were)
+				await wait(5);
+			assert.deepStrictEqual(told, [true]);
+			s.state.down = false;
+			assert.ok(Buffer.from(await read).equals(cab.subarray(5 * BLOCK, 5 * BLOCK + 100)));
+			while (s.state.bytes < 100000)
+				await wait(1);
+			s.state.down = true; // (and once more, in the middle of the answers)
+			await wait(20);
+			s.state.down = false;
+			await loaded(g);
+			assert.strictEqual(error, '');
+			assert.strictEqual(told[told.length - 1], false);
+			assert.strictEqual(g.blocks.size, blockCount);
+			assert.strictEqual(g.streaming, 0);
+			assert.strictEqual(g.startDone, g.startTotal);
+		}
+	},
+	async 'an outage is not hammered, and over as soon as the line is back'() {
+		const listeners = [], s = server({ down: true });
+		const g = loader(s.fetch, {}, manifest(), { addEventListener: (type, fn) => listeners.push([type, fn]) });
+		g.retryDelay = g.retryLimit = 1e6;
+		await g.open();
+		g.begin();
+		await wait(50);
+		assert.ok(s.log.length <= 4, `${s.log.length} requests in the pause`);
+		s.state.down = false;
+		listeners.filter(([type]) => type === 'online').forEach(([, fn]) => fn());
+		await loaded(g);
+		assert.strictEqual(g.blocks.size, blockCount);
+	},
+	async 'what the game waits for does not wait for the pause'() {
+		const s = server({ down: true });
+		const g = loader(s.fetch);
+		g.retryDelay = g.retryLimit = 1e6;
+		await g.open();
+		g.begin();
+		await wait(20);
+		s.state.down = false;
+		assert.ok(await g.read(9 * BLOCK, 10));
+		await loaded(g);
+	},
+	async 'data the server does not have is an error'() {
+		const errors = [], s = server({ down: 404 });
+		const g = loader(s.fetch, { onError: (m, inGame) => errors.push([m, inGame]) });
+		g.retryLimit = 2;
+		await g.open();
+		g.begin();
+		while (!errors.length)
+			await wait(5);
+		assert.ok(/HTTP 404/.test(errors[0][0]) && !errors[0][1], errors[0].join());
+		assert.strictEqual(await g.read(5 * BLOCK, 10), null);
+		assert.strictEqual(errors[errors.length - 1][1], true);
+	},
+	async 'a request that stalls is made again'() {
+		const s = server();
+		let stalled = 0;
+		const g = loader((url, opts) => stalled++ ? s.fetch(url, opts) :
+			new Promise((resolve, reject) => opts.signal.addEventListener('abort', () => reject(new Error('aborted')))));
+		g.stallLimit = 10;
+		await g.open();
+		assert.ok(await g.read(0, 10));
+	},
+	async 'a server without ranges: the start is not sent four times'() {
+		const s = server({ ranges: false, piece: 16000 });
+		const g = loader(s.fetch);
+		await g.open();
+		g.begin();
+		await loaded(g);
+		assert.strictEqual(g.blocks.size, blockCount);
+		assert.ok(s.state.bytes < cab.length * 1.2, `${s.state.bytes} bytes for a file of ${cab.length}`);
+	},
+	async 'a later visit after the start alone was kept: the rest still comes'() {
+		for (const read of [false, true]) {
+			const browser = { indexedDB: fake.indexedDB() };
+			const g = loader(server().fetch, {}, manifest(), browser);
+			g.background = false; // (left before the rest came)
+			await g.open();
+			g.begin();
+			await loaded(g);
+			await wait(20);
+			const next = loader(server().fetch, {}, manifest(), browser);
+			await next.open();
+			assert.strictEqual(next.startDone, next.startTotal);
+			assert.strictEqual(next.stored.size, start.length);
+			next.begin();
+			const last = blockCount - 1;
+			if (read)
+				assert.ok(await Promise.race([next.read(last * BLOCK, 10), wait(1000)]), 'the game waits for good');
+			await Promise.race([loaded(next), wait(1000)]);
+			assert.strictEqual(next.pending.size, 0, 'the background does not begin');
+		}
+	},
+	async 'an earlier version\'s blocks go, unless a tab plays from them'() {
+		const browser = { indexedDB: fake.indexedDB(), locks: fake.locks() };
+		const keys = () => new Set([...browser.indexedDB.databases.get('gearhead-garage').get('blocks').values()].map(([key]) => key[0]));
+		const old = loader(server2().fetch, {}, manifest2(), browser);
+		await old.open();
+		await old.read(0, 10);
+		await wait(20);
+		const g = loader(server().fetch, {}, manifest(), browser);
+		await g.open();
+		await g.read(0, 10);
+		await wait(20);
+		assert.deepStrictEqual(keys(), new Set([old.cabKey, g.cabKey]));
+		await g.forgetOthers();
+		assert.deepStrictEqual(keys(), new Set([old.cabKey, g.cabKey]), 'an open tab lost its blocks');
+		browser.locks = fake.locks(); // (the old tab is closed)
+		const next = loader(server().fetch, {}, manifest(), browser);
+		await next.open();
+		await next.forgetOthers();
+		assert.deepStrictEqual(keys(), new Set([g.cabKey]));
+		const without = loader(server2().fetch, {}, manifest2(), { indexedDB: browser.indexedDB });
+		await without.open();
+		await without.forgetOthers();
+		assert.deepStrictEqual(keys(), new Set([g.cabKey]), 'deleted without knowing who uses them');
 	},
 };
 

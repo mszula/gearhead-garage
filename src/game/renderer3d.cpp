@@ -117,7 +117,7 @@ std::unique_ptr<Renderer3D::Gpu> Renderer3D::makeGpu(const GraphicsOptions &want
 #endif
 }
 
-std::string Renderer3D::applySettings() {
+std::string Renderer3D::applySettings(bool tryGpu) {
 	Core::Config &cfg = Core::config();
 	cfg.registerDefault("photo_samples", 16);
 	// "auto", the default of each: the most the machine does well. Everything on when the views are
@@ -136,7 +136,7 @@ std::string Renderer3D::applySettings() {
 	if (!hasGpuRenderer()) {
 		if (renderer == 1)
 			note("this build has no GPU renderer (GHG_GLES2): the software rasteriser draws");
-	} else if (renderer == 1 || (renderer < 0 && !automated)) {
+	} else if (tryGpu && (renderer == 1 || (renderer < 0 && !automated))) {
 		GraphicsOptions want;
 		want.antialiasing = aa < 0 ? GraphicsOptions::kAAMultisample : (GraphicsOptions::Antialiasing)aa;
 		want.textureFilter = filter < 0 ? Render::kFilterAnisotropic : (Render::TextureFilter)filter;
@@ -171,8 +171,12 @@ std::string Renderer3D::applySettings() {
 	if (gpu) {
 		// What the GPU does of the options, which can be less than asked
 		Render::GLES2Device &d = _gpu->device;
-		if (!d.note().empty() && (aa >= 0 || filter >= 0 || lighting >= 0))
-			note(d.note());
+		if (aa >= 0 && !d.antialiasingNote().empty())
+			note(d.antialiasingNote());
+		if (filter >= 0 && !d.textureFilterNote().empty())
+			note(d.textureFilterNote());
+		if (lighting >= 0 && !d.lightingNote().empty())
+			note(d.lightingNote());
 		const Render::GLES2Device::Antialiasing got = d.antialiasing();
 		_options.antialiasing = got == Render::GLES2Device::kAAMultisample ? GraphicsOptions::kAAMultisample
 		                      : got == Render::GLES2Device::kAASupersample ? GraphicsOptions::kAASupersample
@@ -205,6 +209,11 @@ std::string Renderer3D::applySettings() {
 	return notes;
 }
 
+void Renderer3D::gpuLost() {
+	warning("The GPU renderer lost its GL context: the software rasteriser draws the 3D views until the next change in the Graphics menu");
+	applySettings(false);
+}
+
 bool Renderer3D::init(const PixelFormat &format) {
 	// The rasteriser draws RGB565, the format of the screen
 	if (format != PixelFormat::createFormatRGB565())
@@ -231,6 +240,11 @@ void Renderer3D::setThreads(int threads) {
 }
 
 void Renderer3D::beginFrame(const Rect &viewport, const Vec3 &clearColour) {
+#ifdef GHG_GLES2
+	// Lost since the last view
+	if (_gpu && (!_gpu->context->makeCurrent() || _gpu->context->lost()))
+		gpuLost();
+#endif
 	_viewClock = Stopwatch();
 	_viewCpu = Stopwatch(true);
 	_deferred.clear();
@@ -456,7 +470,7 @@ void Renderer3D::drawMesh(const Mesh3D &mesh, const Mat4 &world, const std::vect
 
 	// Gouraud colours and view-space positions per vertex
 	const uint nv = mesh.vertices.size();
-	std::vector<Vec3> lit(nv), litUnlit(nv), view(nv);
+	std::vector<Vec3> lit(nv), view(nv);
 	std::vector<bool> litDone(nv);
 	for (uint i = 0; i < nv; i++) {
 		view[i] = mv.transformPoint(mesh.vertices[i].pos);
@@ -700,7 +714,7 @@ void Renderer3D::flushTranslucent() {
 	_lightingList.clear();
 }
 
-void Renderer3D::endFrame(Gfx &gfx) {
+bool Renderer3D::endFrame(Gfx &gfx) {
 	flushTranslucent();
 	Surface &front = gfx.front();
 	Rect r = _viewport;
@@ -708,14 +722,20 @@ void Renderer3D::endFrame(Gfx &gfx) {
 #ifdef GHG_GLES2
 	if (Gpu *g = gpu()) {
 		// The readback: the GPU finishes the view, the game draws over it and reads it like any page
+		bool ok;
 		if (r.isValidRect() && !r.isEmpty())
-			g->device.read(r.left, r.top, r.right, r.bottom, (uint16 *)front.getBasePtr(r.left, r.top), front.pitch);
+			ok = g->device.read(r.left, r.top, r.right, r.bottom, (uint16 *)front.getBasePtr(r.left, r.top), front.pitch);
 		else
-			g->device.read(0, 0, 0, 0, nullptr, 0);
+			ok = g->device.read(0, 0, 0, 0, nullptr, 0);
+		ok = ok && !g->context->lost();
 		g->context->restore();
+		if (!ok) {
+			gpuLost();
+			return false;
+		}
 		perf().view3d.add(_viewClock.ms());
 		perf().view3dCpu.add(_viewCpu.ms());
-		return;
+		return true;
 	}
 #endif
 	// The viewport into the page (with supersampling, each pixel the average of its samples)
@@ -725,6 +745,7 @@ void Renderer3D::endFrame(Gfx &gfx) {
 		_raster.finish();
 	perf().view3d.add(_viewClock.ms());
 	perf().view3dCpu.add(_viewCpu.ms());
+	return true;
 }
 
 } // End of namespace Gearhead

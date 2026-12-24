@@ -288,15 +288,19 @@ void SignInScreen::activate(bool saveFirst) {
 		g_engine->requestQuit();
 		return;
 	}
-	g_engine->_jukebox->playTrack(0);
-	if (saveFirst && m) {
-		WriteStream *ws = g_engine->createMechanic(m->_id);
-		if (ws) {
-			m->save(*ws);
-			ws->finalize();
-			delete ws;
+	if (m && !g_engine->signedOut()) {
+		// After a job given up there is something to save only when the save before it failed
+		if (!(saveFirst ? m->saveToDisk() : m->saveUnsaved()) && !g_engine->askNotSaved("Exit without saving")) {
+			g_engine->_workShop->activate();
+			return;
 		}
+	} else if (m && saveFirst && !g_engine->fixOriginalBugs()) {
+		// Back from the credits the original saves the mechanic who signed out before: with the budget of
+		// a job he gave up as his cash, or over a new one in his row
+		m->saveToDisk();
 	}
+	g_engine->setSignedOut(true);
+	g_engine->_jukebox->playTrack(0);
 	refreshRows();
 	g_engine->_gfx->blit(kPageBoth, *_background, 0, 0);
 	g_engine->_input->activateScreen(this);
@@ -348,21 +352,28 @@ bool SignInScreen::signInSlot(int slot) {
 	delete s;
 	if (!listed)
 		return false;
-	g_engine->_jukebox->stopTrack();
 	// The original loads Mechanics\<MECH_ID>.mek, not the slot's file
 	const int id = g_engine->fixOriginalBugs() ? slot : summary.id;
 	s = g_engine->openMechanic(id);
 	Mechanic *m = new Mechanic();
-	if (!s || !m->load(*s)) {
+	bool carUnreadable = false;
+	if (!s || !m->load(*s, &carUnreadable)) {
 		delete s;
 		delete m;
 		warning("Cannot load mechanic %d", id);
+		// (from the command line there is no screen yet to show it on)
+		if (g_engine->_input->root())
+			(g_engine->_input->root() == this ? _prefab : g_engine->_msgBox)->message("Cannot sign in", carUnreadable ?
+				"A car file of the game is damaged. " + summary.name + " would lose the cars and parts that need it. "
+				"Nothing was changed." : "The file of " + summary.name + " cannot be read.", kDlgButtonOk);
 		return false;
 	}
 	delete s;
+	g_engine->_jukebox->stopTrack();
 	delete g_engine->_mechanic;
 	g_engine->_mechanic = m;
-	m->_id = summary.id;
+	m->_id = id; // (the file of the next saves)
+	g_engine->setSignedOut(false);
 	_zipper->play();
 	m->_clockTime = g_engine->gameTimeMs();
 	_active = false;
@@ -378,12 +389,7 @@ void SignInScreen::createMechanic(const std::string &name) {
 			slot = i;
 	Mechanic m;
 	m.init(name, slot, 5000.0f, 0);
-	WriteStream *ws = g_engine->createMechanic(slot);
-	if (ws) {
-		m.save(*ws);
-		ws->finalize();
-		delete ws;
-	}
+	m.saveToDisk();
 	refreshRows();
 }
 

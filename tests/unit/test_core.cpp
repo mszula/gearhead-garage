@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 
 #include "core/config.h"
@@ -154,5 +155,67 @@ TEST(config_roundtrip) {
 	CHECK(c.load(path));
 	CHECK(c.getBool("fix_original_bugs"));
 	CHECK_EQ(c.getInt("save_slot"), 3); // the override is not saved
+	std::remove(path.c_str());
+}
+
+TEST(save_replaces_the_old_file_only_when_complete) {
+	const char *tmp = std::getenv("TMPDIR");
+	const std::string dir = Platform::joinPath(tmp && *tmp ? tmp : "/tmp", "ghg-save-test");
+	const std::string path = Platform::joinPath(dir, "mechanic0.mek");
+	CHECK(Platform::makeDirectories(dir));
+	auto write = [&](const std::string &name, const char *text) {
+		std::unique_ptr<WriteStream> w(Platform::createFile(name));
+		if (!w)
+			return false;
+		w->writeString(text);
+		w->finalize();
+		return !w->err();
+	};
+	auto text = [&]() {
+		std::unique_ptr<SeekableReadStream> s(Platform::openFile(path));
+		return s ? s->readLine() : std::string("no file");
+	};
+	CHECK(write(path, "first"));
+	CHECK(write(path, "second"));
+	CHECK_EQ(text(), std::string("second"));
+	CHECK(!Platform::fileExists(path + ".tmp"));
+	{
+		// Until it is finished the old file is there
+		std::unique_ptr<WriteStream> w(Platform::createFile(path));
+		CHECK(w != nullptr);
+		if (w)
+			w->writeString("third");
+		CHECK_EQ(text(), std::string("second"));
+	}
+	CHECK_EQ(text(), std::string("third"));
+	// What cannot be written says so: no such folder, a folder in the file's place
+	CHECK(!write(Platform::joinPath(dir, "missing/mechanic0.mek"), "x"));
+	CHECK(Platform::makeDirectories(Platform::joinPath(dir, "folder")));
+	CHECK(!write(Platform::joinPath(dir, "folder"), "x"));
+}
+
+TEST(config_set_over_override) {
+	// A setting given on the command line (--set) and then changed in the pause menu
+	const std::string path = "gearhead-tests.cfg";
+	{
+		Config c;
+		c.load(path);
+		c.registerDefault("renderer", "auto");
+		c.set("scaling", "sharp");
+		c.setOverride("renderer", "software");
+		c.setOverride("scaling", "smooth");
+		c.setOverride("gearhead_seed", "1");
+		CHECK_EQ(c.get("renderer"), std::string("software"));
+		c.set("renderer", "gles2");
+		CHECK_EQ(c.get("renderer"), std::string("gles2")); // at once
+		CHECK_EQ(c.get("scaling"), std::string("smooth"));
+		CHECK_EQ(c.getInt("gearhead_seed"), 1);
+		CHECK(c.save());
+	}
+	Config c;
+	CHECK(c.load(path));
+	CHECK_EQ(c.get("renderer"), std::string("gles2"));
+	CHECK_EQ(c.get("scaling"), std::string("sharp")); // only the command line changed it
+	CHECK(!c.hasKey("gearhead_seed"));
 	std::remove(path.c_str());
 }

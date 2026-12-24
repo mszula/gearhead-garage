@@ -1,6 +1,6 @@
 #!/bin/sh
 # Packages for the players, in dist/ (the names the project's download page links to):
-#   tools/package.sh [windows] [macos] [linux] [portmaster] [miyoo]      (default: all)
+#   tools/package.sh [windows] [macos] [linux] [portmaster] [miyoo] [web]      (default: all)
 #   gearhead-garage-windows-x86_64.zip    build/windows-mingw (gearhead-garage.exe, SDL2.dll)
 #   gearhead-garage-macos.zip             build/macos, with SDL2 in the program or in the app
 #   gearhead-garage-linux-x86_64.tar.gz   build/linux-x86_64 (tools/build-linux.sh x86_64)
@@ -9,8 +9,8 @@
 #   gearhead-garage-web.zip               build/web (the web preset, without GHG_WEB_DATA): the page and
 #                                         the engine for a web server; GHG_WEB_DATA_URL says where the
 #                                         page finds data1.manifest and data1.cab (default data/)
-# Build them first; each package has the program, README.txt, LICENSE and an empty data folder (the
-# browser's: its server's set-up instead).
+# Build them first; each package has the program, README.txt and LICENSE. All but two have an empty data
+# folder for the game: the macOS app looks for one next to it, the browser's has its server's set-up.
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 P="$ROOT/tools/package"
@@ -42,6 +42,10 @@ common() {
 
 need() {
 	[ -f "$1" ] || { echo "missing $1 (build it first)"; exit 1; }
+}
+
+sha256() {
+	{ sha256sum "$1" 2> /dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1
 }
 
 for target in "$@"; do
@@ -111,7 +115,8 @@ for target in "$@"; do
 		chmod +x "$d/gearhead-garage" # (CI artifacts lose it)
 		[ -n "$STRIP_ELF" ] && "$STRIP_ELF" "$d/gearhead-garage"
 		readme "Linux x86_64, Steam Deck" "$d/README.txt" \
-			"It needs SDL2 from the system (Debian, Ubuntu: sudo apt install libsdl2-2.0-0; SteamOS has it)." \
+			"It needs the system's SDL2, 2.0.14 or newer, and glibc 2.27 or newer: Debian 11, Ubuntu 22.04 and" \
+			"later (sudo apt install libsdl2-2.0-0); SteamOS has them." \
 			"* the CD or a mounted image of it (/media, /run/media and /mnt are looked at);" \
 			"* a folder called data next to gearhead-garage, with the files of the CD or the installed game;" \
 			"* otherwise the game asks for the folder (with zenity or kdialog) and remembers it." \
@@ -133,7 +138,8 @@ for target in "$@"; do
 		readme "PortMaster (aarch64, armhf)" "$d/README.txt" \
 			"Copy all the files of the CD (about 60 MB), or the installed game, into ports/gearheadgarage/data," \
 			"then start Gearhead Garage from the Ports menu. The saves and the settings are kept in" \
-			"ports/gearheadgarage. Select + Start quits."
+			"ports/gearheadgarage. Select + Start quits." \
+			"It uses the firmware's own SDL2, which has to be 2.0.14 or newer."
 		common "$d"
 		out="$DIST/gearhead-garage-portmaster.zip"; rm -f "$out"
 		(cd "$work" && zip -qr "$out" "Gearhead Garage.sh" gearheadgarage)
@@ -168,11 +174,22 @@ for target in "$@"; do
 		done
 		# Where the data is, and the engine's size for the loading bar (a server may compress it)
 		engine_size=$(wc -c < "$B/gearhead-garage.wasm" | tr -d ' ')
+		# The page names its files with their contents' hash, so that it never runs with another version's
+		files=""
+		for f in gearhead-garage.wasm gearhead-garage.js data.js saves.js; do
+			files="$files${files:+ }$f?v=$(sha256 "$d/$f")"
+		done
 		sed -e "s|<meta name=\"ghg-data\" content=\"data/\">|<meta name=\"ghg-data\" content=\"$data_url\">|" \
 			-e "s|<meta name=\"ghg-engine\" content=\"\">|<meta name=\"ghg-engine\" content=\"$engine_size\">|" \
-			"$B/index.html" > "$d/index.html"
-		grep -q "content=\"$data_url\"" "$d/index.html" || { echo "index.html has no ghg-data tag to set"; exit 1; }
-		grep -q "content=\"$engine_size\"" "$d/index.html" || { echo "index.html has no ghg-engine tag to set"; exit 1; }
+			-e "s|<meta name=\"ghg-files\" content=\"[^\"]*\">|<meta name=\"ghg-files\" content=\"$files\">|" \
+			"$B/index.html" > "$work/index.html"
+		grep -q "content=\"$data_url\"" "$work/index.html" || { echo "index.html has no ghg-data tag to set"; exit 1; }
+		grep -q "content=\"$engine_size\"" "$work/index.html" || { echo "index.html has no ghg-engine tag to set"; exit 1; }
+		grep -q "content=\"$files\"" "$work/index.html" || { echo "index.html has no ghg-files tag to set"; exit 1; }
+		# The version is the page's own hash, of all that it names
+		version="$(sha256 "$work/index.html" | cut -c1-16)"
+		sed -e "s|<meta name=\"ghg-version\" content=\"\">|<meta name=\"ghg-version\" content=\"$version\">|" "$work/index.html" > "$d/index.html"
+		grep -q "content=\"$version\"" "$d/index.html" || { echo "index.html has no ghg-version tag to set"; exit 1; }
 		sed -e "s|@VERSION@|$VERSION|" -e "s|@DATAURL@|$data_url|" "$P/web/README.txt" > "$d/README.txt"
 		cp "$P/web/nginx.conf" "$P/web/r2-cors.json" "$d/"
 		cp "$ROOT/LICENSE" "$d/LICENSE"

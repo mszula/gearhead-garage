@@ -48,6 +48,9 @@ void Widget::handleEvent(const Event &ev) {
 	case kEvRefresh:
 		onRefresh();
 		break;
+	case kEvLCancel:
+		onLCancel();
+		break;
 	default:
 		break;
 	}
@@ -223,6 +226,12 @@ void Button::onLUp(const Point &p) {
 		// Original bug: a button disabled while pressed keeps the mouse captured
 		g_engine->_input->releaseCapture();
 	}
+}
+
+void Button::onLCancel() {
+	// As a release outside of the button: it comes up, and nothing is clicked
+	if (g_engine->_input->capture() == this)
+		onLUp(Point(-1, -1));
 }
 
 // ---------------------------------------------------------------- ImageButton

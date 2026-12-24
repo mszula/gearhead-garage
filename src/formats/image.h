@@ -8,6 +8,12 @@
 
 namespace Formats {
 
+/**
+ * The widest and highest picture that is decoded. The game's largest has 1085 x 480 pixels; the limit keeps a
+ * damaged header from asking for gigabytes, and every size of a picture (4 bytes per pixel) within an int.
+ */
+constexpr int kMaxImageSize = 4096;
+
 /** A decoded picture: R, G, B, A bytes per pixel, top row first */
 struct Image {
 	int w = 0, h = 0;

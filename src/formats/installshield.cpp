@@ -16,6 +16,8 @@ namespace Formats {
 namespace {
 
 constexpr std::uint32_t kSignature = 0x28635349; // "ISc("
+constexpr std::uint32_t kMaxFiles = 100000; ///< files and directories (the game's cabinet has 119)
+constexpr std::size_t kMaxNameLength = 260; ///< Windows' longest path
 
 /** One DEFLATE stream or a series of chunks, into @p dst (its whole size) */
 bool inflateCabFile(std::uint8_t *dst, std::size_t dstLen, const std::uint8_t *src, std::size_t srcLen) {
@@ -36,6 +38,19 @@ bool inflateCabFile(std::uint8_t *dst, std::size_t dstLen, const std::uint8_t *s
 		in += chunk;
 	}
 	return out == dstLen;
+}
+
+/** A file name; a longer one is none (without an end, 100000 entries would each read the whole file) */
+std::string readName(Core::SeekableReadStream &s) {
+	std::string name;
+	for (;;) {
+		char c;
+		if (s.read(&c, 1) != 1 || !c)
+			return name;
+		if (name.size() == kMaxNameLength)
+			return std::string();
+		name += c;
+	}
 }
 
 } // namespace
@@ -71,7 +86,7 @@ bool InstallShieldCabinet::open(const Opener &opener, const std::string &base) {
 	const std::uint32_t dirCount = hdr->readUint32LE();
 	hdr->skip(8);
 	const std::uint32_t fileCount = hdr->readUint32LE();
-	if (hdr->eos() || dirCount + fileCount > 100000)
+	if (hdr->eos() || dirCount > kMaxFiles || fileCount > kMaxFiles - dirCount)
 		return false;
 
 	const std::uint32_t table = descriptor + tableOffset;
@@ -92,7 +107,7 @@ bool InstallShieldCabinet::open(const Opener &opener, const std::string &base) {
 		if (!nameOffset || !e.offset || (e.flags & kInvalid))
 			continue;
 		hdr->seek(table + nameOffset);
-		e.name = hdr->readString();
+		e.name = readName(*hdr);
 		// The first entry of a name wins
 		if (!e.name.empty() && !_files.count(e.name))
 			_files[e.name] = e;
@@ -113,6 +128,12 @@ Core::SeekableReadStream *InstallShieldCabinet::openFile(const std::string &name
 	if (!vol)
 		return nullptr;
 	const std::uint32_t stored = (e.flags & kCompressed) ? e.compressedSize : e.uncompressedSize;
+	// The sizes are checked before there is room for them: a damaged entry claims gigabytes
+	if (e.offset > vol->size() || stored > vol->size() - e.offset ||
+	    ((e.flags & kCompressed) && !canInflateTo(stored, e.uncompressedSize))) {
+		warning("InstallShield: %s is damaged", name.c_str());
+		return nullptr;
+	}
 	std::vector<std::uint8_t> raw(stored);
 	vol->seek(e.offset);
 	if (vol->read(raw.data(), stored) != stored) {

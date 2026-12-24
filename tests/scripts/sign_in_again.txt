@@ -1,0 +1,116 @@
+# What the workshop keeps of a mechanic goes with him: the decal in hand and the Decal Browser's "Last
+# Used" (the workshop's Exit, then the same mechanic; a slot loaded; a job given up), the part under the
+# pointer (a slot loaded). Meant for the sanitizer build as well: the old one's memory is not touched.
+wait 4500
+putmech 0 @ROOT@/tests/scripts/data/campaign_end.mek
+slotload 0
+wait 2500
+givecar 4
+wait 500
+cash 50000
+click 581 294
+wait 2000
+click 39 177
+wait 1500
+click 99 138
+wait 800
+click 265 282
+wait 1500
+click 415 64
+wait 2500
+click 280 61
+wait 1500
+click 445 197
+wait 1000
+log --- a decal in hand, exit and sign in again
+click 446 349
+wait 1500
+click 168 187
+wait 1500
+click 359 367
+wait 1000
+click 615 466
+wait 2000
+click 300 172
+wait 2500
+click 280 61
+wait 1500
+click 445 197
+wait 1000
+move 195 215
+wait 300
+down
+wait 200
+up
+wait 300
+click 446 349
+wait 1500
+shot @RUN@/s0_no_last_used.png
+log --- a decal in hand, load the slot
+click 168 187
+wait 1500
+click 359 367
+wait 1000
+slotload 0
+wait 2500
+click 280 61
+wait 1500
+click 445 197
+wait 1000
+move 195 215
+wait 300
+down
+wait 200
+up
+wait 300
+shot @RUN@/s1_nothing_stamped.png
+log --- a decal in hand, a job given up
+click 446 349
+wait 1500
+click 168 187
+wait 1500
+click 359 367
+wait 1000
+job 1
+wait 1500
+click 295 367
+wait 2500
+click 580 165
+wait 1500
+click 410 367
+wait 2500
+givecar 4
+wait 1000
+click 280 61
+wait 1500
+click 445 197
+wait 1000
+move 195 215
+wait 300
+down
+wait 200
+up
+wait 300
+click 446 349
+wait 1500
+shot @RUN@/s2_job_given_up.png
+click 460 367
+wait 1000
+log --- a part under the pointer, load the slot from the pause menu
+click 172 61
+wait 1500
+move 200 235
+wait 600
+shot @RUN@/s3_hovered.png
+key f10
+wait 300
+key down
+key down
+key enter
+wait 200
+key enter
+wait 2500
+move 210 240
+wait 600
+shot @RUN@/s4_loaded.png
+quit

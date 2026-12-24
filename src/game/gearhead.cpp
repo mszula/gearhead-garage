@@ -40,6 +40,7 @@ GearheadEngine::GearheadEngine() : _res(nullptr), _gfx(nullptr), _input(nullptr)
 	_auction(nullptr), _carLot(nullptr), _catalog(nullptr), _junkYard(nullptr), _credits(nullptr),
 	_console(nullptr), _version(kVersion10), _detectedVersion(kVersion10), _fixOriginalBugs(false), _quitRequested(false), _saveOnQuit(false), _startTime(0), _realTime(0), _gameTime(0),
 	_prevGameTime(0), _frameDelta(0.1f), _pauseStart(0), _paused(false), _pendingLoad(-1), _pendingJob(-1),
+	_signedOut(false), _mechanicsRevision(0),
 	_f10Held(false), _escHeld(false), _playClock(0) {
 	g_engine = this;
 	_console = new Console();
@@ -53,6 +54,7 @@ GearheadEngine::~GearheadEngine() {
 	delete _catalog;
 	delete _junkYard;
 	delete _workShop;
+	_workShop = nullptr; // (the mechanic tells it when it goes: Mechanic::clear)
 	delete _credits;
 	delete _mechanic;
 	delete _msgBox;
@@ -118,9 +120,10 @@ bool GearheadEngine::loadGameState(int slot) {
 void GearheadEngine::loadPendingSlot() {
 	const int slot = _pendingLoad;
 	_pendingLoad = -1;
-	// Signing out like the workshop's Exit saves the mechanic
-	if (_mechanic && !_mechanic->isDev() && !_mechanic->_job)
-		_mechanic->saveToDisk();
+	// Signing out like the workshop's Exit saves the mechanic; loading his own slot goes back to its file
+	if (_mechanic && !_signedOut && !_mechanic->isDev() && !_mechanic->_job && slot != _mechanic->_id &&
+	    !_mechanic->saveToDisk() && !askNotSaved("Load without saving"))
+		return;
 	if (!_signIn->signInSlot(slot))
 		warning("Cannot sign in the mechanic of slot %d", slot);
 }
@@ -128,18 +131,18 @@ void GearheadEngine::loadPendingSlot() {
 bool GearheadEngine::saveGameState(int slot) {
 	if (slot < 0 || slot >= kNumMechanicSlots || !_mechanic)
 		return false;
-	// In another slot the copy becomes the mechanic of that slot
 	const int id = _mechanic->_id;
-	_mechanic->_id = slot;
-	WriteStream *ws = createMechanic(slot);
-	bool ok = ws && _mechanic->save(*ws);
-	if (ws) {
-		ws->finalize();
-		ok = ok && !ws->err();
-		delete ws;
+	if (slot == id) {
+		const bool ok = _mechanic->saveToDisk();
+		_notSaved.clear(); // (the menu says it)
+		return ok;
 	}
+	// In another slot the copy becomes the mechanic of that slot
+	MemoryWriteStream copy;
+	_mechanic->_id = slot;
+	_mechanic->save(copy);
 	_mechanic->_id = id;
-	return ok;
+	return writeMechanic(slot, copy);
 }
 
 bool GearheadEngine::describeMechanic(int slot, std::string &desc) {
@@ -170,10 +173,24 @@ SeekableReadStream *GearheadEngine::openMechanic(int id) {
 
 WriteStream *GearheadEngine::createMechanic(int id) {
 	debugC(1, kDebugGame, "Saving Mechanic %d to %s", id, mechanicSaveName(id).c_str());
+	_mechanicsRevision++;
 	return Platform::createSave(mechanicSaveName(id).c_str());
 }
 
+bool GearheadEngine::writeMechanic(int id, const MemoryWriteStream &mek) {
+	std::unique_ptr<WriteStream> ws(createMechanic(id));
+	bool ok = ws && ws->write(mek.getData(), mek.size()) == mek.size();
+	if (ws) {
+		ws->finalize();
+		ok = ok && !ws->err();
+	}
+	if (!ok)
+		warning("Cannot save mechanic %d to %s", id, Platform::joinPath(Platform::saveDir(), mechanicSaveName(id)).c_str());
+	return ok;
+}
+
 void GearheadEngine::deleteMechanic(int id) {
+	_mechanicsRevision++;
 	Platform::removeSave(mechanicSaveName(id).c_str());
 }
 
@@ -187,27 +204,30 @@ void GearheadEngine::importOriginalSaves() {
 	// Profiles of an installed original (Data\Mechanics\<id>.mek) are copied once
 	if (Core::config().getBool("gearhead_saves_imported"))
 		return;
+	bool saved = true;
 	for (int id = 0; id < kNumMechanicSlots; id++) {
 		if (mechanicExists(id))
 			continue;
 		SeekableReadStream *in = _res->open(format("Data\\Mechanics\\%d.mek", id));
 		if (!in)
 			continue;
-		WriteStream *out = createMechanic(id);
-		if (out) {
-			byte buf[4096];
-			while (!in->eos()) {
-				const uint32 n = in->read(buf, sizeof(buf));
-				if (!n)
-					break;
-				out->write(buf, n);
-			}
-			out->finalize();
-			delete out;
-			debug("Imported original mechanic profile %d", id);
-		}
+		MemoryWriteStream mek;
+		byte buf[4096];
+		while (const uint32 n = in->read(buf, sizeof(buf)))
+			mek.write(buf, n);
+		const bool whole = !in->err() && mek.size() == in->size();
 		delete in;
+		if (!whole) {
+			warning("Cannot read the original mechanic profile %d", id);
+		} else if (writeMechanic(id, mek)) {
+			debug("Imported original mechanic profile %d", id);
+		} else {
+			saved = false;
+			tellNotSaved("A mechanic of the installed game");
+		}
 	}
+	if (!saved)
+		return; // the next start tries again
 	Core::config().setBool("gearhead_saves_imported", true);
 	Core::config().save();
 }
@@ -218,8 +238,6 @@ bool GearheadEngine::runFrame() {
 	if (_quitRequested)
 		return false;
 	const Stopwatch frameClock;
-	if (_pendingLoad >= 0)
-		loadPendingSlot();
 	if (_pendingJob >= 0 && _input->root() == _workShop && _mechanic && !_mechanic->_job) {
 		Job *job = _jobs.findById(_pendingJob);
 		_pendingJob = -1;
@@ -229,9 +247,7 @@ bool GearheadEngine::runFrame() {
 	// (typing a name: its Esc cancels the name, also when that ends the typing in this poll)
 	const bool typing = _input->keyHook() != nullptr;
 	if (!_input->poll()) {
-		// Closing the window behaves like Alt+F4
-		_saveOnQuit = true;
-		_quitRequested = true;
+		closeWindow();
 		return false;
 	}
 	if (_script)
@@ -250,20 +266,53 @@ bool GearheadEngine::runFrame() {
 		if (_quitRequested)
 			return false;
 	}
+	// In the frame that asked for it (the pause menu, a script): a dialog that opens in the same frame
+	// (a job, a new skill) would run on while the mechanic it belongs to goes
+	if (_pendingLoad >= 0)
+		loadPendingSlot();
 	updateSupportNote();
 	if (_quitRequested)
 		return false;
 	if (_input->isKeyDown(kScanAlt) && _input->isKeyDown(kScanF4)) {
-		_saveOnQuit = true;
-		_quitRequested = true;
+		closeWindow();
 		return false;
 	}
 	tickTimer();
 	_input->dispatchFrame();
 	_gfx->present();
+	showNotSaved();
 	perf().frame.add(frameClock.ms());
 	Platform::delay(10);
 	return !_quitRequested;
+}
+
+void GearheadEngine::closeWindow() {
+	// The original's Alt+F4 saves whoever is in memory when no job is active, also a mechanic who signed out
+	// before: with the budget of a job he gave up as his cash, a deleted one, or over a new one in his row.
+	// (Closing the window is the port's own; Alt+F4 may come as that, while the keys are down.)
+	if (_mechanic && _signedOut && !_fixOriginalBugs && _input->isKeyDown(kScanAlt) && _input->isKeyDown(kScanF4))
+		_mechanic->saveToDisk();
+	quitGame(true);
+}
+
+bool GearheadEngine::askNotSaved(const std::string &leave) {
+	_notSaved.clear(); // (the question says it)
+	const bool go = _pauseMenu->runNotSaved(_mechanic->_name + " could not be saved. Is the disk full or write-protected? If you "
+	                                        "leave now, everything since the last save is lost.", leave);
+	_f10Held = _escHeld = false; // (as after the pause menu)
+	return go;
+}
+
+void GearheadEngine::showNotSaved() {
+	// Not while something is held with the mouse, nor over a name being typed
+	if (_notSaved.empty() || _quitRequested || _input->buttons() || _input->keyHook())
+		return;
+	std::string text = _notSaved + " could not be saved. Is the disk full or write-protected?";
+	if (_mechanic && !_signedOut && _mechanic->hasUnsaved())
+		text += " You can go on: the next save tries again, and the game asks before anything is lost.";
+	_notSaved.clear();
+	_pauseMenu->runNotSaved(text);
+	_f10Held = _escHeld = false;
 }
 
 void GearheadEngine::updateSupportNote() {
@@ -555,27 +604,30 @@ bool GearheadEngine::run() {
 	});
 	runStartup();
 
-	while (runFrame()) {
+	for (;;) {
+		while (runFrame()) {
+		}
+		if (!_saveOnQuit || saveAsOnClose())
+			break;
+		// The player may stay; closing the window again while the question is open leaves
+		_quitRequested = _saveOnQuit = false;
+		if (askNotSaved("Quit without saving") || _quitRequested)
+			break;
 	}
 
 	Platform::setPageHiddenHandler(nullptr);
-	if (_saveOnQuit)
-		saveAsOnClose();
 	return true;
 }
 
-void GearheadEngine::saveAsOnClose() {
+bool GearheadEngine::saveAsOnClose() {
 	// Alt+F4 saves the current mechanic when no job is active. The original
 	// does not check for the dev mechanics (CarDev/JobDev); the Exit button
 	// of the sign-in screen and a normal shutdown save nothing.
-	if (!_mechanic || _mechanic->_job || (_fixOriginalBugs && _mechanic->isDev()))
-		return;
-	WriteStream *ws = createMechanic(_mechanic->_id);
-	if (ws) {
-		_mechanic->save(*ws);
-		ws->finalize();
-		delete ws;
-	}
+	// A mechanic who has signed out is never saved here (for Alt+F4 see closeWindow()).
+	if (!_mechanic || _signedOut || (_fixOriginalBugs && _mechanic->isDev()))
+		return true;
+	// During a job the file has the state before it, unless that save failed
+	return _mechanic->_job ? _mechanic->saveUnsaved() : _mechanic->saveToDisk();
 }
 
 } // End of namespace Gearhead

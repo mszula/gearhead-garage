@@ -27,6 +27,8 @@ public:
 	virtual void onLeftDown(const Point &/*p*/) {}
 	virtual void onLeftUp(const Point &/*p*/) {}
 	virtual void onLeftHeld(const Point &/*p*/) {}
+	/** Widget::onLCancel */
+	virtual void onLeftCancel() {}
 	virtual void onRightDown(const Point &/*p*/) {}
 
 	/** Tool_setCursor */
@@ -258,6 +260,8 @@ public:
 	void updateToolCursor(const Point &mouse);
 	/** The current car is about to be destroyed */
 	void forgetCar();
+	/** The mechanic is about to be destroyed or read again, with its cars, parts and decals */
+	void forgetMechanic();
 	/** g_PartInfoBox: name of the hovered part */
 	void drawPartInfo(const std::string &text);
 	void clearPartInfo();

@@ -45,7 +45,7 @@ What the port is for, the decisions it rests on, its phases, and what is left.
 | prepared | PS Vita | VitaSDK + SDL2 | preset only (no VitaSDK here) |
 | prepared | Nintendo Switch (homebrew) | devkitPro / libnx + SDL2 | preset only (no devkitPro here) |
 | prepared | Miyoo Mini / Mini Plus (OnionOS) | Docker, Miyoo toolchain, SDL 1.2 | package; runs under ARMv7 emulation; not tried on a device |
-| optional | a browser | Emscripten + SDL2, Asyncify (presets `web`, `web-node`) | plays in Chrome (also offline) with the data fetched from the CD's cabinet as it is read and the saves kept in the browser; tests pass in Node; how it works: [WEB.md](WEB.md) |
+| optional | a browser | Emscripten + SDL2, Asyncify (presets `web`, `web-node`) | plays in Chrome, Firefox and Safari (offline too after a first visit, checked in Chrome) with the data fetched from the CD's cabinet as it is read and the saves kept in the browser; tests pass in Node; how it works: [WEB.md](WEB.md) |
 
 The game is 640×480 (4:3): integer scaling where it fits, otherwise smooth scaling with black bars.
 The 3D views take only part of the screen (the car view 380×257, the scenes about 500×190), so the
@@ -63,13 +63,13 @@ used; the Miyoo Mini has 128 MB of RAM.
 | 3. Own renderer | the rasteriser's speed, measurements on a weak ARM | pictures without artefacts; measured on ARM | done 2026-10-14 (ARM under emulation) |
 | 4. Controls | mouse, pad and touch profiles, on-screen keyboard, the pause menu on a pad | the whole game can be played with a pad alone and with touch alone | done 2026-10-14 |
 | 5. Ports | PortMaster (and the Steam Deck), Android, Vita, Switch, Miyoo Mini | the game plays through on each device | under way |
-| 6. Releases | CI for every target, GitHub Releases, a web page with guides, itch.io | release 1.0 | the CI makes the packages and a release on a `v*` tag; the web page is in `site/` |
+| 6. Releases | CI for every target, GitHub Releases, a web page with guides, itch.io | release 1.0 | 0.1.0 and 0.1.1 are out (2026-12-23): the CI makes the packages and a release on a `v*` tag; the web page is in `site/` |
 
 What each phase brought:
 
-* **1** — the engine's code with its history in `src/game`, the platform layer on SDL2, own decoders (inflate,
-  TGA, BMP, JPEG), and already the own rasteriser instead of TinyGL. The campaign bot played the same
-  jobs to the same end as in ScummVM (18 jobs, $119,650.33, skill 3).
+* **1** — the engine's code with its history in `src/game`, the platform layer on SDL2, own decoders (inflate
+  after zlib's `puff.c`, TGA, BMP, JPEG), and already the own rasteriser instead of TinyGL. The campaign
+  bot played the same jobs to the same end as in ScummVM (18 jobs, $119,650.33, skill 3).
 * **2** — the game on std and `src/core`; virtual time (`--virtual-time`), which makes every script
   repeatable to the pixel, and `tests/compare_batches.py`; the unit tests; ASan/UBSan, which found two
   bugs; the CD through an own InstallShield 5 reader; the pause menu.
@@ -98,7 +98,7 @@ What each phase brought:
   sound), a real game controller and touch screen.
 * macOS: a universal SDL2 in the CI build, for Intel Macs and older macOS versions.
 * Android, the PS Vita and the Switch: their toolchains (NDK, VitaSDK, devkitPro) are to be installed first.
-* Icons and covers for the packages, and the first release.
+* Icons and covers for the packages.
 
 ## Risks
 

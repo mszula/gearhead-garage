@@ -185,8 +185,8 @@ Surface *CameraTool::takePicture(const Vec3 &clearColour) {
 	// The car over the whole screen with the current camera, the logo in the corner, presented
 	const Rect full(kScreenWidth, kScreenHeight);
 	g_engine->_workShop->_carView.renderScene(full, clearColour);
-	if (r3d)
-		r3d->endFrame(*gfx);
+	if (r3d && !r3d->endFrame(*gfx))
+		return takePicture(clearColour); // (the GPU was lost: once more, in software)
 	if (_logo)
 		gfx->blit(kPageFront, *_logo, 5, 5);
 	gfx->present();

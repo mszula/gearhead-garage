@@ -5,6 +5,11 @@
 # paths (/tmp/tardir/...); the DLL is looked for in <dir>/bin.
 set(GHG_SDL2_ROOT "" CACHE PATH "SDL2 development tree to use without its CMake config")
 
+# SDL_GameControllerHasAxis and SDL_OpenURL came with 2.0.14, the version of Debian 11, where the
+# Linux packages are built. README.md, docs/BUILDING.md, site/index.html and the packages' README.txt
+# name it too.
+set(GHG_SDL2_MINIMUM 2.0.14)
+
 # Emscripten: its SDL2 port, fetched and built by emcc itself on first use
 if(EMSCRIPTEN)
 	add_library(SDL2::SDL2 INTERFACE IMPORTED)
@@ -15,7 +20,7 @@ if(EMSCRIPTEN)
 endif()
 
 if(NOT GHG_SDL2_ROOT)
-	find_package(SDL2 REQUIRED CONFIG)
+	find_package(SDL2 ${GHG_SDL2_MINIMUM} REQUIRED CONFIG)
 	return()
 endif()
 
@@ -24,6 +29,13 @@ find_library(GHG_SDL2_LIBRARY SDL2 PATHS "${GHG_SDL2_ROOT}/lib" NO_DEFAULT_PATH 
 find_library(GHG_SDL2MAIN_LIBRARY SDL2main PATHS "${GHG_SDL2_ROOT}/lib" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
 if(NOT GHG_SDL2_INCLUDE_DIR OR NOT GHG_SDL2_LIBRARY)
 	message(FATAL_ERROR "No SDL2 headers or library in GHG_SDL2_ROOT=${GHG_SDL2_ROOT}")
+endif()
+# (three lines of the header, in this order: the major and the minor version and the patch level)
+file(STRINGS "${GHG_SDL2_INCLUDE_DIR}/SDL_version.h" _ghg_sdl2_version REGEX "^#define SDL_(MAJOR_VERSION|MINOR_VERSION|PATCHLEVEL) ")
+string(REGEX REPLACE "[^0-9;]" "" _ghg_sdl2_version "${_ghg_sdl2_version}")
+string(REPLACE ";" "." _ghg_sdl2_version "${_ghg_sdl2_version}")
+if(_ghg_sdl2_version VERSION_LESS GHG_SDL2_MINIMUM)
+	message(FATAL_ERROR "SDL2 ${_ghg_sdl2_version} in GHG_SDL2_ROOT=${GHG_SDL2_ROOT}: ${GHG_SDL2_MINIMUM} or newer is needed")
 endif()
 
 if(WIN32)
@@ -50,4 +62,4 @@ if(GHG_SDL2MAIN_LIBRARY)
 			INTERFACE_LINK_OPTIONS "$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:-Wl,--undefined=WinMain>")
 	endif()
 endif()
-message(STATUS "SDL2 from ${GHG_SDL2_ROOT}")
+message(STATUS "SDL2 ${_ghg_sdl2_version} from ${GHG_SDL2_ROOT}")

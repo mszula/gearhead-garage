@@ -74,6 +74,11 @@ void CarView::onLUp(const Point &p) {
 		g_engine->_workShop->tool()->onLeftUp(p);
 }
 
+void CarView::onLCancel() {
+	if (g_engine->_workShop->tool())
+		g_engine->_workShop->tool()->onLeftCancel();
+}
+
 void CarView::onLHeld(const Point &p) {
 	if (!_inputDisabled && g_engine->_workShop->tool())
 		g_engine->_workShop->tool()->onLeftHeld(p);
@@ -321,7 +326,8 @@ void CarView::render() {
 	if (!r3d)
 		return;
 	renderScene(_rect, Vec3(0.3f, 0.29f, 0.3f));
-	r3d->endFrame(*gfx);
+	if (!r3d->endFrame(*gfx))
+		return render(); // (the GPU was lost: once more, in software)
 	drawOverlays();
 }
 

@@ -1,0 +1,53 @@
+# A finger drags, a second and a third come down for the pause menu: the drag is given up at the second.
+# The part from the bin is not scrapped, the one in the junkyard not bought; one finger alone still does.
+wait 4500
+putmech 0 @ROOT@/tests/scripts/data/campaign_end.mek
+slotload 0
+wait 2500
+givecar 4
+wait 500
+touchdown 0 50 385
+wait 100
+touchmove 0 100 400
+wait 100
+touchmove 0 440 450
+wait 300
+shot @RUN@/t0_dragged.png
+touchdown 1 300 300
+wait 200
+touchdown 2 350 300
+wait 300
+touchup 0
+touchup 1
+touchup 2
+wait 200
+shot @RUN@/t1_menu.png
+touch -30 200
+wait 500
+shot @RUN@/t2_not_scrapped.png
+device mouse
+click 581 387
+wait 3000
+touchdown 0 283 151
+wait 100
+touchmove 0 295 151
+wait 300
+touchdown 1 200 200
+wait 200
+touchdown 2 250 250
+wait 300
+touchup 0
+touchup 1
+touchup 2
+wait 200
+touch -30 200
+wait 500
+shot @RUN@/t3_not_bought.png
+touchdown 0 283 151
+wait 100
+touchmove 0 295 151
+wait 300
+touchup 0
+wait 500
+shot @RUN@/t4_bought.png
+quit

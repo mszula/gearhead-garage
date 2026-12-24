@@ -284,6 +284,12 @@ void AutoScript::execute(const std::string &line) {
 			out->finalize();
 			delete out;
 		}
+	} else if (cmd == "savedir") {
+		// Test helper: "savedir DIR" makes a folder and saves there from now on. A folder with the name of a
+		// slot's temporary file (mechanic0.mek.tmp) makes the saves of that slot fail, like a full disk
+		std::string dir = substrOf(line, 8);
+		trim(dir);
+		Platform::setSaveDir(dir);
 	} else if (cmd == "slotsave" || cmd == "slotload") {
 		// Test helpers: what the pause menu does for a slot
 		const int slot = atoi(tok.nextToken().c_str());

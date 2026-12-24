@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <algorithm>
 
+#include "core/log.h"
 #include "core/surface.h"
 
 namespace Core {
 
 void Surface::create(int width, int height, const PixelFormat &f) {
+	// The sizes are int16: a larger one would become another size, with fewer pixels than the caller writes
+	if (width != (int16)width || height != (int16)height)
+		error("Surface: %d x %d is too large", width, height);
 	w = (int16)width;
 	h = (int16)height;
 	format = f;

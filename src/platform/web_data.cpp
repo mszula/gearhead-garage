@@ -17,6 +17,8 @@ class ManifestReader {
 public:
 	explicit ManifestReader(const std::vector<std::uint8_t> &data) : _d(data) {}
 	bool ok() const { return _ok; }
+	/** Whether @p count items of @p itemSize bytes can still come: asked before there is room for them */
+	bool has(std::uint32_t count, std::size_t itemSize) const { return _ok && count <= (_d.size() - _p) / itemSize; }
 	std::uint32_t u32() {
 		if (!need(4))
 			return 0;
@@ -145,7 +147,7 @@ WebData *WebData::create(const std::vector<std::uint8_t> &manifest) {
 	const std::uint32_t cabSize = r.u32();
 	r.skip(32); // its SHA-256: the page's loader checks the blocks
 	const std::uint32_t blockSize = r.u32(), blockCount = r.u32();
-	if (!blockSize || blockCount > cabSize / blockSize + 1)
+	if (!blockSize || blockCount > cabSize / blockSize + 1 || !r.has(blockCount, 32))
 		return nullptr;
 	r.skip((std::size_t)blockCount * 32);
 	std::unique_ptr<WebData> d(new WebData());
@@ -176,19 +178,24 @@ WebData *WebData::create(const std::vector<std::uint8_t> &manifest) {
 		std::uint32_t offset = r.u32();
 		f.chunkSize = r.u32();
 		const std::uint32_t chunks = r.u32();
-		if (!r.ok() || f.path.empty() || !f.chunkSize || chunks != (f.size + f.chunkSize - 1) / f.chunkSize)
+		if (!r.ok() || f.path.empty() || !f.chunkSize || chunks != f.size / f.chunkSize + (f.size % f.chunkSize ? 1 : 0) ||
+		    !r.has(chunks, 2))
 			return nullptr;
 		f.chunkOffsets.resize(chunks);
 		f.chunkLengths.resize(chunks);
 		for (std::uint32_t i = 0; i < chunks; i++) {
 			f.chunkOffsets[i] = offset;
 			f.chunkLengths[i] = r.u16();
-			offset += 2 + f.chunkLengths[i];
+			const std::uint32_t length = 2 + f.chunkLengths[i];
+			if (offset > cabSize || length > cabSize - offset)
+				return nullptr;
+			offset += length;
 		}
-		if (offset > cabSize)
-			return nullptr;
 		f.unpacked.resize(chunks);
-		f.overlays.resize(r.u32());
+		const std::uint32_t overlays = r.u32();
+		if (!r.has(overlays, 8))
+			return nullptr;
+		f.overlays.resize(overlays);
 		for (Overlay &o : f.overlays) {
 			o.offset = r.u32();
 			const std::uint32_t length = r.u32();
@@ -248,6 +255,8 @@ const std::vector<std::uint8_t> *WebData::chunk(File &f, std::uint32_t index) {
 	if (!_reader || !_reader(f.chunkOffsets[index], length, raw.data()) || Core::readLE16(raw.data()) != f.chunkLengths[index])
 		return nullptr;
 	std::size_t size = std::min<std::uint32_t>(f.chunkSize, f.size - index * f.chunkSize);
+	if (!Formats::canInflateTo(f.chunkLengths[index], size))
+		return nullptr;
 	out.resize(size);
 	if (!Formats::inflateRawFlushed(out.data(), &size, raw.data() + 2, f.chunkLengths[index]) || size != out.size()) {
 		out.clear();

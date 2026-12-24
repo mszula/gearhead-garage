@@ -1,5 +1,5 @@
 # Rendering benchmark (gearhead_carid=4 gearhead_seed=1): the 3D views the game draws most, each one timed
-# by the console's perf for 3 seconds of game time (tests/bench.sh runs it and prints the table)
+# by the console's perf for 3 seconds of game time (tools/bench.sh runs it and prints the table)
 wait 4500
 buypart 101
 buypart 102

@@ -155,6 +155,9 @@ bool openUrl(const char *) {
 void setPageHiddenHandler(const std::function<void()> &) {
 }
 
+void setFullscreenHandler(const std::function<void(bool on)> &) {
+}
+
 void attachConsole() {
 }
 

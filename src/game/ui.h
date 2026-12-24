@@ -27,7 +27,9 @@ enum EventType {
 	kEvHover = 0x10009,
 	kEvKeyDown = 0x20001,
 	kEvKeyUp = 0x20002,
-	kEvRefresh = 0x30001
+	kEvRefresh = 0x30001,
+	/** Not in the original: the left button was taken away (the pause menu opens, a second finger) */
+	kEvLCancel = 0x30002
 };
 
 struct Event {
@@ -58,6 +60,8 @@ public:
 	virtual void onLHeld(const Point &/*p*/) {}
 	virtual void onLDown(const Point &/*p*/) {}
 	virtual void onLUp(const Point &/*p*/) {}
+	/** Instead of onLUp: let go of what the held button does, without doing what its release would */
+	virtual void onLCancel() {}
 	virtual void onRHeld(const Point &/*p*/) {}
 	virtual void onRDown(const Point &/*p*/) {}
 	virtual void onMouseMove(const Point &/*p*/) {}
@@ -144,6 +148,7 @@ public:
 	void onLDown(const Point &p) override;
 	void onLHeld(const Point &p) override;
 	void onLUp(const Point &p) override;
+	void onLCancel() override;
 	void onMouseMove(const Point &p) override;
 
 	int _tag; ///< free for the owner (e.g. the slot index)

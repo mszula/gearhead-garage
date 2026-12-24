@@ -9,6 +9,12 @@ namespace Gearhead {
 
 namespace {
 
+/**
+ * Nothing is replaced in a longer text (the game's have a few hundred characters): the options of a crafted file's
+ * variables can hold the next variable many times over, and the text would grow until the memory is gone
+ */
+const size_t kMaxText = 0x10000;
+
 bool isSpace(char c) {
 	return std::isspace((unsigned char)c) != 0;
 }
@@ -212,7 +218,7 @@ void Comments::replaceAll(std::string &s, const std::string &from, const std::st
 	int pos = 0;
 	for (;;) {
 		pos = find(s, from, pos);
-		if (pos < 0)
+		if (pos < 0 || s.size() > kMaxText)
 			break;
 		s = s.substr(0, pos) + to + s.substr(pos + from.size());
 		pos += (int)to.size();

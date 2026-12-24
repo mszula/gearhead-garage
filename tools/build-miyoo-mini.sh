@@ -3,9 +3,11 @@
 # null platform in build/miyoo-mini-null. Then, when the arm32v7/debian image is present, the unit
 # tests under ARMv7 emulation; GHG_SCRIPTS="name ..." also runs those test scripts there (game data
 # from GHG_DATA or ./data; SDL's dummy drivers, the toolchain's libSDL in build/miyoo-mini/lib).
+# The toolchain image by its digest, the same as in .github/workflows/build.yml.
 set -e
+IMAGE="aemiii91/miyoomini-toolchain@sha256:e5123590ad75d27f0f4c91196e3119a255cad45f3ae15243e29a8e0a2ec50132"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-docker run --rm --platform linux/amd64 -v "$ROOT:/src" aemiii91/miyoomini-toolchain:latest sh -c \
+docker run --rm --platform linux/amd64 -v "$ROOT:/src" "$IMAGE" sh -c \
 	'sh /src/tools/docker/miyoo-mini.sh && mkdir -p /src/build/miyoo-mini/lib &&
 	 cp -L /opt/miyoomini-toolchain/arm-linux-gnueabihf/libc/usr/lib/libSDL-1.2.so.0 /src/build/miyoo-mini/lib/'
 if docker image inspect arm32v7/debian:bullseye-slim >/dev/null 2>&1; then

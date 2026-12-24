@@ -93,7 +93,11 @@ public:
 	/** The pointer of a pad or a finger: moves the drawn pointer, not the system's */
 	void movePointer(const Point &p);
 	void injectButton(int button, bool down);
+	/** The left button comes up, but what it held is given up instead of released (Widget::onLCancel) */
+	void injectLeftCancel();
 	void injectKey(int scanCode, int ascii, bool down);
+	/** Takes the left button away from what it holds now; resetState() has to follow */
+	void cancelLeft();
 	/** Forgets the keys and buttons held (after a modal loop that read them itself, e.g. the pause menu) */
 	void resetState();
 
@@ -107,6 +111,7 @@ private:
 	struct ButtonChange {
 		int button;
 		bool down;
+		bool cancel; ///< left, up: a kEvLCancel instead of a kEvLUp
 	};
 
 	Widget *_root;
@@ -117,6 +122,7 @@ private:
 	Point _mouse, _prevMouse;
 	uint _buttons, _prevButtons;
 	std::vector<ButtonChange> _pending;
+	bool _leftCancelled; ///< the last change of the left button was a cancel
 	bool _keys[256];
 	int _prevKeys[8];  ///< keys reported down last frame (g_Input+0x64)
 	bool _wasd;

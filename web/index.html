@@ -5,10 +5,12 @@
      around the game). A bar shows the engine and the start's data coming in; the game starts when
      both are here, by Play or at once when embedded (the browser allows sound after the first click
      in the game). The game's data comes from data/ next to the page (data1.manifest and the CD's
-     data1.cab: web/data.js fetches what the game reads), or from the ghg-data meta tag below, or
-     from ?data=URL/; without a manifest the game looks for the files GHG_WEB_DATA packed in.
-     ?args=... adds command-line options, e.g. ?args=-CarID%204 starts in the workshop. The saves
-     and the settings stay in the browser (web/saves.js) and can be exported and imported here. -->
+     data1.cab: web/data.js fetches what the game reads), or from the ghg-data meta tag below;
+     without a manifest the game looks for the files GHG_WEB_DATA packed in. The saves and the
+     settings stay in the browser (web/saves.js) and can be exported and imported here.
+     On localhost ?data=URL/ takes the data from elsewhere and ?args=... adds any command-line
+     options, e.g. ?args=-CarID%204 starts in the workshop; a published page takes only the few
+     options that a link to it may set (allowed() below). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -33,27 +35,29 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <!-- Where data1.manifest and data1.cab are, relative to the page or a whole URL (tools/package.sh
-     writes GHG_WEB_DATA_URL here; ?data= overrides it) -->
+     writes GHG_WEB_DATA_URL here) -->
 <meta name="ghg-data" content="data/">
+<!-- The page's other files. tools/package.sh gives each the SHA-256 of its contents as ?v=, so that
+     this page never runs with those of another version (load() below), and names the version -->
+<meta name="ghg-files" content="gearhead-garage.wasm gearhead-garage.js data.js saves.js">
+<meta name="ghg-version" content="">
 <!-- The engine's size in bytes, for the bar when the server compresses it (tools/package.sh) -->
 <meta name="ghg-engine" content="">
 <script>
+const meta = name => document.querySelector(`meta[name="${name}"]`).content;
+const params = new URLSearchParams(location.search);
+// This machine's own copy of the page, where the address may set anything
+const development = /^(.+\.)?localhost$|^127\.0\.0\.1$|^\[::1\]$/.test(location.hostname);
+const dataUrl = development && params.get('data') || meta('ghg-data') || 'data/';
+// The page's files: name -> address
+const files = new Map(meta('ghg-files').split(' ').map(file => [file.split('?')[0], file]));
 // The data's manifest and the engine are asked for at once, before the page's other files (on a slow
-// line every round trip counts); the page's script below reads them as they arrive
-const early = (() => {
-	const data = new URLSearchParams(location.search).get('data') || document.querySelector('meta[name="ghg-data"]').content || 'data/';
-	const go = (url, options) => fetch(url, options).catch(e => e);
-	// One that failed is asked for again, twice, a moment apart: a browser can drop a request made while
-	// the page loads (Chrome with DevTools open did), and the start screen would say Try Again
-	const ask = (url, options) => go(url, options).then(async res => {
-		for (let i = 1; i <= 2 && res instanceof Error; i++) {
-			await new Promise(resolve => setTimeout(resolve, 400 * i));
-			res = await go(url, options);
-		}
-		return res;
-	});
-	return { manifest: ask(data + 'data1.manifest', { priority: 'high' }), engine: ask('gearhead-garage.wasm') };
-})();
+// line every round trip counts); the page's script below reads them as they arrive (download())
+const ask = (url, options) => fetch(url, options).catch(e => e);
+const early = {
+	manifest: ask(dataUrl + 'data1.manifest', { priority: 'high' }),
+	engine: ask(files.get('gearhead-garage.wasm')),
+};
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -166,6 +170,8 @@ body { overflow: hidden; }
 
 .status { min-height: 1.5em; max-width: 30rem; margin: 0; color: var(--steel-300); font-size: .95rem; }
 .status.is-error { color: var(--no); }
+.link { font: 600 1rem/1 var(--label); color: #e6e6e6; background: none; border: 0; padding: 0; text-decoration: underline;
+	text-underline-offset: 3px; cursor: pointer; }
 .saves { display: flex; gap: 1rem; font: 600 1rem/1 var(--label); color: var(--steel-300); }
 .saves button { font: inherit; color: #e6e6e6; background: none; border: 0; padding: 0; text-decoration: underline;
 	text-underline-offset: 3px; cursor: pointer; }
@@ -182,6 +188,14 @@ body { overflow: hidden; }
 	background: linear-gradient(180deg, #d4a640, #a07620); border: 2px solid var(--ochre-rim);
 	pointer-events: none;
 }
+/* What the player must know about the saves, in the game too */
+.note {
+	position: fixed; top: 12px; left: 12px; max-width: min(27rem, calc(100vw - 24px)); padding: .6rem .8rem;
+	display: grid; gap: .5rem; font-size: .95rem; line-height: 1.35;
+	color: #efece6; background: var(--steel-800); border: 2px solid; border-color: #4c4c4c #0c0c0c #0c0c0c #4c4c4c;
+}
+.note p { margin: 0; }
+.note div { display: flex; gap: 1.2rem; }
 @media (prefers-reduced-motion: reduce) { .gauge__fill { transition: none; } }
 </style>
 </head>
@@ -206,26 +220,31 @@ body { overflow: hidden; }
 		</ul>
 		<button class="plate" id="play" type="button">Play <span class="plate__chev" aria-hidden="true">›</span></button>
 		<p class="status" id="status" role="status"></p>
+		<button class="link" id="other" type="button" hidden></button>
 		<div class="saves">Saves: <button id="export" type="button" disabled>export</button> <button id="import" type="button" disabled>import</button></div>
 		<input id="import-files" type="file" accept=".zip,.mek" multiple hidden>
 		<p class="home"><a id="home" href="../">About the game</a></p>
 	</div>
 </div>
 <div id="wait" hidden>Loading…</div>
+<div class="note" id="note" role="alert" hidden>
+	<p id="note-text"></p>
+	<div><button class="link" id="note-export" type="button">Export the saves</button> <button class="link" id="note-close" type="button">Close</button></div>
+</div>
 <script>
 const canvas = document.getElementById('canvas');
 const start = document.getElementById('start');
 const play = document.getElementById('play');
 const status = document.getElementById('status');
+const other = document.getElementById('other');
 const wait = document.getElementById('wait');
+const note = document.getElementById('note');
 const gauge = document.getElementById('gauge');
 const exportButton = document.getElementById('export');
 const importButton = document.getElementById('import');
 const importFiles = document.getElementById('import-files');
-const params = new URLSearchParams(location.search);
-const args = (params.get('args') || '').split(' ').filter(Boolean);
-const dataUrl = params.get('data') || document.querySelector('meta[name="ghg-data"]').content || 'data/';
-const engineSize = Number(document.querySelector('meta[name="ghg-engine"]').content) || 0;
+const args = allowed((params.get('args') || '').split(' ').filter(Boolean));
+const engineSize = Number(meta('ghg-engine')) || 0;
 // In the home page's Workshop view: its click started the game, which starts as soon as it is here
 const embedded = params.has('embed') && window.parent !== window;
 document.documentElement.classList.toggle('embed', embedded);
@@ -234,15 +253,15 @@ const mb = n => (n / 1048576).toFixed(1);
 if (!/\/play\/(index\.html)?$/.test(location.pathname))
 	document.getElementById('home').href = 'https://gearhead.dx9.eu/';
 let runtimeReady = false, dataReady = false, manifest = null, waitTimer = 0, saves = null, playing = false;
-let stopped = false, fullscreen = false, frozen = false, wanted = embedded;
+let stopped = false, starting = false, fullscreen = false, frozen = false, wanted = embedded;
+let onPlay = null; // what the start screen's button does instead of starting the game
 // What the start downloads: the data's manifest, the engine and the data the game reads first; until
 // their sizes come (the answers' lengths, the manifest) guesses stand in: the engine 2.2 MB, the
 // manifest 0.2 MB and the newest data's start 6.0 MB
 const engine = { done: 0, total: 0, here: false }, index = { done: 0, total: 0 };
 const guess = { engine: 2.3e6, index: 2e5, start: 6.3e6 };
 let shown = 0; // the bar's share, which never goes back
-// The data loader and the saves (data.js, saves.js: after this script, so as not to hold the bar)
-const libraries = new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+const troubles = new Set(); // what does not come at the moment, for want of a connection or a server
 
 // The page's IndexedDB transactions still open (the saves, the blocks of data being kept), which a
 // page going into the back-forward cache aborts (see pagehide below)
@@ -264,21 +283,77 @@ function tellHome(state) {
 		parent.postMessage({ ghg: state }, location.origin);
 }
 
-/** The start screen with @p message instead of the bar (the first reason stays) */
+/**
+ * The options of ?args= the game gets. A published page takes only what its home page and a report of
+ * a problem need: the mechanic to go on with and the log. The rest of the command line is for
+ * development: a script writes files, so with it a link could replace the saves of whoever follows it.
+ */
+function allowed(args) {
+	if (development)
+		return args;
+	const values = new Map([['--load', /^\d$/], ['-d', /^\d+$/], ['--debuglevel', /^\d+$/], ['--debugflags', /^[\w,]+$/]]);
+	const taken = [];
+	for (let i = 0; i < args.length; i++) {
+		if (values.has(args[i]) && values.get(args[i]).test(args[i + 1] || ''))
+			taken.push(args[i], args[++i]);
+		else
+			console.warn('Not an option a link may set:', args[i]);
+	}
+	return taken;
+}
+
+/**
+ * The start screen with a line instead of the bar: @p title, @p text, the button @p button that does
+ * @p action, and maybe a second way on, @p second = [text, action]
+ */
+function say(title, text, { error = false, button = 'Try Again', action = () => location.reload(), second = null } = {}) {
+	start.hidden = false;
+	start.classList.add('is-message');
+	document.getElementById('title').textContent = title;
+	status.textContent = text;
+	status.classList.toggle('is-error', error);
+	play.disabled = false;
+	play.firstChild.textContent = button + ' ';
+	onPlay = action;
+	other.hidden = !second;
+	if (second) {
+		other.textContent = second[0];
+		other.onclick = second[1];
+	}
+}
+
+/** Back from say() to the bar */
+function unsay() {
+	start.classList.remove('is-message');
+	document.getElementById('title').textContent = 'Opening the garage';
+	status.textContent = '';
+	status.classList.remove('is-error');
+	other.hidden = true;
+	onPlay = null;
+}
+
+/** The start screen with @p message instead of the bar, for good (the first reason stays) */
 function stop(message) {
 	if (stopped)
 		return;
 	stopped = true;
 	playing = false;
-	start.hidden = false;
-	start.classList.add('is-message');
-	document.getElementById('title').textContent = 'The garage could not open';
-	status.textContent = message;
-	status.classList.add('is-error');
-	play.disabled = false;
-	play.firstChild.textContent = 'Try Again ';
-	play.onclick = () => location.reload();
+	say('The garage could not open', message, { error: true });
 	tellHome('error');
+}
+
+/** @p what does not come (@p on), or comes again: the bar or the game waits, and tells so */
+function trouble(what, on) {
+	if (on === troubles.has(what))
+		return;
+	if (on)
+		troubles.add(what);
+	else
+		troubles.delete(what);
+	wait.textContent = troubles.size ? 'No connection. Trying again…' : 'Loading…';
+	if (!stopped && !start.classList.contains('is-message'))
+		status.textContent = troubles.size ? 'The game goes on loading by itself when the connection is back. What has come is kept.' : '';
+	progress();
 }
 
 /** Everything the game needs to start: the engine, the saves, and the data it reads first */
@@ -291,7 +366,7 @@ function loaded() {
  * those of blocks still arriving); starts the game once it is all here if asked
  */
 function progress() {
-	if (stopped || playing)
+	if (stopped || playing || onPlay)
 		return;
 	const data = Module.ghgData;
 	const dataTotal = data ? data.startTotal : dataReady ? 0 : guess.start;
@@ -310,7 +385,7 @@ function progress() {
 	document.getElementById('step-saves').classList.toggle('is-done', runtimeReady);
 	const phase = document.getElementById('phase');
 	if (loaded()) {
-		keepForOffline();
+		settle();
 		phase.textContent = wanted ? 'Starting the game' : 'Ready';
 		play.disabled = false;
 		play.firstChild.textContent = 'Play ';
@@ -322,7 +397,7 @@ function progress() {
 		// (the engine and the data come at once, the engine often last: it shares the line with the data's
 		// blocks; the both of them short enough for one line on a phone)
 		const engineComing = !engine.here, dataComing = data && data.startDone < dataTotal || !dataReady;
-		phase.textContent = !done ? 'Connecting' : engineComing && dataComing ? 'Loading the engine and the data' :
+		phase.textContent = troubles.size ? 'No connection, trying again' : !done ? 'Connecting' : engineComing && dataComing ? 'Loading the engine and the data' :
 			engineComing ? 'Loading the engine' : dataComing ? 'Loading the game data' : 'Opening the saves';
 	}
 }
@@ -335,24 +410,34 @@ var Module = {
 	setStatus: text => { if (text && !manifest && !/^Running/.test(text)) status.textContent = text; },
 	onRuntimeInitialized: async () => {
 		await libraries;
-		saves = new GhgSaves(Module.FS);
-		await saves.mount();
+		saves = new GhgSaves(Module.FS, {
+			onTrouble: error => {
+				if (error)
+					tell('The browser did not keep the saves' + (error.name === 'QuotaExceededError' ? ': its storage is full' : '') +
+						'. They are here until this page is closed: export them now to have them.', true);
+				else
+					note.hidden = true;
+			},
+			onCopy: ({ name, file }) => {
+				if (name)
+					tell(`${name} was saved in another tab too. Both are kept: ` + (/^mechanic\d\./.test(file) ?
+						'at the next start this one has a row of its own on the sign-in sheet.' :
+						`the sign-in sheet is full, so at the next start this one is only in the exported saves, as ${file}.`));
+			},
+		});
 		Module.ghgFilesChanged = () => saves.soon();
+		if (!await saves.mount())
+			await unread();
 		exportButton.disabled = importButton.disabled = false;
 		runtimeReady = true;
 		progress();
 	},
 	// The game ended (the sign-in screen's Exit): its saves are written back, and it starts again from here
 	ghgExit: async () => {
-		playing = false;
+		playing = saves.playing = false;
 		await saves.sync();
-		start.hidden = false;
-		start.classList.add('is-message');
-		document.getElementById('title').textContent = 'See you in the garage';
-		play.disabled = false;
-		play.firstChild.textContent = 'Play Again ';
-		play.onclick = () => location.reload();
-		status.textContent = '';
+		saves.disown();
+		say('See you in the garage', '', { button: 'Play Again' });
 		tellHome('ended');
 	},
 	// The game's own error message (Platform::showError)
@@ -360,49 +445,179 @@ var Module = {
 	onAbort: what => stop('The game stopped: ' + what),
 };
 
-/**
- * The bytes of the answer @p asked (a promise of it) with @p counter.done and .total kept as they
- * arrive (the total: @p size, else the answer's length unless compressed, whose length is not the
- * file's); null with the answer when it is not one
- */
-async function download(asked, counter, size) {
-	const res = await asked;
-	if (res instanceof Error)
-		throw res;
-	if (!res.ok)
-		return { res, bytes: null };
-	counter.total = size || (res.headers.get('Content-Encoding') ? 0 : Number(res.headers.get('Content-Length')) || 0);
-	progress();
-	let bytes;
-	if (res.body && res.body.getReader) {
-		const reader = res.body.getReader(), parts = [];
-		for (;;) {
-			const { done, value } = await reader.read();
-			if (done)
-				break;
-			parts.push(value);
-			counter.done += value.length;
-			progress();
-		}
-		bytes = new Uint8Array(counter.done);
-		let at = 0;
-		for (const p of parts) {
-			bytes.set(p, at);
-			at += p.length;
-		}
-	} else {
-		bytes = new Uint8Array(await res.arrayBuffer());
-		counter.done = bytes.length;
-	}
-	counter.total = counter.done;
-	return { res, bytes };
+/** A line about the saves over the page and the game, with their export if @p rescue */
+function tell(text, rescue = false) {
+	document.getElementById('note-text').textContent = text;
+	document.getElementById('note-export').hidden = !rescue;
+	note.hidden = false;
 }
+
+/**
+ * The kept saves cannot be read: the player chooses to try again, or to play without them. Ends when
+ * they were read after all or the player plays on (what is saved then goes beside them, if anywhere).
+ */
+async function unread() {
+	while (!stopped) {
+		const again = await new Promise(resolve => say('Your saves could not be read',
+			'The browser did not open its storage. Nothing is lost by that: close other tabs with the game and try again. ' +
+			'A game played without them may not be kept.',
+			{ error: true, action: () => resolve(true), second: ['Play without the saves', () => resolve(false)] }));
+		unsay();
+		if (!again)
+			wanted = true;
+		// (from here on a failure is news again: the player is told that what he plays is not kept)
+		saves.blind = !again && !!saves.error;
+		if (saves.blind)
+			saves.error = null;
+		if (!again || await saves.sync())
+			return;
+	}
+}
+
+/** Waits before the next try after @p failures: longer each time, or until the connection is back */
+function pause(failures) {
+	return new Promise(resolve => {
+		const go = () => {
+			clearTimeout(timer);
+			window.removeEventListener('online', go);
+			resolve();
+		};
+		const timer = setTimeout(go, Math.min(500 * 2 ** failures, 10000));
+		window.addEventListener('online', go);
+	});
+}
+
+/** What @p promise gives, or an error after 30 s: a line can be dead without saying so */
+function answer(promise) {
+	let timer;
+	const dead = new Promise((resolve, reject) => { timer = setTimeout(() => reject(new Error('no answer')), 30000); });
+	return Promise.race([promise, dead]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * The bytes at @p url with @p counter.done and .total kept as they arrive (the total: @p size, else
+ * the answer's length unless compressed, whose length is not the file's); null with the answer when
+ * the server has none. While the line or the server is down it is asked for again and again. @p asked:
+ * a promise of the answer when it was asked for already (ask()).
+ */
+async function download(url, counter, { asked = null, size = 0, options = {} } = {}) {
+	for (let failures = 0; ; failures++) {
+		try {
+			const res = await answer(asked || ask(url, options));
+			if (res instanceof Error)
+				throw res;
+			if (res.status >= 500)
+				throw new Error('HTTP ' + res.status);
+			if (!res.ok)
+				return { res, bytes: null };
+			counter.total = size || (res.headers.get('Content-Encoding') ? 0 : Number(res.headers.get('Content-Length')) || 0);
+			progress();
+			let bytes;
+			if (res.body && res.body.getReader) {
+				const reader = res.body.getReader(), parts = [];
+				for (;;) {
+					const { done, value } = await answer(reader.read());
+					if (done)
+						break;
+					trouble(url, false);
+					parts.push(value);
+					counter.done += value.length;
+					progress();
+				}
+				bytes = new Uint8Array(counter.done);
+				let at = 0;
+				for (const p of parts) {
+					bytes.set(p, at);
+					at += p.length;
+				}
+			} else {
+				bytes = new Uint8Array(await res.arrayBuffer());
+				counter.done = bytes.length;
+			}
+			counter.total = counter.done;
+			trouble(url, false);
+			return { res, bytes };
+		} catch (e) {
+			console.warn(`${url} did not come:`, e);
+			asked = null;
+			counter.done = 0;
+			if (failures)
+				trouble(url, true);
+			await pause(failures);
+		}
+	}
+}
+
+/**
+ * The page's file @p name, checked to be this version's: right after a new version was published, a
+ * browser or a server between can still have an answer of the old one, and an engine whose two files
+ * are not of one build does not run (or hangs the tab)
+ */
+async function load(name, counter = { done: 0, total: 0 }, how = {}) {
+	const url = files.get(name), version = new URLSearchParams(url.split('?')[1]).get('v');
+	for (let failures = 0; ; failures++) {
+		const { res, bytes } = await download(url, counter, how);
+		if (!bytes)
+			throw new Error(`${name}: HTTP ${res.status}`);
+		if (!version || !window.crypto || !crypto.subtle)
+			return bytes;
+		const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+		if (Array.from(digest, x => x.toString(16).padStart(2, '0')).join('') === version)
+			return bytes;
+		counter.done = 0;
+		await renew();
+		if (failures === 4)
+			throw new Error('a new version of the page is being published. Try again in a few minutes');
+		await pause(failures);
+		how = { size: how.size, options: { cache: 'reload' } };
+	}
+}
+
+/** Loads the page again when the server has another version of it by now (once for each version) */
+async function renew() {
+	const version = meta('ghg-version');
+	const page = await fetch('./', { cache: 'no-cache' }).then(res => res.ok ? res.text() : '', () => '');
+	if (!page || page.includes(`content="${version}"`))
+		return;
+	try {
+		if (sessionStorage.getItem('ghg-renewed') === version)
+			return;
+		sessionStorage.setItem('ghg-renewed', version);
+	} catch (e) {
+		return; // (no storage: it could not tell the second time from the first)
+	}
+	location.reload();
+	await new Promise(() => {});
+}
+
+/** Runs the page's script @p name from its checked @p bytes */
+function run(name, bytes) {
+	return new Promise((resolve, reject) => {
+		const script = document.createElement('script');
+		script.src = URL.createObjectURL(new Blob([bytes, `\n//# sourceURL=${new URL(name, location.href)}\n`], { type: 'text/javascript' }));
+		script.onload = () => {
+			URL.revokeObjectURL(script.src);
+			resolve();
+		};
+		script.onerror = () => reject(new Error(name + ' did not run'));
+		document.body.appendChild(script);
+	});
+}
+
+// The data loader and the saves
+const scripts = new Map(); // name -> bytes, also for keepForOffline()
+const library = async name => {
+	scripts.set(name, await load(name));
+	await run(name, scripts.get(name));
+};
+const libraries = Promise.all([library('data.js'), library('saves.js')]);
+libraries.catch(e => stop('The page could not be loaded: ' + e.message));
 
 // The game's data: the manifest first (the bar learns the start's size from it), then the start's
 // blocks while the bar moves
 (async () => {
 	try {
-		const { res, bytes } = await download(early.manifest, index);
+		const { res, bytes } = await download(dataUrl + 'data1.manifest', index, { asked: early.manifest });
 		if (bytes) {
 			manifest = bytes.buffer;
 			await libraries;
@@ -415,7 +630,12 @@ async function download(asked, counter, size) {
 					else
 						wait.hidden = true;
 				},
-				onError: message => stop('The game data could not be loaded: ' + message),
+				onTrouble: on => trouble('data', on),
+				// (in the game only a block it waits for ends it: it may never need another of the start's)
+				onError: (message, inGame) => {
+					if (inGame || !playing)
+						stop('The game data could not be loaded: ' + message);
+				},
 			});
 			await Module.ghgData.open();
 			Module.ghgData.begin();
@@ -437,15 +657,13 @@ async function download(asked, counter, size) {
 // got) and handed to its loader, which then starts at once
 (async () => {
 	try {
-		const { res, bytes } = await download(early.engine, engine, engineSize);
-		if (!bytes)
-			throw new Error('HTTP ' + res.status);
+		const [wasm, script] = await Promise.all([
+			load('gearhead-garage.wasm', engine, { asked: early.engine, size: engineSize }), load('gearhead-garage.js')]);
 		engine.here = true;
-		engine.bytes = Module.wasmBinary = bytes;
-		const script = document.createElement('script');
-		script.src = 'gearhead-garage.js';
-		script.onerror = () => stop('The engine could not be loaded.');
-		document.body.appendChild(script);
+		scripts.set('gearhead-garage.wasm', wasm);
+		scripts.set('gearhead-garage.js', script);
+		Module.wasmBinary = wasm;
+		await run('gearhead-garage.js', script);
 		progress();
 	} catch (e) {
 		stop('The engine could not be loaded: ' + e.message);
@@ -490,6 +708,8 @@ document.addEventListener('visibilitychange', () => {
 	if (document.visibilityState === 'hidden')
 		hidden();
 });
+// (left for another address or loaded again: the events above come too late then for the write to end)
+window.addEventListener('beforeunload', hidden);
 // Left for another page, Safari keeps this one in its back-forward cache, frozen when the next page
 // comes, a moment after pagehide (and after a visibilitychange it sends later than other browsers): a
 // transaction open there would hold IndexedDB, and the game's next page would wait for its saves
@@ -514,17 +734,24 @@ window.addEventListener('pagehide', e => {
 	}
 	transactions.clear();
 });
-window.addEventListener('pageshow', e => {
+window.addEventListener('pageshow', async e => {
 	if (!e.persisted)
 		return;
 	frozen = false;
 	if (Module.ghgData)
 		Module.ghgData.held = false;
-	if (saves)
-		saves.release();
+	if (!saves)
+		return;
+	const kept = await saves.release();
+	// Another page of the game plays by now or did meanwhile: this one starts over, from the saves of
+	// both (its own are written: its game must not save the old mechanic once more on the way out)
+	if (playing && kept && (!await saves.own() || saves.behind)) {
+		frozen = true;
+		location.reload();
+	}
 });
 
-exportButton.addEventListener('click', () => {
+function exportSaves() {
 	const zip = saves.exportZip();
 	if (!zip) {
 		status.textContent = 'There are no saves yet.';
@@ -535,12 +762,21 @@ exportButton.addEventListener('click', () => {
 	a.download = 'gearhead-garage-saves.zip';
 	a.click();
 	setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+exportButton.addEventListener('click', exportSaves);
+document.getElementById('note-export').addEventListener('click', exportSaves);
+document.getElementById('note-close').addEventListener('click', () => {
+	note.hidden = true;
+	if (playing)
+		canvas.focus();
 });
 importButton.addEventListener('click', () => importFiles.click());
 importFiles.addEventListener('change', async () => {
 	try {
 		const n = await saves.import(importFiles.files);
-		status.textContent = n ? `Imported ${n} file${n > 1 ? 's' : ''}.` : 'Nothing was imported (mechanicN.mek files or a zip of them).';
+		status.textContent = !n ? 'Nothing was imported (mechanicN.mek files or a zip of them).' :
+			saves.error ? 'The browser could not keep what was imported: it is gone when this page is closed.' :
+			`Imported ${n} file${n > 1 ? 's' : ''}.`;
 	} catch (e) {
 		status.textContent = 'The saves could not be imported: ' + e.message;
 	}
@@ -552,41 +788,76 @@ if ('serviceWorker' in navigator)
 	navigator.serviceWorker.register('sw.js').catch(() => {});
 
 /**
- * What a start needs without a network, put into the service worker's cache under its keys (the
- * address without the query) once it is all here: on the first visit the page, the engine and the
- * data's manifest came before the worker was there, and it keeps only what passes through it. The
- * engine and the manifest are the bytes this page got; the page's small files are fetched again.
- * Entries the worker keeps already stay as they are (it renews them whenever it fetches them).
+ * What a start needs without a network, put into a cache of this version's own (sw.js answers from it)
+ * once it is all here: the files and the data's manifest are the bytes this page got, so they belong
+ * together. The page itself comes last: only a whole version has it. Then the earlier ones go.
  */
-let kept = false;
 async function keepForOffline() {
-	if (kept || !('serviceWorker' in navigator) || !window.caches)
+	if (!('serviceWorker' in navigator) || !window.caches)
 		return;
-	kept = true;
-	const key = path => {
-		const url = new URL(path, location.href);
-		return url.origin + url.pathname;
-	};
+	const version = meta('ghg-version'), name = 'gearhead-garage-' + (version || 'development');
+	const address = path => new URL(path, location.href).href;
+	const type = path => /\.wasm/.test(path) ? 'application/wasm' : /\.js/.test(path) ? 'text/javascript' : 'application/octet-stream';
 	try {
-		const cache = await caches.open('gearhead-garage');
-		const put = async (path, bytes, type) => {
-			if (bytes && !await cache.match(key(path)))
-				await cache.put(key(path), new Response(bytes, { headers: { 'Content-Type': type } }));
-		};
-		await put('gearhead-garage.wasm', engine.bytes, 'application/wasm');
-		await put(dataUrl + 'data1.manifest', manifest, 'application/octet-stream');
-		for (const file of ['./', 'data.js', 'saves.js', 'gearhead-garage.js'])
-			if (!await cache.match(key(file)))
-				await cache.add(file);
+		const cache = await caches.open(name);
+		const put = (path, bytes, as = type(path)) => cache.put(address(path), new Response(bytes, { headers: { 'Content-Type': as } }));
+		for (const [file, bytes] of scripts)
+			if (!version || !await cache.match(address(files.get(file))))
+				await put(files.get(file), bytes);
+		// (the data can change without the page: its manifest is always the last one played from)
+		if (manifest)
+			await put(dataUrl + 'data1.manifest', manifest);
+		if (!version || !await cache.match(address('./'))) {
+			// (asked anew: the browser may still have the page before the last update)
+			const page = await fetch('./', { cache: 'no-cache' }).then(res => res.ok ? res.text() : '');
+			if (!page.includes(`<meta name="ghg-version" content="${version}">`))
+				return;
+			await put('./', page, 'text/html; charset=utf-8');
+		}
+		for (const earlier of await caches.keys())
+			if (earlier.startsWith('gearhead-garage') && earlier !== name)
+				await caches.delete(earlier);
 	} catch (e) {
-		// no cache (a private window): the game needs the network every time
+		// no cache (a private window) or no room: the game needs the network, or has the version before
+	} finally {
+		scripts.clear();
 	}
 }
 
-/** Starts the game (once) */
-function begin() {
-	if (playing || stopped)
+/** Once the start is all here: an earlier version's data makes room, and the game can start offline */
+let settled = false;
+async function settle() {
+	if (settled)
 		return;
+	settled = true;
+	if (Module.ghgData)
+		await Module.ghgData.forgetOthers();
+	await keepForOffline();
+}
+
+/**
+ * Starts the game (once), unless another tab has it open: two would each save over what the other
+ * plays. @p anyway: the player wants it all the same (the saves survive it, see web/saves.js)
+ */
+async function begin(anyway = false) {
+	if (playing || stopped || starting)
+		return;
+	starting = true;
+	play.disabled = true;
+	const mine = anyway || await saves.own();
+	// What another tab saved since this page read them
+	if (mine && !saves.blind)
+		await saves.sync();
+	starting = false;
+	if (stopped)
+		return;
+	if (!mine) {
+		say('The garage is open already', 'Another tab or window of this browser has the game open. Go on there, or close it and try again.',
+			{ action: () => begin(), second: ['Play here all the same', () => begin(true)] });
+		tellHome('error');
+		return;
+	}
+	unsay();
 	let options = args;
 	if (manifest) {
 		Module.FS.mkdir('/web');
@@ -596,7 +867,7 @@ function begin() {
 			navigator.storage.persist();
 	}
 	start.hidden = true;
-	playing = true;
+	playing = saves.playing = true;
 	canvas.focus();
 	tellHome('playing');
 	Module.callMain(options);
@@ -604,8 +875,10 @@ function begin() {
 
 // Play before it is all here starts the game when it is
 play.addEventListener('click', () => {
-	if (play.onclick)
+	if (onPlay) {
+		onPlay();
 		return;
+	}
 	wanted = true;
 	if (loaded()) {
 		begin();
@@ -618,8 +891,5 @@ play.addEventListener('click', () => {
 tellHome('loading');
 progress();
 </script>
-<!-- After the page's script, so that its bar moves while these load (it waits for them: libraries) -->
-<script src="data.js"></script>
-<script src="saves.js"></script>
 </body>
 </html>

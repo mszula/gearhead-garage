@@ -1,3 +1,5 @@
+# The actions, also those pinned by a commit (and the version in the comment on their line). Dependabot
+# does not follow the jobs' container images and the SDL2 archives of build.yml: change those by hand
 version: 2
 updates:
   - package-ecosystem: github-actions

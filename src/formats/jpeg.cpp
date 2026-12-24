@@ -29,6 +29,7 @@ struct Component {
 	int td = 0, ta = 0;
 	int dcPred = 0;
 	int bw = 0, bh = 0; ///< size in blocks (padded to whole MCUs)
+	bool scanned = false;
 	std::vector<std::uint8_t> plane;
 };
 
@@ -60,7 +61,7 @@ public:
 			switch (marker) {
 			case 0xC0:
 			case 0xC1:
-				if (!readFrame(seg, segLen))
+				if (frame || !readFrame(seg, segLen))
 					return false;
 				frame = true;
 				break;
@@ -117,7 +118,7 @@ private:
 		_h = s[1] << 8 | s[2];
 		_w = s[3] << 8 | s[4];
 		const int nc = s[5];
-		if (_w <= 0 || _h <= 0 || (nc != 1 && nc != 3) || n < 6 + (std::size_t)nc * 3)
+		if (_w <= 0 || _h <= 0 || _w > kMaxImageSize || _h > kMaxImageSize || (nc != 1 && nc != 3) || n < 6 + (std::size_t)nc * 3)
 			return false;
 		_comps.resize(nc);
 		_hmax = _vmax = 1;
@@ -160,6 +161,10 @@ private:
 				return false;
 			std::memcpy(t.values, s + p, total);
 			p += total;
+			// A DC value is the number of bits of a difference
+			for (int i = 0; i < total && tc == 0; i++)
+				if (t.values[i] > 15)
+					return false;
 			// JPEG F.2.2.3: canonical codes by length
 			int code = 0, k = 0;
 			for (int len = 1; len <= 16; len++) {
@@ -259,8 +264,10 @@ private:
 			for (Component &k : _comps)
 				if (k.id == s[1 + i * 2])
 					c = &k;
-			if (!c)
+			// Once each: a small file with many scans would keep the decoder busy for hours
+			if (!c || c->scanned)
 				return false;
+			c->scanned = true;
 			c->td = s[2 + i * 2] >> 4;
 			c->ta = s[2 + i * 2] & 15;
 			if (c->td > 3 || c->ta > 3 || !_huff[0][c->td].defined || !_huff[1][c->ta].defined)
@@ -319,7 +326,8 @@ private:
 		int coef[64] = { 0 };
 		const int t = decode(_huff[0][c.td]);
 		const int diff = t ? extend(receive(t), t) : 0;
-		c.dcPred += diff;
+		// 16 bits like libjpeg's coefficients (damaged data adds up to more)
+		c.dcPred = (std::int16_t)(c.dcPred + diff);
 		coef[0] = c.dcPred * _quant[c.tq][0];
 		for (int k = 1; k < 64;) {
 			const int rs = decode(_huff[1][c.ta]);
@@ -361,7 +369,7 @@ private:
 				double s = 0;
 				for (int v = 0; v < 8; v++)
 					s += _cos[y][v] * tmp[v * 8 + x];
-				const int px = (int)std::floor(s + 128.5);
+				const double px = std::floor(s + 128.5);
 				out[y * stride + x] = (std::uint8_t)(px < 0 ? 0 : (px > 255 ? 255 : px));
 			}
 	}

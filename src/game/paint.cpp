@@ -281,8 +281,8 @@ void DecalEdit::buildCursor() {
 // ---------------------------------------------------------------- SprayCan
 
 SprayCan::SprayCan() : _brush(nullptr), _radius(0), _fill(false), _decal(nullptr), _blocked(false), _cellW(1.0f), _cellH(1.0f),
-	_originX(0.0f), _originY(0.0f), _lastDist(0.0f), _gridValid(false), _spray(nullptr), _bead1(nullptr), _bead2(nullptr), _shakeDown(false),
-	_ghostPart(nullptr) {
+	_originX(0.0f), _originY(0.0f), _lastDist(0.0f), _gridValid(false), _gridCar(nullptr), _spray(nullptr), _bead1(nullptr), _bead2(nullptr),
+	_shakeDown(false), _ghostPart(nullptr) {
 }
 
 SprayCan::~SprayCan() {
@@ -357,6 +357,10 @@ void SprayCan::onHover(const Point &p) {
 }
 
 void SprayCan::onLeftUp(const Point &/*p*/) {
+	_spray->stop();
+}
+
+void SprayCan::onLeftCancel() {
 	_spray->stop();
 }
 
@@ -455,15 +459,19 @@ void SprayCan::buildGrid() {
 }
 
 void SprayCan::updateGrid() {
-	// Rebuilt when the camera turned or zoomed since the last stroke (the target is not compared)
+	// Rebuilt when the camera turned or zoomed since the last stroke (the target is not compared).
+	// The original checks no more than that; another car seen from the same place must rebuild it too:
+	// the triangles are numbers of the old model's meshes and faces, which the new one may not have
 	const CarView &cv = g_engine->_workShop->_carView;
+	const CarInstance *car = g_engine->_mechanic->_car;
 	const bool moved = (cv.angles() - _lastAngles).length() > 0.0001f || fabs((double)(_lastDist - cv.dist())) > 0.001 ||
 	                   (g_engine->fixOriginalBugs() && (cv.target() - _lastTarget).length() > 0.0001f) || !_gridValid;
-	if (moved)
+	if (moved || car != _gridCar)
 		buildGrid();
 	_lastAngles = cv.angles();
 	_lastDist = cv.dist();
 	_lastTarget = cv.target();
+	_gridCar = car;
 }
 
 void SprayCan::paintAt(float x, float y, int radius, const Vec3 &colour) {
@@ -560,8 +568,8 @@ void SprayCan::debugDump() {
 	for (int y = 0; y < kGridSize; y++)
 		for (int x = 0; x < kGridSize; x++)
 			n += _cells[y][x].size();
-	dumpLine("dump spray: %d triangles, origin (%.1f %.1f) cell %.1f x %.1f, %d cell entries, valid %d", (int)_tris.size(), _originX,
-	      _originY, _cellW, _cellH, n, _gridValid);
+	dumpLine("dump spray: %d triangles, origin (%.1f %.1f) cell %.1f x %.1f, %d cell entries, valid %d%s", (int)_tris.size(), _originX,
+	      _originY, _cellW, _cellH, n, _gridValid, _spray->isPlaying() ? ", the can sounds" : "");
 	for (uint i = 0; i < _tris.size() && i < 5; i++)
 		dumpLine("dump spray tri %d: (%.1f %.1f) (%.1f %.1f) (%.1f %.1f) area %.1f", i, _tris[i].x[0], _tris[i].y[0], _tris[i].x[1],
 		      _tris[i].y[1], _tris[i].x[2], _tris[i].y[2], _tris[i].area2);
@@ -898,6 +906,11 @@ void DecalBrowser::openBrowser() {
 		g_engine->_fonts[kFontStandard].drawText(*g_engine->_gfx,
 		    "You don't have any Decals! Go to the Decals section of the Catalog to purchase some.", _list.rect(), kAlignCenter,
 		    kAlignCenter, kKeyDefault, kPageFront);
+}
+
+void DecalBrowser::forgetDecals() {
+	_edit.setDecal(nullptr);
+	_list.setOwned(nullptr);
 }
 
 void DecalBrowser::showChooser() {

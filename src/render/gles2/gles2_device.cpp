@@ -407,7 +407,9 @@ public:
 	int w, h;
 	Functions gl;
 	Api api = kApiES2;
-	std::string error, info, note;
+	std::string error, info;
+	std::string aaNote, filterNote, lightingNote; ///< what the GL cannot do of each option
+	bool webgl = false;
 	GLuint fbo = 0, colourRb = 0, depthRb = 0, vbo = 0, vao = 0;
 	GLuint programs[4] = {}; ///< bit 0 textured, bit 1 quantised
 	bool frame565 = false;   ///< an RGB565 frame (else RGBA8, converted when read)
@@ -841,7 +843,7 @@ bool GLES2Device::Impl::init(void *(*getProc)(const char *), Api a) {
 	gl.FramebufferRenderbuffer(FRAMEBUFFER, DEPTH_ATTACHMENT, RENDERBUFFER, depthRb);
 	// A browser the other way round: WebGL reads RGBA8 straight and RGB565 slowly (Chrome on ANGLE
 	// converts it pixel by pixel: 4-6 ms a view against 1-1.7 ms on an M1, docs/WEB.md)
-	const bool webgl = std::strstr(versionString, "WebGL") != nullptr;
+	webgl = std::strstr(versionString, "WebGL") != nullptr;
 	const GLenum formats[2] = { webgl ? RGBA8 : RGB565, webgl ? RGB565 : RGBA8 };
 	bool complete = false;
 	for (int i = 0; i < 2 && !complete; i++) {
@@ -883,7 +885,7 @@ bool GLES2Device::Impl::init(void *(*getProc)(const char *), Api a) {
 				aa = kAAMultisample;
 			} else {
 				dropTargets();
-				note = "4x MSAA: " + (es && hasExt("GL_EXT_multisampled_render_to_texture") ? why : why2) + "; 2x2 supersampling instead";
+				aaNote = "4x MSAA: " + (es && hasExt("GL_EXT_multisampled_render_to_texture") ? why : why2) + "; 2x2 supersampling instead";
 				want = kAASupersample;
 			}
 		}
@@ -894,7 +896,7 @@ bool GLES2Device::Impl::init(void *(*getProc)(const char *), Api a) {
 			aa = kAASupersample;
 		} else {
 			dropTargets();
-			note += std::string(note.empty() ? "" : "; ") + "2x2 supersampling: " + why + "; no antialiasing";
+			aaNote += std::string(aaNote.empty() ? "" : "; ") + "2x2 supersampling: " + why + "; no antialiasing";
 		}
 	}
 
@@ -924,9 +926,7 @@ bool GLES2Device::Impl::init(void *(*getProc)(const char *), Api a) {
 		if (ok) {
 			gl.GenBuffers(1, &litVbo);
 		} else {
-			if (!note.empty())
-				note += "; ";
-			note += "per-pixel lighting: " + error + "; the original lighting";
+			lightingNote = "per-pixel lighting: " + error + "; the original lighting";
 			error.clear();
 			for (int i = 0; i < 4; i++)
 				if (litPrograms[i].program && (i < 2 || litPrograms[i].program != litPrograms[i & 1].program))
@@ -953,9 +953,7 @@ bool GLES2Device::Impl::init(void *(*getProc)(const char *), Api a) {
 		if (maxAniso < 2) {
 			maxAniso = 0;
 			filter = kFilterTrilinear;
-			if (!note.empty())
-				note += "; ";
-			note += "no anisotropic filtering (EXT_texture_filter_anisotropic): trilinear";
+			filterNote = "no anisotropic filtering (EXT_texture_filter_anisotropic): trilinear";
 		}
 	}
 
@@ -969,6 +967,9 @@ bool GLES2Device::Impl::init(void *(*getProc)(const char *), Api a) {
 	gl.EnableVertexAttribArray(kAttrPos);
 	gl.EnableVertexAttribArray(kAttrUV);
 	gl.EnableVertexAttribArray(kAttrColour);
+	// (off in a new context; one that was drawn with before may have them on, without their buffer)
+	for (GLuint a : { kAttrObjPos, kAttrNormal, kAttrEmit, kAttrSurface })
+		gl.DisableVertexAttribArray(a);
 	gl.VertexAttribPointer(kAttrPos, 4, FLOAT, 0, sizeof(GpuVertex), (const void *)offsetof(GpuVertex, x));
 	gl.VertexAttribPointer(kAttrUV, 2, FLOAT, 0, sizeof(GpuVertex), (const void *)offsetof(GpuVertex, u));
 	gl.VertexAttribPointer(kAttrColour, 4, FLOAT, 0, sizeof(GpuVertex), (const void *)offsetof(GpuVertex, r));
@@ -1298,8 +1299,16 @@ TextureFilter GLES2Device::textureFilter() const {
 	return _impl->filter;
 }
 
-const std::string &GLES2Device::note() const {
-	return _impl->note;
+const std::string &GLES2Device::antialiasingNote() const {
+	return _impl->aaNote;
+}
+
+const std::string &GLES2Device::textureFilterNote() const {
+	return _impl->filterNote;
+}
+
+const std::string &GLES2Device::lightingNote() const {
+	return _impl->lightingNote;
 }
 
 void GLES2Device::setViewport(int left, int top, int right, int bottom) {
@@ -1462,8 +1471,9 @@ void GLES2Device::drawLitTriangle(const Vertex v[3], const LitVertex lit[3], con
 	Core::perf().triangles++;
 }
 
-void GLES2Device::read(int left, int top, int right, int bottom, std::uint16_t *dst, int pitchBytes) {
+bool GLES2Device::read(int left, int top, int right, int bottom, std::uint16_t *dst, int pitchBytes) {
 	Impl &m = *_impl;
+	bool ok = true;
 	Core::Stopwatch clock;
 	m.execute();
 	left = std::max(left, 0);
@@ -1498,6 +1508,11 @@ void GLES2Device::read(int left, int top, int right, int bottom, std::uint16_t *
 					o[x] = (std::uint16_t)((s[0] >> 3) << 11 | (s[1] >> 2) << 5 | (s[2] >> 3));
 			}
 		}
+		// The GPU has just finished, so the question costs next to nothing. Only the errors after
+		// which there is no picture count: a driver that dislikes a parameter still draws.
+		GLenum e;
+		for (int k = 0; !m.webgl && k < 8 && (e = gl.GetError()) != 0; k++)
+			ok = ok && e != CONTEXT_LOST && e != OUT_OF_MEMORY && e != INVALID_FRAMEBUFFER_OPERATION;
 	}
 	// Textures not used for a long time (cars and scenes that are gone) are dropped
 	if (++m.reads % 1024 == 0) {
@@ -1511,6 +1526,7 @@ void GLES2Device::read(int left, int top, int right, int bottom, std::uint16_t *
 		}
 	}
 	Core::perf().readback.add(clock.ms());
+	return ok;
 }
 
 void GLES2Device::release() {

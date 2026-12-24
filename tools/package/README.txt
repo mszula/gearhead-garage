@@ -20,4 +20,5 @@ The pause menu (F10 / Start) saves and loads the mechanics, and has the settings
 scaling, sound, the controls and "Fix original bugs".
 
 Source and licence: https://github.com/mszula/gearhead-garage (GPL-3.0-or-later, see LICENSE).
-SDL2 (zlib licence) by the SDL project, https://libsdl.org.
+SDL2 (zlib licence) by the SDL project, https://libsdl.org. The decompression follows puff.c (zlib
+licence) by Mark Adler, https://zlib.net.

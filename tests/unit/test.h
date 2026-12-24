@@ -14,6 +14,7 @@ struct Case {
 	void (*fn)();
 };
 
+extern int g_checks; ///< the checks made so far
 std::vector<Case> &registry();
 void fail(const char *file, int line, const std::string &what);
 
@@ -23,6 +24,7 @@ struct Registrar {
 
 template<class A, class B>
 void checkEq(const A &a, const B &b, const char *as, const char *bs, const char *file, int line) {
+	g_checks++;
 	if (a == b)
 		return;
 	std::ostringstream o;
@@ -39,6 +41,7 @@ void checkEq(const A &a, const B &b, const char *as, const char *bs, const char 
 
 #define CHECK(cond)                                  \
 	do {                                             \
+		Test::g_checks++;                            \
 		if (!(cond))                                 \
 			Test::fail(__FILE__, __LINE__, #cond);   \
 	} while (0)

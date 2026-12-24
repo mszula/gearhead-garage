@@ -80,6 +80,8 @@ void warpMouse(int x, int y);
 void moveCursor(int x, int y);
 void setFullscreen(bool on);
 bool isFullscreen();
+/** @p handler runs when the player switches full screen with the keys (Alt+Enter): the settings keep it */
+void setFullscreenHandler(const std::function<void(bool on)> &handler);
 void setScaleMode(ScaleMode mode);
 ScaleMode scaleMode();
 

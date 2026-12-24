@@ -114,6 +114,7 @@ std::vector<std::uint16_t> g_frame(kScreenWidth * kScreenHeight);
 int g_mouseX = 0, g_mouseY = 0;
 std::vector<SDL_GameController *> g_pads;
 std::function<void()> g_pageHidden;
+std::function<void(bool)> g_fullscreenSwitched;
 #ifdef __EMSCRIPTEN__
 bool g_inDelay = false;       ///< waiting between two frames: the game is at rest
 bool g_hiddenPending = false; ///< the page was hidden in the middle of a frame
@@ -632,6 +633,10 @@ bool isFullscreen() {
 #endif
 }
 
+void setFullscreenHandler(const std::function<void(bool on)> &handler) {
+	g_fullscreenSwitched = handler;
+}
+
 void setScaleMode(ScaleMode mode) {
 	g_scale = mode;
 	applyScaleMode();
@@ -716,6 +721,14 @@ bool pollEvent(InputEvent &out) {
 		case SDL_QUIT:
 			out.type = InputEvent::kQuit;
 			return true;
+		case SDL_WINDOWEVENT:
+			// The close button. SDL makes it SDL_QUIT only for the last of its windows, and the GPU
+			// renderer's hidden one (gl_context_sdl2.cpp) is another. Where both come, they come
+			// together: the game reads them in one go and quits once.
+			if (e.window.event != SDL_WINDOWEVENT_CLOSE || e.window.windowID != SDL_GetWindowID(g_window))
+				break;
+			out.type = InputEvent::kQuit;
+			return true;
 		case SDL_MOUSEMOTION:
 			if (e.motion.which == SDL_TOUCH_MOUSEID)
 				break;
@@ -742,8 +755,12 @@ bool pollEvent(InputEvent &out) {
 		case SDL_KEYUP:
 			// Alt+Enter toggles fullscreen and does not reach the game
 			if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT)) {
-				if (!e.key.repeat)
-					setFullscreen(!isFullscreen());
+				if (!e.key.repeat) {
+					const bool on = !isFullscreen();
+					setFullscreen(on);
+					if (g_fullscreenSwitched)
+						g_fullscreenSwitched(on); // (a browser switches a little later: not isFullscreen())
+				}
 				break;
 			}
 			out.type = e.type == SDL_KEYDOWN ? InputEvent::kKeyDown : InputEvent::kKeyUp;

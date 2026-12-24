@@ -46,6 +46,7 @@ bool Config::getBool(const std::string &key) const {
 
 void Config::set(const std::string &key, const std::string &value) {
 	_file[key] = value;
+	_overrides.erase(key); // (chosen later than the command line: in the pause menu)
 }
 
 void Config::setOverride(const std::string &key, const std::string &value) {

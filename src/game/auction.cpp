@@ -437,7 +437,8 @@ void BidPane::render() {
 	updateObjects();
 	for (uint i = 0; i < _objects.size(); i++)
 		r3d->drawMesh(*_objects[i].mesh, _objects[i].world, *_objects[i].materials);
-	r3d->endFrame(*gfx);
+	if (!r3d->endFrame(*gfx))
+		render(); // (the GPU was lost: once more, in software)
 }
 
 // ---------------------------------------------------------------- result dialogs
@@ -469,7 +470,7 @@ void AuctionResultDialog::show(const std::string &message) {
 void AuctionResultDialog::onOk(Button */*b*/) {
 	// The dialog is never closed: the workshop takes over the input and repaints the screen
 	_isOpen = false;
-	g_engine->_auction->stopChatter();
+	g_engine->_auction->leave();
 	g_engine->_workShop->activate();
 }
 
@@ -583,10 +584,8 @@ void AuctionScreen::generateCar() {
 	int id = 0;
 	for (int tries = 0; tries < 1000; tries++) {
 		id = models[ftol(rnd.frand((float)models.size() - 0.001f))]->_id; // AutoDataList_randomId
-		if (m->isDev())
-			break;
 		const CarModel *cd = g_engine->_cars.find(id, false);
-		if (cd && skill >= cd->_minSkill)
+		if (cd && (m->isDev() || skill >= cd->_minSkill) && !g_engine->_cars.isUnreadable(id)) // (a damaged car file)
 			break;
 	}
 	CarModel *model = g_engine->_cars.find(id, true);
@@ -695,13 +694,13 @@ void AuctionScreen::onRefresh() {
 	}
 }
 
-void AuctionScreen::stopChatter() {
+void AuctionScreen::leave() {
+	_bidPane.detachCar(); // (the mechanic's car, or on its way to be deleted)
 	_chatter->stop();
 }
 
 void AuctionScreen::onBack(Button */*b*/) {
-	_bidPane.detachCar();
-	_chatter->stop();
+	leave();
 	g_engine->_workShop->activate();
 }
 

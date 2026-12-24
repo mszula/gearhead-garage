@@ -78,11 +78,13 @@ std::string TLVChunk::getString(uint id, const std::string &def) const {
 bool TLVReader::parseRange(SeekableReadStream &stream, uint32 end, std::vector<TLVChunk *> &out, int depth) {
 	if (depth > 32)
 		return false;
-	while ((uint32)stream.pos() + 8 <= end) {
+	// (what is left is compared, never a sum: a crafted size would wrap it in 32 bits)
+	uint32 pos = stream.pos();
+	while (pos <= end && end - pos >= 8) {
 		const uint32 tag = stream.readUint32LE();
 		const uint32 size = stream.readUint32LE();
-		const uint32 body = stream.pos();
-		if (body + size > end)
+		const uint32 body = pos + 8;
+		if (size > end - body)
 			return false;
 		TLVChunk *c = new TLVChunk(tag);
 		out.push_back(c);
@@ -94,7 +96,8 @@ bool TLVReader::parseRange(SeekableReadStream &stream, uint32 end, std::vector<T
 			if (size && stream.read(c->_data.data(), size) != size)
 				return false;
 		}
-		stream.seek(body + size);
+		pos = body + size;
+		stream.seek(pos);
 	}
 	return true;
 }
@@ -127,7 +130,7 @@ TLVChunk *TLVReader::parseHeader(SeekableReadStream &stream, uint rootId, uint l
 		return nullptr;
 	const TLVChunk root(stream.readUint32LE());
 	const uint32 rootSize = stream.readUint32LE();
-	if (root.id() != rootId || !root.isList() || (int64)rootSize > fileSize - 8)
+	if (root.id() != rootId || !root.isList() || rootSize > std::min<int64>(fileSize, 0xFFFFFFFF) - 8)
 		return nullptr;
 	// The root's children until VERSION and the list are found (getInt and find take the first)
 	const uint32 rootEnd = 8 + rootSize;
@@ -136,7 +139,7 @@ TLVChunk *TLVReader::parseHeader(SeekableReadStream &stream, uint rootId, uint l
 	TLVChunk *list = nullptr;
 	uint32 listBody = 0, listEnd = 0;
 	uint32 pos = 8;
-	while (pos + 8 <= rootEnd && (!versionFound || !list)) {
+	while (rootEnd - pos >= 8 && (!versionFound || !list)) {
 		stream.seek(pos);
 		const uint32 tag = stream.readUint32LE();
 		const uint32 size = stream.readUint32LE();
@@ -167,7 +170,7 @@ TLVChunk *TLVReader::parseHeader(SeekableReadStream &stream, uint rootId, uint l
 	std::vector<bool> found(ids.size(), false);
 	size_t left = ids.size();
 	pos = listBody;
-	while (left && pos + 8 <= listEnd) {
+	while (left && listEnd - pos >= 8) {
 		stream.seek(pos);
 		const uint32 tag = stream.readUint32LE();
 		const uint32 size = stream.readUint32LE();

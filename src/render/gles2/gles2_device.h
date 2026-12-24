@@ -54,12 +54,14 @@ public:
 	std::string describe() const;
 	/**
 	 * After init(): the antialiasing and texture filter it draws with, which can be less than
-	 * setOptions() asked for (MSAA falls back to supersampling, anisotropic to trilinear);
-	 * note() says why, or is empty
+	 * setOptions() asked for (MSAA falls back to supersampling, anisotropic to trilinear, the
+	 * lighting to the original's: canLight()); the note of each option says why, or is empty
 	 */
 	Antialiasing antialiasing() const;
 	TextureFilter textureFilter() const;
-	const std::string &note() const;
+	const std::string &antialiasingNote() const;
+	const std::string &textureFilterNote() const;
+	const std::string &lightingNote() const;
 
 	int width() const { return _w; }
 	int height() const { return _h; }
@@ -83,9 +85,12 @@ public:
 	 * Draws what is queued and copies the rectangle (clipped to the frame) into @p dst, RGB565
 	 * rows of @p pitchBytes starting at the rectangle's top-left pixel. The GPU has to finish
 	 * first: this is the readback the design of docs/GLES2.md pays for. With antialiasing the
-	 * samples are resolved first (on the GPU).
+	 * samples are resolved first (on the GPU). False when the GL cannot draw any more (its context
+	 * lost, no memory): what is in @p dst is not the view then, and the device is of no more use.
+	 * WebGL is not asked here: that would be another wait for the GPU, and the browser tells for
+	 * nothing (Platform::GLContext::lost()).
 	 */
-	void read(int left, int top, int right, int bottom, std::uint16_t *dst, int pitchBytes);
+	bool read(int left, int top, int right, int bottom, std::uint16_t *dst, int pitchBytes);
 
 	/** Deletes the GL objects; the context must be current (the destructor cannot know) */
 	void release();

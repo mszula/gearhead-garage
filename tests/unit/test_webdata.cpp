@@ -149,6 +149,60 @@ TEST(web_data_reads) {
 	CHECK(Platform::WebData::create(std::vector<std::uint8_t>(t.manifest.begin(), t.manifest.end() - 20)) == nullptr);
 }
 
+TEST(web_data_damaged) {
+	const TestCabinet t = makeCabinet({ { "a", pattern(100, 1), {} } });
+	auto load = [&](std::size_t at, std::uint32_t value) {
+		std::vector<std::uint8_t> m = t.manifest;
+		Core::writeLE32(&m[at], value);
+		std::unique_ptr<Platform::WebData> d(Platform::WebData::create(m));
+		if (!d)
+			return false;
+		d->setReader([&](std::uint32_t offset, std::uint32_t length, std::uint8_t *dst) {
+			if (offset > t.cab.size() || length > t.cab.size() - offset)
+				return false;
+			std::memcpy(dst, &t.cab[offset], length);
+			return true;
+		});
+		std::unique_ptr<Core::SeekableReadStream> s(d->open("a"));
+		std::uint8_t buf[100];
+		return s && s->read(buf, 100) == 100;
+	};
+	// The fields: the cabinet's size and SHA-256, the blocks, its name, the number of files, the file's name
+	const std::size_t kCabSize = 8, kBlockSize = 44, kBlockCount = 48, kFile = 52 + 32 + 2 + 8 + 4 + 2 + 1;
+	const std::size_t kSize = kFile, kOffset = kFile + 4, kChunkSize = kFile + 8, kChunks = kFile + 12, kOverlays = kFile + 18;
+	CHECK(load(kCabSize, (std::uint32_t)t.cab.size()));
+	// A number of blocks whose size in bytes wraps to 0 where size_t has 32 bits
+	std::vector<std::uint8_t> blocks = t.manifest;
+	Core::writeLE32(&blocks[kCabSize], 0xFFFFFFFF);
+	Core::writeLE32(&blocks[kBlockSize], 1);
+	Core::writeLE32(&blocks[kBlockCount], 0x08000000);
+	CHECK(Platform::WebData::create(blocks) == nullptr);
+	// Chunks and overlays by the billion, in a file of a hundred bytes
+	std::vector<std::uint8_t> chunks = t.manifest;
+	Core::writeLE32(&chunks[kSize], 0xFFFFFFFF);
+	Core::writeLE32(&chunks[kChunkSize], 1);
+	Core::writeLE32(&chunks[kChunks], 0xFFFFFFFF);
+	CHECK(Platform::WebData::create(chunks) == nullptr);
+	CHECK(!load(kOverlays, 0xFFFFFFFF));
+	// A file outside the cabinet, also when the sum wraps, and a chunk larger than DEFLATE can make it
+	CHECK(!load(kOffset, (std::uint32_t)t.cab.size()));
+	CHECK(!load(kOffset, 0xFFFFFFF0));
+	std::vector<std::uint8_t> large = t.manifest;
+	Core::writeLE32(&large[kSize], 0xF0000000);
+	Core::writeLE32(&large[kChunkSize], 0xF0000000);
+	std::unique_ptr<Platform::WebData> d(Platform::WebData::create(large));
+	CHECK(d != nullptr);
+	if (!d)
+		return;
+	d->setReader([&](std::uint32_t offset, std::uint32_t length, std::uint8_t *dst) {
+		std::memcpy(dst, &t.cab[offset], length);
+		return true;
+	});
+	std::unique_ptr<Core::SeekableReadStream> s(d->open("a"));
+	std::uint8_t b;
+	CHECK(s && s->read(&b, 1) == 0 && s->err());
+}
+
 TEST(web_data_mounted) {
 	const std::vector<std::uint8_t> big = pattern(12000, 5);
 	const TestCabinet t = makeCabinet({ { "Data/Big.dat", big, {} } });

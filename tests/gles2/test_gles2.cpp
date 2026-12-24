@@ -6,9 +6,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "platform/gl_context.h"
+#include "render/gles2/gl_api.h"
 #include "render/gles2/gles2_device.h"
 #include "render/rasterizer.h"
 #include "test.h"
@@ -54,7 +56,7 @@ struct Gpu {
 	}
 	std::vector<std::uint16_t> read() {
 		std::vector<std::uint16_t> px(64 * 64);
-		device->read(0, 0, 64, 64, px.data(), 64 * 2);
+		CHECK(device->read(0, 0, 64, 64, px.data(), 64 * 2));
 		return px;
 	}
 };
@@ -310,7 +312,7 @@ TEST(gles2_multisample) {
 	if (!gpu.device)
 		return;
 	if (gpu.device->antialiasing() != GLES2Device::kAAMultisample)
-		std::printf("  (%s)\n", gpu.device->note().c_str());
+		std::printf("  (%s)\n", gpu.device->antialiasingNote().c_str());
 	CHECK(gpu.device->antialiasing() != GLES2Device::kAAOff);
 	// A white triangle on black: the pixels its slanted edge crosses are grey
 	gpu.device->setProjection(1.0f, 1.0f, 1000.0f);
@@ -381,7 +383,7 @@ TEST(gles2_anisotropic) {
 	if (!gpu.device)
 		return;
 	if (gpu.device->textureFilter() != kFilterAnisotropic)
-		std::printf("  (%s)\n", gpu.device->note().c_str());
+		std::printf("  (%s)\n", gpu.device->textureFilterNote().c_str());
 	gpu.device->setProjection(1.0f, 1.0f, 1000.0f);
 	gpu.device->clear(0, 0, 0);
 	drawFloor(*gpu.device, t);
@@ -510,4 +512,43 @@ TEST(gles2_lit_point_gloss_shadow) {
 			centre += green(x, y);
 	centre /= 16.0;
 	CHECK(std::fabs(centre - ((bg[0] >> 5) & 63) * 0.5) <= 1.0);
+}
+
+namespace {
+
+GL::GLenum g_nextError = 0; ///< what the GL of lossyProc() answers when asked for its errors
+
+GL::GLenum GHG_GLAPI fakeGetError() {
+	return g_nextError;
+}
+
+/** The GL's entry points, but glGetError() */
+void *lossyProc(const char *name) {
+	return std::string(name) == "glGetError" ? (void *)&fakeGetError : Platform::GLContext::getProc(name);
+}
+
+} // namespace
+
+TEST(gles2_lost_context) {
+	// A GL that says at the readback that it cannot draw any more: read() tells, so that the software
+	// rasteriser takes over; an error that spoils nothing is none
+	Gpu gpu;
+	if (!gpu.device)
+		return;
+	GLES2Device d(64, 64);
+	g_nextError = 0;
+	CHECK(d.init(lossyProc, gpu.context->api() == Platform::GLContext::kApiGL21 ? GLES2Device::kApiGL21 : GLES2Device::kApiGLCore));
+	std::vector<std::uint16_t> px(64 * 64);
+	d.setProjection(1.0f, 1.0f, 1000.0f);
+	d.clear(1, 0, 0);
+	CHECK(d.read(0, 0, 64, 64, px.data(), 64 * 2));
+	CHECK_EQ(px[0], (std::uint16_t)0xF800);
+	g_nextError = 0x0500; // INVALID_ENUM
+	CHECK(d.read(0, 0, 64, 64, px.data(), 64 * 2));
+	for (GL::GLenum e : { GL::CONTEXT_LOST, GL::OUT_OF_MEMORY, GL::INVALID_FRAMEBUFFER_OPERATION }) {
+		g_nextError = e;
+		CHECK(!d.read(0, 0, 64, 64, px.data(), 64 * 2));
+	}
+	g_nextError = 0;
+	d.release();
 }

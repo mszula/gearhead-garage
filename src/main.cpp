@@ -241,6 +241,11 @@ int main(int argc, char **argv) {
 	if (!Platform::init(popt))
 		return 1;
 	Core::setErrorHandler(showFatal);
+	// Alt+Enter is remembered like the pause menu's item
+	Platform::setFullscreenHandler([&cfg](bool on) {
+		cfg.setBool("fullscreen", on);
+		cfg.save();
+	});
 	const std::string scaling = cfg.get("scaling");
 	Platform::setScaleMode(scaling == "smooth" ? Platform::kScaleSmooth : scaling == "integer" ? Platform::kScaleInteger : Platform::kScaleSharp);
 	Platform::Mixer::setVolume(Platform::Mixer::kSfx, cfg.getInt("volume"));

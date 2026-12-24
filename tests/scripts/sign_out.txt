@@ -1,0 +1,60 @@
+# Leaving in the middle of a job must not cost the mechanic anything, with "Fix original bugs" on (run_all.sh):
+# the question of the pause menu's Quit game, the workshop's Exit, the credits and back, a load from the pause
+# menu; then back to the last save of the slot, and a copy in another slot keeps its slot
+wait 4500
+putmech 0 @ROOT@/tests/scripts/data/campaign_end.mek
+slotload 0
+wait 2500
+job 1
+wait 1500
+click 295 367
+wait 2500
+key f10
+wait 300
+key up
+key enter
+wait 200
+shot @RUN@/o0_quit_ask.png
+key enter
+wait 200
+key esc
+wait 300
+click 615 466
+wait 800
+click 265 282
+wait 1500
+click 490 63
+wait 800
+key esc
+wait 800
+shot @RUN@/o1_roster.png
+key f10
+wait 300
+key down
+key down
+key enter
+wait 200
+key enter
+wait 2500
+shot @RUN@/o2_loaded.png
+log --- his own slot goes back to the last save
+cash 1
+key f10
+wait 300
+key down
+key down
+key enter
+wait 200
+key enter
+wait 2500
+shot @RUN@/o3_own_slot.png
+log --- a copy in slot 3 whose file says 0
+putmech 3 @ROOT@/tests/scripts/data/campaign_end.mek
+slotload 3
+wait 2500
+cash 5000
+click 615 466
+wait 1500
+shot @RUN@/o4_copy_kept.png
+mechanics
+quit

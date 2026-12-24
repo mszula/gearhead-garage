@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <cerrno>
 #include <cstdio>
 #include <map>
 #include <mutex>
@@ -6,6 +7,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <io.h>
 #else
 #include <dirent.h>
 #include <sys/stat.h>
@@ -124,6 +126,23 @@ private:
 	std::string _logName;
 };
 
+/**
+ * The bytes written to @p f are on the disk when this returns, as far as the system tells: without it a
+ * rename may get there before them, and a handheld switched off just then keeps an empty file. False when
+ * the disk is full or broken; a file system that knows no such request is not an error.
+ */
+bool syncFile(FILE *f) {
+	if (std::fflush(f) != 0)
+		return false;
+#if defined(__EMSCRIPTEN__)
+	return true; // (files in memory: the page writes them to IndexedDB)
+#elif defined(_WIN32)
+	return _commit(_fileno(f)) == 0 || (errno != EIO && errno != ENOSPC);
+#else
+	return fsync(fileno(f)) == 0 || (errno != EIO && errno != ENOSPC);
+#endif
+}
+
 /** Writes to <path>.tmp, renamed over <path> when finalized */
 class StdioWriteStream : public Core::WriteStream {
 public:
@@ -142,6 +161,8 @@ public:
 	void finalize() override {
 		if (!_f)
 			return;
+		if (!_err && !syncFile(_f))
+			_err = true;
 		if (std::fclose(_f) != 0)
 			_err = true;
 		_f = nullptr;

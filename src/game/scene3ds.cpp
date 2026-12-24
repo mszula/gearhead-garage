@@ -112,13 +112,21 @@ Material3D *Scene3DS::findMaterial(const std::string &name) const {
 	return nullptr;
 }
 
+/** A chunk's item count, no more than the chunk has room for: damage must not read (and store) the rest of the file */
+static uint readCount(SeekableReadStream &s, uint32 end, uint itemSize) {
+	const uint n = s.readUint16LE();
+	const uint32 pos = s.pos();
+	return std::min<uint>(n, pos < end ? (end - pos) / itemSize : 0);
+}
+
 bool Scene3DS::readChunk(SeekableReadStream &s, uint32 limit, Chunk &c) {
-	if ((uint32)s.pos() + 6 > limit)
-		return false;
+	// (what is left is compared, never a sum: a crafted length would wrap it to an earlier chunk)
 	const uint32 start = s.pos();
+	if (start > limit || limit - start < 6)
+		return false;
 	c.id = s.readUint16LE();
 	const uint32 len = s.readUint32LE();
-	if (len < 6 || start + len > limit)
+	if (len < 6 || len > limit - start)
 		return false;
 	c.start = start + 6;
 	c.end = start + len;
@@ -308,13 +316,15 @@ void Scene3DS::readTriMesh(SeekableReadStream &s, uint32 end, const std::string 
 	while (readChunk(s, end, c)) {
 		switch (c.id) {
 		case 0x4110: {
-			const uint16 n = s.readUint16LE();
+			const uint n = readCount(s, c.end, 12);
 			for (uint i = 0; i < n; i++)
 				verts.push_back(readVec(s));
 			break;
 		}
 		case 0x4120: {
-			const uint16 n = s.readUint16LE();
+			// (one list per mesh; a second one takes its place, as with its materials)
+			const uint n = readCount(s, c.end, 8);
+			faces.clear();
 			for (uint i = 0; i < n; i++) {
 				Face f;
 				f.a = s.readUint16LE();
@@ -330,7 +340,7 @@ void Scene3DS::readTriMesh(SeekableReadStream &s, uint32 end, const std::string 
 			while (readChunk(s, c.end, m)) {
 				if (m.id == 0x4130) {
 					const Material3D *mat = findMaterial(readCString(s, m.end));
-					const uint16 k = s.readUint16LE();
+					const uint k = readCount(s, m.end, 2);
 					for (uint i = 0; i < k; i++) {
 						const uint16 f = s.readUint16LE();
 						if (f < faceMats.size() && mat)
@@ -342,7 +352,7 @@ void Scene3DS::readTriMesh(SeekableReadStream &s, uint32 end, const std::string 
 			break;
 		}
 		case 0x4140: {
-			const uint16 n = s.readUint16LE();
+			const uint n = readCount(s, c.end, 8);
 			for (uint i = 0; i < n; i++) {
 				uvs.push_back(s.readFloatLE());
 				uvs.push_back(-s.readFloatLE()); // v negated

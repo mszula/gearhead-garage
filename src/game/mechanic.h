@@ -73,15 +73,27 @@ public:
 	/** Mechanic_init */
 	void init(const std::string &name, int id, float cash, int skillIndex);
 
-	/** Mechanic_readTLV */
-	bool load(SeekableReadStream &stream);
+	/**
+	 * Mechanic_readTLV; false leaves the mechanic as he was. @p carUnreadable tells that the save is good, but the
+	 * file of a car in it cannot be read: signing in would drop its parts, and the next save lose them.
+	 */
+	bool load(SeekableReadStream &stream, bool *carUnreadable = nullptr);
 	/** Mechanic_saveToDisk + Mechanic_writeBody, same chunk order */
 	bool save(WriteStream &stream) const;
-	/** Mechanic_save: write Mechanics\<id>.mek */
-	void saveToDisk() const;
+	/**
+	 * Mechanic_save: write Mechanics\<id>.mek. When that fails (false; the player is told) the
+	 * state stays in memory, for reloadFromDisk() and saveUnsaved()
+	 */
+	bool saveToDisk();
+	/** Writes the state that saveToDisk() could not; true when there is none (left) */
+	bool saveUnsaved();
+	bool hasUnsaved() const { return _unsaved.size() != 0; }
 	/** Mechanic_saveIfReal: not for dev mechanics or while a job runs */
-	void saveIfReal() const;
-	/** Mechanic_load: re-read Mechanics\<id>.mek (a job is abandoned) */
+	void saveIfReal();
+	/**
+	 * Mechanic_load: re-read Mechanics\<id>.mek (a job is abandoned), or the state of the last
+	 * save where that did not get into the file. When it cannot be read the mechanic stays as it is
+	 */
 	bool reloadFromDisk();
 
 	// Money
@@ -182,6 +194,7 @@ private:
 	void seedBank(CarInstance *car, PartsBank *bank);
 
 	TLVChunk *_root;   ///< owns the raw chunks below
+	MemoryWriteStream _unsaved; ///< the .mek of the last save when it failed, else empty
 };
 
 /** What the sign-in roster shows of a profile (MechSummary, MechInfo_loadHeader) */

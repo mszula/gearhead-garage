@@ -1,0 +1,76 @@
+# The Spray Can on a car, then on one of another model seen from the same place (gearhead_carid=4): its
+# triangles are the new car's. And with a decal in hand on the empty workshop: nothing to paint.
+wait 4500
+givecar 8
+wait 500
+click 280 61
+wait 1500
+click 445 197
+wait 1000
+click 457 241
+wait 300
+movepaint 0
+wait 300
+down
+wait 200
+up
+wait 500
+shot @RUN@/o0_first_car.png
+click 581 342
+wait 2500
+keydown right
+wait 600
+keyup right
+wait 1500
+click 315 250
+wait 2500
+click 280 61
+wait 1500
+click 445 197
+wait 1000
+move 244 216
+wait 300
+down
+wait 200
+up
+move 181 211
+wait 300
+down
+wait 200
+move 146 216
+wait 200
+move 230 228
+wait 200
+up
+wait 500
+shot @RUN@/o1_other_car.png
+click 581 294
+wait 2000
+click 39 177
+wait 1500
+click 99 138
+wait 800
+click 265 282
+wait 1500
+click 415 64
+wait 2500
+click 445 197
+wait 1000
+click 446 349
+wait 1500
+click 168 187
+wait 1500
+click 359 367
+wait 1000
+click 581 162
+wait 2500
+click 455 64
+wait 2500
+move 195 215
+wait 300
+down
+wait 200
+up
+wait 300
+shot @RUN@/o2_no_car.png
+quit

@@ -23,6 +23,9 @@ Putting it on a server
      the Range request header); see r2-cors.json;
    - cache the .cab files for good (Cache-Control: public, max-age=31536000, immutable) and the rest
      with revalidation (Cache-Control: no-cache), so a new version reaches the players at once.
+   Replace the page's files all together: index.html names the others with a hash of their contents
+   (gearhead-garage.js?v=...) and takes none that does not match it, so a player never runs the page
+   of one version with the engine of another, however long a server or a browser keeps them.
    nginx.conf has these for nginx. The page needs https (or localhost): its service worker,
    IndexedDB and the hash checks need a secure context.
 
@@ -31,8 +34,9 @@ What the players get
 The game starts at once and fetches what it reads (about 6 MB to the sign-in screen), the rest in
 the background; the browser keeps it (IndexedDB), so a later visit fetches nothing and the game
 plays offline. The saves and the settings stay in the browser too; the start screen exports them
-(a zip of the PC version's files) and imports them. Mouse and keyboard as in the original; F10 or
-Esc opens the pause menu, Alt+Enter full screen.
+(a zip of the PC version's files) and imports them. The game runs in one tab at a time. Mouse and
+keyboard as in the original; F10 or Esc opens the pause menu, Alt+Enter full screen.
 
 Source and licence: https://github.com/mszula/gearhead-garage (GPL-3.0-or-later, see LICENSE).
 SDL2 (zlib licence) by the SDL project, https://libsdl.org; Emscripten (MIT), https://emscripten.org.
+The decompression follows puff.c (zlib licence) by Mark Adler, https://zlib.net.

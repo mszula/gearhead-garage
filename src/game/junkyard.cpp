@@ -45,7 +45,7 @@ static void baseMaterials(const Part *part, const CarModel *model, const Mesh3D 
 		for (uint c = 0; c < mats.size(); c++) {
 			const int mi = pd->multiMaterials[std::min<uint>(k, pd->multiMaterials.size() - 1)];
 			mats[c] = (mi >= 0 && mi < (int)model->_materials.size()) ? model->_materials[mi] : nullptr;
-			if (j < pd->switchPolys.size() && (int)c == pd->switchPolys[j] - 1) {
+			if (j < pd->switchPolys.size() && (int)c + 1 == pd->switchPolys[j]) {
 				k++;
 				j++;
 			}
@@ -237,7 +237,8 @@ void YardPane::render() {
 		for (uint i = 0; i < _current->_shelves[s]->_items.size(); i++)
 			objects.push_back(_current->_shelves[s]->_items[i]->object);
 	_current->_walk.render(*r3d, &objects);
-	r3d->endFrame(*g_engine->_gfx);
+	if (!r3d->endFrame(*g_engine->_gfx))
+		render(); // (the GPU was lost: once more, in software)
 }
 
 void YardPane::pick(const Point &p, Part *&part, ShelfItem *&item) const {

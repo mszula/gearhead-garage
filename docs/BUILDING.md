@@ -1,8 +1,9 @@
 # Building
 
-The project uses CMake (3.13 or newer; presets need 3.19) and C++17. The game needs SDL2;
-`-DGHG_WITH_SDL=OFF` builds only `cxx-check`, a dependency-free program that exercises the C++17
-features the code relies on.
+The project uses CMake (3.13 or newer; presets need 3.19) and C++17. The game needs SDL2 2.0.14 or
+newer (Debian 11, Ubuntu 22.04), which CMake checks; `-DGHG_WITH_SDL=OFF` builds only the two programs
+below that go without it. Without a preset, give a build type too (`-DCMAKE_BUILD_TYPE=Release`):
+CMake's own default does not optimise, and the 3D views then take up to four times as long.
 
 Three programs are built:
 
@@ -10,9 +11,12 @@ Three programs are built:
   display, the cursor and the input without the game data (a scrolling gradient; Esc quits).
 * `gearhead-tests [FILTER]` — the unit tests (no game data, no SDL): strings, streams, surfaces,
   settings, inflate, TGA/BMP/JPEG, the InstallShield cabinet, WAV and the mixer, the rasteriser
-  (fill rule, depth, clipping, textures, supersampling, mipmaps), the ray tracer of the photos, TLV
-  and the MSVC random generator.
-* `cxx-check` — prints the compiler and `OK`, or the number of the first failed check.
+  (fill rule, depth, clipping, textures, supersampling, mipmaps), the ray tracer of the photos, the
+  browser version's data reader, TLV, the MSVC random generator, and damaged files of every kind the
+  game reads (`test_damaged.cpp`; some of them are only dangerous where `size_t` has 32 bits, so run it
+  in WebAssembly too: `tools/web_tests.sh`).
+* `cxx-check` — exercises the C++17 features the code relies on, without any dependency; it prints the
+  compiler and `OK`, or the number of the first failed check.
 
 `GHG_SANITIZE=ON` (presets `macos-asan`, `linux-asan`) builds everything with AddressSanitizer and
 UndefinedBehaviorSanitizer. `GHG_PLATFORM=null` builds the game without SDL: no window, input or
@@ -24,12 +28,13 @@ sound, for automated runs and measurements on toolchains without SDL2 (the Miyoo
 | --- | --- |
 | `src/game` | the engine: screens, jobs, auction, paint, ... (moved from the ScummVM engine with its history) |
 | `src/platform` | the only code that uses SDL: window and presentation, input events, mixer, files and saves |
-| `src/render` | the software rasteriser of the 3D views (integer shading, optionally on several threads) |
-| `src/formats` | inflate (cLib archives), InstallShield cabinets (the CD), TGA / BMP / JPEG decoders, PNG / JPEG / BMP writers |
+| `src/render` | the software rasteriser of the 3D views (integer shading, optionally on several threads), the photos' ray tracer; `gles2/` the GPU renderer |
+| `src/formats` | inflate (cLib archives; after zlib's `puff.c`), InstallShield cabinets (the CD), TGA / BMP / JPEG decoders, PNG / JPEG / BMP writers |
 | `src/core` | strings, geometry, streams, surfaces, log, settings, the C++17 check |
 | `src/third_party` | `stb_image_write.h` |
-| `tests/unit` | unit tests |
+| `tests/unit`, `tests/gles2` | unit tests; the GPU renderer's against the rasteriser (macOS) |
 | `tests/scripts` | automation scripts (see below) |
+| `web`, `tests/web` | the browser version's page, its data loader and saves; their tests |
 | `site` | the project's web page |
 
 ## macOS
@@ -52,9 +57,12 @@ cmake --build build/linux
 The packages for Linux x86_64 (also the Steam Deck) and for the PortMaster handhelds (aarch64,
 armhf) are built in Docker on Debian 11 (glibc 2.31, GCC 10, SDL2 2.0.14), so that they run on old
 firmwares too; libstdc++ and libgcc are linked statically, only glibc and SDL2 are needed on the
-device. Debian 11 has left the mirrors: the image takes its packages from snapshot.debian.org
-(`tools/docker/linux.Dockerfile`). arm64 runs natively on Apple silicon, armhf and x86_64 under
-emulation.
+device: glibc 2.27 or newer (the newest functions the programs take from it) and SDL2 2.0.14 or newer.
+That leaves out Ubuntu 20.04, which has SDL2 2.0.10. On the handhelds the port uses the SDL2 of the
+firmware, as PortMaster asks of its ports, since each firmware patches its own; which versions they have
+has not been checked on devices. Debian 11 has left the mirrors: the image takes its packages from
+snapshot.debian.org (`tools/docker/linux.Dockerfile`). arm64 runs natively on Apple silicon, armhf and
+x86_64 under emulation.
 
 ```bash
 tools/build-linux.sh                        # arm64, armhf and x86_64: build/linux-ARCH
@@ -79,7 +87,8 @@ wine build/windows-mingw/gearhead-garage.exe --data /path/to/the/installed/game
 
 ## Miyoo Mini
 
-In Docker with the `aemiii91/miyoomini-toolchain` image (GCC 8.3, CMake 3.13), which has SDL 1.2:
+In Docker with the `aemiii91/miyoomini-toolchain` image (GCC 8.3, CMake 3.13; pinned by its digest in
+the script and in the CI, change both together), which has SDL 1.2:
 the game uses its own SDL 1.2 platform (`GHG_PLATFORM=sdl12`, `src/platform/sdl12_platform.cpp`)
 with the device's buttons as a game controller without sticks (`GHG_SDL12_MIYOO`; the keys OnionOS's
 SDL gives them). The screen is the game's 640x480; `screen_rotate=180` turns the picture if a
@@ -149,7 +158,8 @@ tools/web_tests.sh runs/batch-<native>.txt [--campaign] [script names...]
 
 The browser build has the GPU renderer on WebGL 2. `tests/web/gpu_test.js` checks it in a
 headless Chrome (`$CHROME`, default Google Chrome) against `tools/web_serve.py`: "auto" on the
-machine's GPU and on SwiftShader, and `renderer=gles2` forced on SwiftShader against the rasteriser:
+machine's GPU and on SwiftShader, and `renderer=gles2` forced on SwiftShader against the rasteriser,
+also after a change of the lighting and after the loss of its context:
 
 ```bash
 node tests/web/gpu_test.js [http://localhost:8643/]
@@ -160,8 +170,9 @@ lines: what the game reads and when, from which the browser version's downloads 
 
 ## Packages
 
-`tools/package.sh` makes the packages for the players in `dist/` from the builds above (each with
-the program, README.txt, LICENSE and an empty `data` folder for the game):
+`tools/package.sh` makes the packages for the players in `dist/` from the builds above, each with
+the program, README.txt and LICENSE, and all but the macOS and the web one with an empty `data` folder
+for the game:
 
 | Package | From | Inside |
 | --- | --- | --- |
@@ -177,8 +188,10 @@ fine for playing where it was built, but an app with it does not start on a Mac 
 `tools/package.sh` refuses it. The CI builds SDL2 from its source as a static library and links it with
 `-DGHG_STATIC_SDL2=ON`.
 
-The CI (`.github/workflows/build.yml`) builds them all and attaches them to a GitHub Release when a
-`v*` tag is pushed.
+The CI (`.github/workflows/build.yml`) builds them all and, when a `v*` tag is pushed and every test has
+passed, attaches them to a GitHub Release. The unit tests and `--hello` run there on Linux, macOS and
+Windows (the cross build, on a Windows runner), the browser version's in Node. `pages.yml` publishes `site/`
+and the browser version from every push to `main`, after the browser version's tests.
 
 ## Not set up yet
 
@@ -189,7 +202,9 @@ here. The `vita` and `switch` presets expect `VITASDK` and `DEVKITPRO`.
 
 The game can be driven by an automation script (`src/game/autoscript.h`): clicks, keys, waits,
 screenshots, console commands and a bot that plays the whole campaign. `tests/scripts` holds the
-regression scripts; they run without a window or sound:
+regression scripts; they run without a window or sound. They need `timeout`, which macOS lacks
+(`brew install coreutils`), and the comparison needs Python with Pillow (`python3 -m pip install pillow`,
+in a virtual environment where the system's Python refuses it):
 
 ```bash
 ln -s /path/to/the/installed/game data      # or GHG_DATA=... (the CD works too)
@@ -202,15 +217,19 @@ tests/compare_batches.py runs/batch-A.txt runs/batch-B.txt
 The scripts run on virtual time (`--virtual-time`: the clock moves only when the game waits), so a
 build gives the same screenshots every time; `tests/compare_batches.py` compares two runs of
 `run_all.sh` pixel by pixel and line by line, which is how changes to the engine are checked.
+`run_all.sh` fails when a script does not end with exit status 0, and names it.
 `GHG_BIN=build/macos-asan/gearhead-garage` runs them on the sanitizer build. Each run writes
 `runs/<timestamp>/` (log, screenshots, saves). `tools/compare.py` puts a screenshot next to one of
 the original game taken under Wine.
 
 The rules of the official updates (setting `game_version`) need a game folder with Service Pack 1
-installed; `tests/scripts/sp1` holds their scripts, which `run_all.sh` leaves out:
+installed. `tests/scripts/sp1` holds their scripts; `run_all.sh` plays them on `GHG_DATA_LATEST`, by default
+`work/game/Latest` (made by `tools/latest_game.sh`, see [Browser](#browser-webassembly)), and says so when it
+skips them because there is no such game:
 
 ```bash
-GHG_DATA=/path/to/the/SP1/folder tools/run_script.sh tests/scripts/sp1/random_jobs.txt gearhead_seed=1
+GHG_DATA_LATEST=/path/to/the/SP1/folder tests/run_all.sh                   # with all the others
+GHG_DATA_LATEST=/path/to/the/SP1/folder tests/run_all.sh sp1/random_jobs   # one of them
 ```
 
 The campaign bot does not get through Service Pack 1's prices: job 22 (the Escort) pays $800 instead of
@@ -239,7 +258,7 @@ triangles and pixels per view since the last `perf`. `tests/scripts/bench.txt` t
 game draws most (the turning car in the workshop, the JunkYard and Car Lot walks):
 
 ```bash
-cmake -S . -B build/macos-null -DGHG_PLATFORM=null && cmake --build build/macos-null
+cmake -S . -B build/macos-null -DGHG_PLATFORM=null -DCMAKE_BUILD_TYPE=RelWithDebInfo && cmake --build build/macos-null
 tools/bench.sh 3        # the fastest of 3 runs per scene
 tools/bench-arm.sh      # 32-bit ARM: the Miyoo Mini build under emulation (only comparable with itself)
 ```

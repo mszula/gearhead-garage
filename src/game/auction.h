@@ -169,7 +169,8 @@ public:
 	void activate(int mode);
 	/** Auction_skipCar */
 	void skipCar();
-	void stopChatter();
+	/** Back to the workshop: the block lets go of the car, the chatter stops */
+	void leave();
 
 	/** Auction_update (vslot 14) */
 	void onRefresh() override;

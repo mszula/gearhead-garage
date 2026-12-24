@@ -1,0 +1,61 @@
+# The pause menu opened with the left button held: what it holds is given up, as if it was never let go
+# there. A part dragged from the bin stays in it, wherever the pointer is when the menu closes (here
+# over the Scrap Square); Show Condition goes off and the next click counts; the Spray Can falls silent.
+wait 4500
+putmech 0 @ROOT@/tests/scripts/data/campaign_end.mek
+slotload 0
+wait 2500
+givecar 4
+wait 500
+move 50 385
+wait 200
+down
+wait 300
+move 440 450
+wait 300
+shot @RUN@/h0_dragged.png
+key f10
+wait 300
+up
+wait 100
+key esc
+wait 500
+shot @RUN@/h1_not_scrapped.png
+dump bin
+click 280 61
+wait 1500
+move 580 118
+wait 100
+down
+wait 500
+shot @RUN@/h2_condition.png
+key f10
+wait 300
+up
+wait 100
+key esc
+wait 500
+shot @RUN@/h3_condition_off.png
+click 172 61
+wait 1500
+shot @RUN@/h4_next_click.png
+click 280 61
+wait 1500
+click 445 197
+wait 1000
+click 457 241
+wait 300
+movepaint 0
+wait 300
+down
+wait 300
+dump spray
+key f10
+wait 300
+up
+wait 100
+key esc
+wait 500
+dump spray
+shot @RUN@/h5_sprayed.png
+quit

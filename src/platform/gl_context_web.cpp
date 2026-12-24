@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The GPU renderer's GL context in a browser: WebGL 2 (else 1) on a canvas of its own, hidden (the
 // renderer draws into a framebuffer object and reads it back); SDL's renderer keeps its own context
-// on the page's canvas, current again after each use of this one
+// on the page's canvas, current again after each use of this one. A canvas has one context for good,
+// a lost one too, so every context gets a new canvas, which goes with it.
 #include <cstdlib>
 
 #include <emscripten.h>
@@ -9,15 +10,31 @@
 
 #include "platform/gl_context.h"
 
-// The canvas of this context (1x1: nothing is shown from it)
+// The canvas of a new context (1x1: nothing is shown from it), #ghg-gl from now on
 EM_JS(void, ghgMakeGLCanvas, (), {
-	if (document.getElementById('ghg-gl'))
-		return;
+	const old = document.getElementById('ghg-gl');
+	if (old)
+		old.removeAttribute('id'); // (of a context still in use)
 	const c = document.createElement('canvas');
 	c.id = 'ghg-gl';
 	c.width = c.height = 1;
 	c.style.display = 'none';
 	document.body.appendChild(c);
+});
+
+// No context came of it
+EM_JS(void, ghgRemoveGLCanvas, (), {
+	document.getElementById('ghg-gl').remove();
+});
+
+// The context goes at once, not when the browser gets round to it: a page may have only so many (16
+// in Chrome), and one more takes away the oldest, which is the one SDL shows the game with
+EM_JS(void, ghgDropGLCanvas, (int context), {
+	const gl = GL.getContext(context).GLctx;
+	const ext = gl.getExtension('WEBGL_lose_context'); // (null when it is lost already)
+	if (ext)
+		ext.loseContext();
+	gl.canvas.remove();
 });
 
 // What the browser says the GPU is: its renderer unmasked where it tells (WEBGL_debug_renderer_info),
@@ -53,6 +70,7 @@ public:
 	~WebGLContext() override {
 		if (emscripten_webgl_get_current_context() == _ctx)
 			emscripten_webgl_make_context_current(0);
+		ghgDropGLCanvas((int)_ctx);
 		emscripten_webgl_destroy_context(_ctx);
 	}
 	Api api() const override { return kApiES2; } // GLSL ES 1.00 runs on WebGL 1 and 2
@@ -79,6 +97,7 @@ public:
 		}
 		_bound = false;
 	}
+	bool lost() override { return emscripten_is_webgl_context_lost(_ctx); }
 	std::string hardware() const override { return _hardware; }
 
 private:
@@ -115,6 +134,7 @@ GLContext *GLContext::create(std::string &error) {
 				return new WebGLContext(ctx, version, !caveat);
 		}
 	}
+	ghgRemoveGLCanvas();
 	error = "no WebGL context";
 	return nullptr;
 }

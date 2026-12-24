@@ -7,6 +7,7 @@
 #include "game/sound.h"
 #include "game/tlv.h"
 #include "game/ui.h"
+#include "game/workshop.h"
 
 namespace Gearhead {
 
@@ -77,6 +78,14 @@ bool PartsBank::load(const TLVChunk &c) {
 			break;
 		}
 	}
+	// Only parts of the bank's model fit the cars that are repaired from it
+	for (std::vector<Part *> *list : { &bin, &yard })
+		for (uint i = list->size(); i-- > 0;)
+			if ((*list)[i]->modelId != modelId) {
+				warning("Part %d of car %d cannot be in the parts of car %d", (*list)[i]->def->id, (*list)[i]->modelId, modelId);
+				delete (*list)[i];
+				removeAt(*list, i);
+			}
 	return true;
 }
 
@@ -111,6 +120,10 @@ Mechanic::~Mechanic() {
 }
 
 void Mechanic::clear() {
+	// Every way that replaces or reloads the mechanic comes through here (signing in, loading a slot,
+	// giving up a job): the workshop must not keep pointers to the cars, parts and decals that go
+	if (g_engine && g_engine->_mechanic == this && g_engine->_workShop)
+		g_engine->_workShop->forgetMechanic();
 	for (uint i = 0; i < _banks.size(); i++)
 		delete _banks[i];
 	_banks.clear();
@@ -143,13 +156,33 @@ void Mechanic::init(const std::string &name, int id, float cash, int skillIndex)
 	_job = nullptr;
 }
 
-bool Mechanic::load(SeekableReadStream &stream) {
+/** Whether a car or a part in the save needs a car file that is there but cannot be read */
+static bool hasUnreadableCar(const TLVChunk &body) {
+	for (const TLVChunk *c : body.children()) {
+		if (c->id() == kTag_MECH_AUTO && g_engine->_cars.isUnreadable(c->getInt(kTag_CAR_ID, -1)))
+			return true;
+		if (c->id() == kTag_MECH_AUTO || c->id() == kTag_MECH_PARTSBANK)
+			for (const TLVChunk *p : c->children())
+				if ((p->id() == kTag_CAR_PART || p->id() == kTag_PBANK_INBINPART || p->id() == kTag_PBANK_INYARDPART) &&
+				    g_engine->_cars.isUnreadable(p->getInt(kTag_PART_AUTOID, 0)))
+					return true;
+	}
+	return false;
+}
+
+bool Mechanic::load(SeekableReadStream &stream, bool *carUnreadable) {
 	TLVChunk *root = TLVReader::parseFile(stream, kTag_MECHANICFILE);
 	if (!root)
 		return false;
 	const TLVChunk *body = root->find(kTag_MECHANIC);
 	if (!body || !body->isList()) {
 		delete root;
+		return false;
+	}
+	if (hasUnreadableCar(*body)) {
+		delete root;
+		if (carUnreadable)
+			*carUnreadable = true;
 		return false;
 	}
 
@@ -268,16 +301,27 @@ bool Mechanic::save(WriteStream &stream) const {
 	return w.close(stream);
 }
 
-void Mechanic::saveToDisk() const {
-	WriteStream *ws = g_engine->createMechanic(_id);
-	if (!ws)
-		return;
-	save(*ws);
-	ws->finalize();
-	delete ws;
+bool Mechanic::saveToDisk() {
+	const bool told = hasUnsaved();
+	_unsaved = MemoryWriteStream();
+	save(_unsaved);
+	if (saveUnsaved())
+		return true;
+	if (!told)
+		g_engine->tellNotSaved(_name);
+	return false;
 }
 
-void Mechanic::saveIfReal() const {
+bool Mechanic::saveUnsaved() {
+	if (!hasUnsaved())
+		return true;
+	if (!g_engine->writeMechanic(_id, _unsaved))
+		return false;
+	_unsaved = MemoryWriteStream();
+	return true;
+}
+
+void Mechanic::saveIfReal() {
 	if (_id < kMechanicIdCarDev && !_job)
 		saveToDisk();
 }
@@ -286,11 +330,11 @@ bool Mechanic::reloadFromDisk() {
 	debugC(1, kDebugGame, "Loading Mechanic from Disk: %d", _id);
 	const int id = _id;
 	const uint32 clock = _clockTime, skill = _skillCheckTime;
-	SeekableReadStream *s = g_engine->openMechanic(id);
-	bool ok = s && load(*s);
+	SeekableReadStream *s = hasUnsaved() ? new MemoryReadStream(_unsaved.getData(), _unsaved.size()) : g_engine->openMechanic(id);
+	const bool ok = s && load(*s);
 	delete s;
 	if (!ok)
-		init(_name, id, _cash, _skillIndex);
+		warning("Cannot read mechanic %d back", id);
 	_clockTime = clock;
 	_skillCheckTime = skill;
 	return ok;

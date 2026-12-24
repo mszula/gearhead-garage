@@ -76,6 +76,19 @@ public:
 	bool saveGameState(int slot);
 	/** "Name (Skill, $cash)" of the mechanic in @p slot; false when the slot is empty */
 	bool describeMechanic(int slot, std::string &desc);
+	/** Another number after the game wrote or deleted a mechanic: describeMechanic() may say something else */
+	uint32 mechanicsRevision() const { return _mechanicsRevision; }
+
+	/**
+	 * After the workshop's Exit, until the next sign-in: the original keeps the mechanic in memory, but he
+	 * is saved already, and his slot may have been deleted or given to another since
+	 */
+	bool signedOut() const { return _signedOut; }
+	void setSignedOut(bool out) { _signedOut = out; }
+	/** A save of mechanic @p name failed: the player is told at the end of a frame */
+	void tellNotSaved(const std::string &name) { _notSaved = name; }
+	/** The same before something that would lose the mechanic: true = @p leave ("Quit without saving") was chosen */
+	bool askNotSaved(const std::string &leave);
 	/** The clock stops while the game is paused (pause menu, window in the background) */
 	void setPaused(bool pause);
 	bool shouldQuit() const { return _quitRequested; }
@@ -136,6 +149,8 @@ public:
 	std::string mechanicSaveName(int id) const;
 	SeekableReadStream *openMechanic(int id);
 	WriteStream *createMechanic(int id);
+	/** Writes a mechanic's file; false (and a warning) when it is not on the disk, the old file is then still there */
+	bool writeMechanic(int id, const MemoryWriteStream &mek);
 	void deleteMechanic(int id);
 	bool mechanicExists(int id);
 
@@ -181,8 +196,12 @@ private:
 	void startGame();
 	/** A load from the menu, done at the start of a frame (it is requested from inside the event polling) */
 	void loadPendingSlot();
-	/** What closing the window saves (Alt+F4): the mechanic, unless a job is under way */
-	void saveAsOnClose();
+	/** Closing the window, or Alt+F4: the game ends when the frame does, with a save */
+	void closeWindow();
+	/** What closing the window saves: the mechanic, unless a job is under way or he has signed out; false when that failed */
+	bool saveAsOnClose();
+	/** Tells the player of a save that failed (tellNotSaved()) */
+	void showNotSaved();
 
 	/** Counts the play and, when it is time, asks for a tip: in the workshop between two jobs only */
 	void updateSupportNote();
@@ -204,6 +223,9 @@ private:
 	bool _paused;
 	int _pendingLoad;   ///< slot to sign in at the next frame, -1 = none
 	int _pendingJob;    ///< job the console offers at the next frame, -1 = none
+	bool _signedOut;
+	std::string _notSaved; ///< who could not be saved, until the player is told
+	uint32 _mechanicsRevision;
 	bool _f10Held, _escHeld; ///< the keys of the pause menu, down at the last frame
 	uint32 _playClock;       ///< Platform::millis() of the last frame, for the support note
 };

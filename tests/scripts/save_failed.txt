@@ -1,0 +1,33 @@
+# Saves that fail, as on a full disk (a folder has the name of the slot's temporary file): the player is told,
+# giving up a job goes back to the state before it, Exit asks first, and the next save that works has it all
+wait 4500
+putmech 0 @ROOT@/tests/scripts/data/campaign_end.mek
+slotload 0
+wait 2500
+savedir @RUN@/saves/mechanic0.mek.tmp
+savedir @RUN@/saves
+cash 100000
+job 1
+wait 1500
+click 295 367
+wait 2500
+shot @RUN@/n0_told.png
+key enter
+wait 500
+click 581 206
+wait 1200
+click 395 367
+wait 1500
+shot @RUN@/n1_job_given_up.png
+click 615 466
+wait 1500
+shot @RUN@/n2_exit_ask.png
+key enter
+wait 500
+shot @RUN@/n3_stayed.png
+savedir @RUN@/saves2
+click 615 466
+wait 1500
+shot @RUN@/n4_saved.png
+mechanics
+quit

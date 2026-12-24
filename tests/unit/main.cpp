@@ -7,6 +7,7 @@
 
 namespace Test {
 
+int g_checks = 0;
 static int g_failures = 0;
 static const char *g_current = "";
 
@@ -35,6 +36,6 @@ int main(int argc, char **argv) {
 		if (Test::g_failures != before)
 			failedTests++;
 	}
-	std::printf("%d tests, %d failed (%d checks)\n", run, failedTests, Test::g_failures);
+	std::printf("%d tests, %d failed (%d checks, %d failed)\n", run, failedTests, Test::g_checks, Test::g_failures);
 	return failedTests ? 1 : 0;
 }

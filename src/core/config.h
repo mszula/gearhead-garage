@@ -22,11 +22,11 @@ public:
 	int getInt(const std::string &key) const;
 	bool getBool(const std::string &key) const;
 
-	/** Stored in the file by save() */
+	/** Stored in the file by save(); from here on it counts instead of an override of the same key */
 	void set(const std::string &key, const std::string &value);
 	void setBool(const std::string &key, bool value) { set(key, value ? "true" : "false"); }
 	void setInt(const std::string &key, int value) { set(key, std::to_string(value)); }
-	/** For this run only (command line), not saved */
+	/** For this run only (command line) and until set() changes it, not saved */
 	void setOverride(const std::string &key, const std::string &value);
 
 	/** Reads @p path (missing is not an error) and remembers it for save() */

@@ -59,7 +59,7 @@ bool CLibArchive::open(SeekableReadStream *stream, const std::string &name) {
 	while (pos < 1024 && pos < fileSize && _stream->readByte() != 0)
 		pos++;
 	pos++;
-	if (pos >= 1024 || pos + 16 > fileSize)
+	if (pos >= 1024 || fileSize < 16 || pos > fileSize - 16)
 		return false;
 
 	byte magic[16];
@@ -73,7 +73,7 @@ bool CLibArchive::open(SeekableReadStream *stream, const std::string &name) {
 	pos += 16;
 
 	byte raw[kEntrySize];
-	while (pos + kEntrySize <= fileSize) {
+	while (pos <= fileSize && fileSize - pos >= kEntrySize) {
 		_stream->seek(pos);
 		if (_stream->read(raw, kEntrySize) != kEntrySize)
 			break;
@@ -97,8 +97,9 @@ bool CLibArchive::open(SeekableReadStream *stream, const std::string &name) {
 			debugC(3, kDebugResources, "CLibArchive %s: %s flags=%d size=%d", name.c_str(), member.c_str(), e.flags, e.size);
 		}
 
+		// (nearer than an entry is damage: a crafted chain would go through the file byte by byte)
 		const uint32 next = d[4];
-		if (next <= pos)
+		if (next < pos || next - pos < kEntrySize)
 			break;
 		pos = next;
 	}
@@ -123,6 +124,12 @@ SeekableReadStream *CLibArchive::createReadStreamForMember(const std::string &pa
 		return nullptr;
 	}
 
+	// The sizes are checked before there is room for them: a damaged entry claims gigabytes
+	if (e.offset > _stream->size() || e.storedSize > _stream->size() - e.offset ||
+	    ((e.flags & kFlagCompressed) && !Formats::canInflateTo(e.storedSize, e.size))) {
+		warning("CLibArchive: %s in %s is damaged", path.c_str(), _name.c_str());
+		return nullptr;
+	}
 	std::vector<byte> stored(e.storedSize);
 	_stream->seek(e.offset);
 	if (_stream->read(stored.data(), e.storedSize) != e.storedSize) {

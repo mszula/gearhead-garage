@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "formats/image.h"
 #include "game/base.h"
 #include "game/cardata.h"
 #include "game/detection.h"
@@ -58,10 +59,13 @@ bool decodeBitmapPixels(const TLVChunk &bm, int &w, int &h, std::vector<byte> &s
 	const int fmt = bm.getInt(kTag_BITMAP_FORMAT);
 	const TLVChunk *dataChunk = bm.find(kTag_BITMAP_DATA);
 	const TLVChunk *palChunk = bm.find(kTag_BITMAP_PALETTE);
-	if (w <= 0 || h <= 0 || !dataChunk)
+	if (w <= 0 || h <= 0 || w > Formats::kMaxImageSize || h > Formats::kMaxImageSize || !dataChunk)
 		return false;
 	const byte *data = dataChunk->data().data();
 	const uint32 dataSize = dataChunk->data().size();
+	// Every format has at least a byte per pixel: a few bytes of a file are not worth 64 MB of black
+	if ((uint32)(w * h) > dataSize)
+		return false;
 
 	src.resize(w * h * 4);
 	for (int i = 0; i < w * h; i++) {
@@ -250,24 +254,23 @@ Mesh3D *CarModel::readMesh(const TLVChunk &c) {
 		m->vertices[i].normal = readVec3(verts[i]->find(kTag_VERT_NORMAL));
 	}
 
-	const std::vector<const TLVChunk *> polys = c.findAll(kTag_MESH_POLY);
+	// (without vertices there is nothing the polygons could mean; everything that draws or picks them reads three)
+	const std::vector<const TLVChunk *> polys = verts.empty() ? std::vector<const TLVChunk *>() : c.findAll(kTag_MESH_POLY);
 	m->polys.resize(polys.size());
 	static const uint kVertTags[3] = { kTag_POLY_VERTINDEX1, kTag_POLY_VERTINDEX2, kTag_POLY_VERTINDEX3 };
 	static const uint kMapTags[3] = { kTag_POLY_MAP1, kTag_POLY_MAP2, kTag_POLY_MAP3 };
 	for (uint i = 0; i < polys.size(); i++) {
 		MeshPoly &p = m->polys[i];
 		for (int k = 0; k < 3; k++) {
-			p.v[k] = clip<int>(polys[i]->getInt(kVertTags[k]), 0, std::max<int>(0, (int)m->vertices.size() - 1));
+			p.v[k] = clip<int>(polys[i]->getInt(kVertTags[k]), 0, (int)m->vertices.size() - 1);
 			const TLVChunk *uv = polys[i]->find(kMapTags[k]);
 			const std::vector<float> f = uv ? uv->asFloatArray() : std::vector<float>();
 			p.uv[k][0] = f.size() > 0 ? f[0] : 0.0f;
 			p.uv[k][1] = f.size() > 1 ? f[1] : 0.0f;
 		}
 		p.fileMaterial = polys[i]->getInt(kTag_POLY_MATINDEX, 0);
-		if (!m->vertices.empty()) {
-			const Vec3 &a = m->vertices[p.v[0]].pos, &b = m->vertices[p.v[1]].pos, &cc = m->vertices[p.v[2]].pos;
-			p.normal = (b - a).cross(cc - a).normalized();
-		}
+		const Vec3 &a = m->vertices[p.v[0]].pos, &b = m->vertices[p.v[1]].pos, &cc = m->vertices[p.v[2]].pos;
+		p.normal = (b - a).cross(cc - a).normalized();
 	}
 
 	// World-space bounds
@@ -385,7 +388,7 @@ bool CarModel::load(Resources &res) {
 		case kTag_CD_SPECMESH: {
 			Mesh3D *m = readMesh(c);
 			std::vector<Mesh3D *> &list = (c.id() == kTag_CD_AUTOMESH) ? _meshes : _specMeshes;
-			if (m->index < 0) {
+			if (m->index < 0 || m->index >= kMaxMeshes) {
 				delete m;
 				break;
 			}
@@ -416,6 +419,11 @@ bool CarModel::load(Resources &res) {
 		}
 	}
 	delete root;
+	if (_parts.empty()) {
+		// (not a car; the junkyard and the jobs take random parts of it)
+		clear();
+		return false;
+	}
 
 	_specMeshes.resize(std::max(_specMeshes.size(), _meshes.size()));
 
@@ -476,7 +484,9 @@ void CarList::loadAll(Resources &res) {
 			_models.push_back(m);
 			debugC(1, kDebugGame, "Car %d: %s (%s)", m->_id, m->_name.c_str(), files[i].c_str());
 		} else {
+			warning("Cannot read the car file %s: the game goes on without this car", m->_path.c_str());
 			delete m;
+			_hasNameless = true;
 		}
 	}
 }
@@ -484,8 +494,11 @@ void CarList::loadAll(Resources &res) {
 CarModel *CarList::find(int id, bool load) {
 	for (uint i = 0; i < _models.size(); i++) {
 		if (_models[i]->_id == id) {
-			if (load && !_models[i]->isLoaded() && _res)
-				_models[i]->load(*_res);
+			// (without its parts a model must not be used: the player's would be dropped, and lost at the next save)
+			if (load && !_models[i]->isLoaded() && !(_res && _models[i]->load(*_res))) {
+				warning("Cannot read the car file %s", _models[i]->_path.c_str());
+				return nullptr;
+			}
 			return _models[i];
 		}
 	}

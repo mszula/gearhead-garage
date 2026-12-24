@@ -88,7 +88,7 @@ void PartButton::renderMesh(Renderer3D &r3d, const CarModel *model, const PartDe
 		if (condition == 3 && !pd->multiMaterials.empty()) {
 			const int mi = pd->multiMaterials[std::min<uint>(k, pd->multiMaterials.size() - 1)];
 			m = (mi >= 0 && mi < (int)model->_materials.size()) ? model->_materials[mi] : nullptr;
-			if (j < pd->switchPolys.size() && (int)c == pd->switchPolys[j] - 1) {
+			if (j < pd->switchPolys.size() && (int)c + 1 == pd->switchPolys[j]) {
 				k++;
 				j++;
 			}
@@ -269,7 +269,8 @@ void PartList::draw() {
 			if (r3d) {
 				r3d->beginFrame(b.rect(), _clearColour);
 				b.drawPartData(*r3d, _model);
-				r3d->endFrame(*gfx);
+				if (!r3d->endFrame(*gfx))
+					return draw(); // (the GPU was lost: once more, in software)
 			} else {
 				gfx->fill(kPageFront, b.rect(), gfx->rgb(_clearColour.x, _clearColour.y, _clearColour.z));
 			}
@@ -286,7 +287,8 @@ void PartList::draw() {
 			if (_buttons[i]->_part)
 				_buttons[i]->drawPart(*r3d);
 		r3d->setViewport(_rect);
-		r3d->endFrame(*gfx);
+		if (!r3d->endFrame(*gfx))
+			return draw(); // (the GPU was lost: once more, in software)
 	} else {
 		gfx->fill(kPageFront, _rect, 0);
 	}
@@ -377,7 +379,15 @@ void PartsBin::onScrapClick(Button */*b*/) {
 	g_engine->_msgBox->message("Scrap Square", "Drag parts from the Parts Bin onto the Scrap Square to scrap them.", kDlgButtonOk);
 }
 
-Point PartsBin::dragImage(const Rect &rect) {
+/** What ticks during a drag: nothing; it is told when the button is taken away (Input::cancelLeft) */
+class DragPane : public Pane {
+public:
+	DragPane() : _cancelled(false) {}
+	void onLCancel() override { _cancelled = true; }
+	bool _cancelled;
+};
+
+bool PartsBin::dragImage(const Rect &rect, Point &drop) {
 	// Screen_dragImage: the cell follows the pointer until the button is released
 	Gfx *gfx = g_engine->_gfx;
 	Input *in = g_engine->_input;
@@ -388,7 +398,7 @@ Point PartsBin::dragImage(const Rect &rect) {
 	Surface under(src.width(), src.height(), gfx->format());
 	const Point offset(src.left - in->mouse().x, src.top - in->mouse().y);
 
-	Pane modal;
+	DragPane modal;
 	Widget *savedKey = in->keyTarget();
 	in->releaseCapture();
 	in->setRoot(&modal);
@@ -398,7 +408,8 @@ Point PartsBin::dragImage(const Rect &rect) {
 	cur.moveTo(in->mouse().x + offset.x, in->mouse().y + offset.y);
 	under.simpleBlitFrom(gfx->front(), cur, Point(0, 0));
 	Point last = in->mouse();
-	while ((in->buttons() & 1) && g_engine->runFrame()) {
+	bool running = true;
+	while ((in->buttons() & 1) && (running = g_engine->runFrame())) {
 		if (in->mouse() == last)
 			continue;
 		last = in->mouse();
@@ -417,7 +428,8 @@ Point PartsBin::dragImage(const Rect &rect) {
 	in->setRoot(g_engine->_workShop);
 	in->setKeyTarget(savedKey);
 	in->releaseCapture();
-	return in->mouse();
+	drop = in->mouse();
+	return running && !modal._cancelled;
 }
 
 void PartsBin::onDragPart(Button *b) {
@@ -429,7 +441,9 @@ void PartsBin::onDragPart(Button *b) {
 	WorkShopScreen *ws = g_engine->_workShop;
 	Rect r = pb->rect();
 	r.grow(1);
-	const Point drop = dragImage(r);
+	Point drop;
+	if (!dragImage(r, drop))
+		return; // the part stays in the bin
 
 	if (ws->_carView.contains(drop)) {
 		// Onto the car: open the part's region and attach it with the Air Ratchet

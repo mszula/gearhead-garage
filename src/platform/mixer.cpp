@@ -39,7 +39,9 @@ std::shared_ptr<const PcmClip> decodeWav(const std::uint8_t *data, std::size_t s
 			pcmSize = std::min<std::size_t>(len, avail);
 			break;
 		}
-		pos += 8 + len + (len & 1);
+		if (len > avail)
+			break;
+		pos += 8 + (std::size_t)len + (len & 1);
 	}
 	if (format != 1 || (channels != 1 && channels != 2) || rate <= 0 || (bits != 8 && bits != 16) || !pcm)
 		return nullptr;
@@ -163,7 +165,7 @@ void mix(std::int16_t *out, int frames) {
 			if (v.pos >= len) {
 				if (!v.loop)
 					break;
-				v.pos -= len;
+				v.pos %= len; // (a step can be longer than a short clip)
 			}
 			{
 				const std::size_t f = (std::size_t)(v.pos >> 32);

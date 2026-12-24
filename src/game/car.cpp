@@ -193,11 +193,11 @@ bool CarInstance::canAttachId(int id, AssemblyError *err) const {
 	return e.ids.empty();
 }
 
-bool CarInstance::installRandomPart(int id, float centre, float spread, int maxParts, bool allowCustom) {
+bool CarInstance::installRandomPart(int id, float centre, float spread, int maxParts, bool allowCustom, int depth) {
 	const float lo = std::max(0.0f, centre - spread);
 	const float hi = std::min(3.99f, centre + spread + 1.0f);
 	const PartDef *pd = _model->findPart(id);
-	if (!pd)
+	if (!pd || depth > kMaxPartDepth) // (parts of a damaged car file can need each other in a circle)
 		return false;
 	if (!allowCustom && pd->custom)
 		return false;
@@ -211,7 +211,7 @@ bool CarInstance::installRandomPart(int id, float centre, float spread, int maxP
 		// Every dependency is installed again, so in 1.0 one that is already on the car
 		// (code 1) stops the part from being installed
 		for (uint i = 0; i < pd->attachDep.size() && pd->attachDep[i] >= 0; i++)
-			if (!installRandomPart(pd->attachDep[i], centre, spread, maxParts, allowCustom))
+			if (!installRandomPart(pd->attachDep[i], centre, spread, maxParts, allowCustom, depth + 1))
 				return false;
 	}
 	const int c = (int)(lo + _rnd.frand(hi - lo));
@@ -262,6 +262,12 @@ void CarInstance::load(const TLVChunk &c) {
 			break;
 		case kTag_CAR_PART: {
 			Part *p = loadPart(*ch);
+			if (p && p->modelId != _model->_id) {
+				// A part's mesh index counts the meshes of its own model, and this one may have fewer
+				warning("Part %d of car %d cannot be on a car %d", p->def->id, p->modelId, _model->_id);
+				delete p;
+				p = nullptr;
+			}
 			if (p)
 				_parts.push_back(p);
 			break;
@@ -313,15 +319,15 @@ void CarInstance::save(TLVWriter &w) const {
 	w.end();
 }
 
-void CarInstance::removePartRecursive(int id) {
+void CarInstance::removePartRecursive(int id, int depth) {
 	const PartDef *pd = _model->findPart(id);
-	if (!pd)
+	if (!pd || depth > kMaxPartDepth)
 		return;
 	for (uint i = 0; i < pd->removeDep.size(); i++) {
 		if (pd->removeDep[i] < 0)
 			break;
 		if (isInstalled(pd->removeDep[i]))
-			removePartRecursive(pd->removeDep[i]);
+			removePartRecursive(pd->removeDep[i], depth + 1);
 	}
 	for (uint i = 0; i < _parts.size(); i++) {
 		if (_parts[i]->def->id == id) {
@@ -395,7 +401,7 @@ void CarInstance::applyBaseMaterials(const Part *part) {
 		uint k = 0, j = 0;
 		for (uint c = 0; c < mats.size(); c++) {
 			mats[c] = fileMaterial(pd->multiMaterials[std::min<uint>(k, pd->multiMaterials.size() - 1)]);
-			if (j < pd->switchPolys.size() && (int)c == pd->switchPolys[j] - 1) {
+			if (j < pd->switchPolys.size() && (int)c + 1 == pd->switchPolys[j]) {
 				k++;
 				j++;
 			}

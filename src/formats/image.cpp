@@ -77,7 +77,7 @@ bool decodeTGA(const std::uint8_t *data, std::size_t size, Image &out) {
 	const int w = le16(data + 12), h = le16(data + 14), bits = data[16], desc = data[17];
 	const bool rle = type >= 9;
 	const int base = rle ? type - 8 : type;
-	if (base < 1 || base > 3 || w <= 0 || h <= 0)
+	if (base < 1 || base > 3 || w <= 0 || h <= 0 || w > kMaxImageSize || h > kMaxImageSize)
 		return false;
 	if (base == 1 && (cmType != 1 || bits != 8))
 		return false;
@@ -87,6 +87,9 @@ bool decodeTGA(const std::uint8_t *data, std::size_t size, Image &out) {
 	std::size_t pos = 18 + idLen;
 	std::vector<std::uint8_t> cmap;
 	if (cmType == 1) {
+		// (tgaPixel reads whole bytes of these depths only)
+		if (cmLen && cmBits != 8 && cmBits != 15 && cmBits != 16 && cmBits != 24 && cmBits != 32)
+			return false;
 		const int entryBytes = (cmBits + 7) / 8;
 		if (pos + (std::size_t)cmLen * entryBytes > size)
 			return false;
@@ -97,7 +100,11 @@ bool decodeTGA(const std::uint8_t *data, std::size_t size, Image &out) {
 	}
 
 	const int pixBytes = (bits + 7) / 8;
-	std::vector<std::uint8_t> pixels((std::size_t)w * h * 4);
+	const std::size_t count = (std::size_t)w * h;
+	// The least the pixels can take, before there is room for them (a packet has up to 128)
+	if (pos > size || (rle ? (count + 127) / 128 * (1 + pixBytes) : count * pixBytes) > size - pos)
+		return false;
+	std::vector<std::uint8_t> pixels(count * 4);
 	auto put = [&](std::size_t i, const std::uint8_t *p) {
 		std::uint8_t *o = &pixels[i * 4];
 		if (base == 1) {
@@ -110,7 +117,6 @@ bool decodeTGA(const std::uint8_t *data, std::size_t size, Image &out) {
 			tgaPixel(p, base == 3 ? 8 : bits, o);
 		}
 	};
-	const std::size_t count = (std::size_t)w * h;
 	std::size_t i = 0;
 	while (i < count) {
 		if (!rle) {
@@ -164,18 +170,20 @@ bool decodeBMP(const std::uint8_t *data, std::size_t size, Image &out) {
 	const int bits = le16(data + 28);
 	const std::uint32_t comp = le32(data + 30);
 	std::uint32_t colours = le32(data + 46);
-	if (hdr < 40 || w <= 0 || h == 0 || comp != 0 || (bits != 8 && bits != 24 && bits != 32))
+	if (hdr < 40 || w <= 0 || w > kMaxImageSize || h == 0 || h < -kMaxImageSize || h > kMaxImageSize || comp != 0 ||
+	    (bits != 8 && bits != 24 && bits != 32))
 		return false;
 	const bool topDown = h < 0;
 	if (topDown)
 		h = -h;
 	if (bits == 8 && (colours == 0 || colours > 256))
 		colours = 256;
-	const std::uint8_t *pal = data + 14 + hdr;
-	if (bits == 8 && (std::size_t)(pal - data) + colours * 4 > size)
+	// (what is left is compared: the sums would wrap where size_t has 32 bits)
+	if (hdr > size - 14 || (bits == 8 && colours * 4 > size - 14 - hdr))
 		return false;
+	const std::uint8_t *pal = data + 14 + hdr;
 	const std::size_t stride = ((std::size_t)w * bits / 8 + 3) & ~(std::size_t)3;
-	if (offset + stride * h > size)
+	if (offset > size || stride * h > size - offset)
 		return false;
 	out.w = w;
 	out.h = h;

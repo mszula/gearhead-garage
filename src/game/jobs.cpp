@@ -86,19 +86,25 @@ void JobList::loadAll(Resources &res, MsvcRandom &rnd) {
 }
 
 Job *JobList::pickNext(const Mechanic &mech, CarList &cars) {
-	Job *best = nullptr;
-	float bestFee = 1e13f;
-	for (uint i = 0; i < _jobs.size(); i++) {
-		Job &job = _jobs[i];
-		if (job.fee <= bestFee && !hasCompletedJob(mech, job.id)) {
-			CarModel *model = cars.find(job.carId, false);
-			if (model && model->_minSkill <= mech._skillIndex) {
-				best = &job;
-				bestFee = job.fee;
+	std::vector<int> unreadable; // the cars of jobs that cannot be done: their file is damaged
+	for (;;) {
+		Job *best = nullptr;
+		float bestFee = 1e13f;
+		for (uint i = 0; i < _jobs.size(); i++) {
+			Job &job = _jobs[i];
+			if (job.fee <= bestFee && !hasCompletedJob(mech, job.id)) {
+				CarModel *model = cars.find(job.carId, false);
+				if (model && model->_minSkill <= mech._skillIndex &&
+				    std::find(unreadable.begin(), unreadable.end(), job.carId) == unreadable.end()) {
+					best = &job;
+					bestFee = job.fee;
+				}
 			}
 		}
+		if (!best || !cars.isUnreadable(best->carId))
+			return best;
+		unreadable.push_back(best->carId);
 	}
-	return best;
 }
 
 Job *JobList::findById(int id) {

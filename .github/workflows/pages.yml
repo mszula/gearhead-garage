@@ -1,5 +1,7 @@
 # The project's web page (site/) on GitHub Pages, with the browser version under play/: its page and
-# engine built from main (tools/package.sh web), in the same container as the web job of build.yml.
+# engine built from main (tools/package.sh web), in the same container as the web job of build.yml and
+# after the same tests: when one fails, the page stays as it is. (They run here once more, so that a
+# deploy by hand has them too and nothing has to be matched with a run of build.yml.)
 # The game's data is not here: the repository variable GHG_WEB_DATA_URL says where the page looks for
 # it (docs/WEB.md); without it play/ says the data is not there. The latest release is read by the page
 # itself from the GitHub API, so a new release needs no redeploy.
@@ -12,10 +14,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# (the deploy job asks for more)
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -33,6 +34,12 @@ jobs:
           fetch-depth: 0
       - run: apt-get update && apt-get install -y cmake zip
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # The tests of build.yml's web job
+      - run: cmake --preset web-node && cmake --build build/web-node -j4
+      - run: node build/web-node/cxx-check.js
+      - run: node build/web-node/gearhead-tests.js
+      - run: node tests/web/data_test.js
+      - run: node tests/web/saves_test.js
       - run: cmake --preset web && cmake --build build/web -j4 --target gearhead-garage
       - run: tools/package.sh web
         env:
@@ -45,6 +52,10 @@ jobs:
   deploy:
     needs: play
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

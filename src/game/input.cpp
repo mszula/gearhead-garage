@@ -13,7 +13,7 @@ static Point clampPointer(const Point &p) {
 }
 
 Input::Input() : _root(nullptr), _capture(nullptr), _keyTarget(nullptr), _hook(nullptr), _controls(nullptr),
-	_buttons(0), _prevButtons(0), _wasd(true) {
+	_buttons(0), _prevButtons(0), _leftCancelled(false), _wasd(true) {
 	for (int i = 0; i < 256; i++)
 		_keys[i] = false;
 	for (int i = 0; i < 8; i++)
@@ -85,7 +85,19 @@ void Input::injectButton(int button, bool down) {
 	ButtonChange c;
 	c.button = button;
 	c.down = down;
+	c.cancel = false;
 	_pending.push_back(c);
+}
+
+void Input::injectLeftCancel() {
+	injectButton(0, false);
+	_pending.back().cancel = true;
+}
+
+void Input::cancelLeft() {
+	// (also a button that came up in this very frame: nobody was told yet)
+	if ((_buttons | _prevButtons) & 1)
+		send(mouseTarget(), Event(kEvLCancel, _mouse));
 }
 
 void Input::injectKey(int scanCode, int ascii, bool down) {
@@ -101,6 +113,7 @@ void Input::resetState() {
 		_arrowKey[i] = _arrowLetter[i] = false;
 	_buttons = _prevButtons = 0;
 	_pending.clear();
+	_leftCancelled = false;
 	_prevMouse = _mouse;
 }
 
@@ -153,6 +166,8 @@ bool Input::poll() {
 				_buttons |= (1 << b);
 			else
 				_buttons &= ~(1 << b);
+			if (b == 0)
+				_leftCancelled = _pending[i].cancel;
 			removeAt(_pending, i);
 			break;
 		}
@@ -178,7 +193,7 @@ void Input::dispatchFrame() {
 	if (_mouse != _prevMouse)
 		send(MOUSE_TARGET, Event(kEvMouseMove, _mouse));
 	if (!lNow && lPrev)
-		send(MOUSE_TARGET, Event(kEvLUp, _mouse));
+		send(MOUSE_TARGET, Event(_leftCancelled ? kEvLCancel : kEvLUp, _mouse));
 	if (lNow)
 		send(MOUSE_TARGET, Event(kEvLHeld, _mouse));
 	if (lNow && !lPrev)

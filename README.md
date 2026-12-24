@@ -43,7 +43,7 @@ The packages come with each [release](https://github.com/mszula/gearhead-garage/
 | --- | --- | --- |
 | Windows x86_64 | `gearhead-garage-windows-x86_64.zip` | the game and the unit tests run (checked under Wine) |
 | macOS, Apple silicon | `gearhead-garage-macos.zip` | the game runs, every test passes |
-| Linux x86_64, Steam Deck | `gearhead-garage-linux-x86_64.tar.gz` | every test passes in a container; needs the system's SDL2 and glibc 2.27 |
+| Linux x86_64, Steam Deck | `gearhead-garage-linux-x86_64.tar.gz` | every test passes in a container; needs the system's SDL2 (2.0.14 or newer) and glibc 2.27 or newer: Debian 11, Ubuntu 22.04 and later |
 | PortMaster handhelds (aarch64, armhf) | `gearhead-garage-portmaster.zip` | every test passes in containers; not tried on a device yet |
 | Miyoo Mini (OnionOS) | `gearhead-garage-miyoo-mini.zip` | runs under emulation; not tried on a device yet |
 | A web server | `gearhead-garage-web.zip` | plays in Chrome, Firefox and Safari; you provide the data ([docs/WEB.md](docs/WEB.md)) |
@@ -78,7 +78,8 @@ cmake --build build/macos
 ./build/macos/gearhead-garage --data /path/to/the/game
 ```
 
-[docs/BUILDING.md](docs/BUILDING.md) covers every target, the packages and the test scripts.
+SDL2 has to be 2.0.14 or newer (Debian 11, Ubuntu 22.04). [docs/BUILDING.md](docs/BUILDING.md) covers
+every target, the packages and the test scripts.
 
 ## Documentation
 
@@ -108,7 +109,8 @@ author of the port, not to the makers of the game. The game itself asks after ha
 
 Copyright (C) 2026 Mateusz Szuła. The code is free software under the GNU General Public License,
 version 3 or later: see [LICENSE](LICENSE). `src/third_party/stb/stb_image_write.h` is public domain or
-MIT, at your choice.
+MIT, at your choice. `src/formats/inflate.cpp` is an altered version of zlib's `puff.c`, © 2002-2013 Mark
+Adler, whose license is at the top of the file.
 
 Gearhead Garage (© 1999 Ratloop, Inc.) was developed by Mekada and published by Head Games. This is an
 unofficial reimplementation of its engine and contains none of the game's files; the screenshots here and

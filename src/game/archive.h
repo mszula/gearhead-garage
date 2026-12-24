@@ -32,6 +32,9 @@ public:
 
 	const std::string &getName() const { return _name; }
 
+	/** Encrypts or decrypts a directory entry or a member (public: the unit tests build an archive with it) */
+	void xorKeyStream(byte *buf, uint32 size) const;
+
 private:
 	enum {
 		kFlagBlockCipher = 1,
@@ -47,8 +50,6 @@ private:
 	};
 
 	typedef std::unordered_map<std::string, Entry, IgnoreCaseHash, IgnoreCaseEqual> EntryMap;
-
-	void xorKeyStream(byte *buf, uint32 size) const;
 
 	EntryMap _entries;
 	SeekableReadStream *_stream;

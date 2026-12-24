@@ -81,6 +81,7 @@ public:
 	void onLDown(const Point &p) override;
 	void onLUp(const Point &p) override;
 	void onLHeld(const Point &p) override;
+	void onLCancel() override;
 	void onRDown(const Point &p) override;
 	void onRHeld(const Point &p) override;
 	void onRefresh() override { setDirty(true); }

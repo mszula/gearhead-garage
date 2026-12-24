@@ -569,6 +569,17 @@ void WorkShopScreen::forgetCar() {
 	_carView.setCar(nullptr);
 	_carView.clearFocus();
 	_bin.clear();
+	_sprayCan->forgetGrid();
+}
+
+void WorkShopScreen::forgetMechanic() {
+	if (!_loaded)
+		return;
+	forgetCar();
+	// The decal held by the pointer and the browser's "Last Used" are the mechanic's own copies
+	_sprayCan->clearDecal();
+	_decalBrowser->forgetDecals();
+	updateToolCursor(g_engine->_input->mouse());
 }
 
 void WorkShopScreen::drawPartInfo(const std::string &text) {
@@ -590,6 +601,9 @@ void WorkShopScreen::activate() {
 	m->drawCash();
 	g_engine->_input->activateScreen(this);
 	showToolCursor(false);
+	// Another car than the one left here (the Car Lot, an auction): the part under the pointer was the old one's
+	if (_carView.car() != m->_car)
+		_airRatchet.clearHover();
 	_carView.setCar(m->_car);
 	if (!m->_car)
 		_bin.clear();

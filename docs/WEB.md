@@ -135,13 +135,21 @@ Built in W1 (2026-11-07): `tools/web_manifest.py`, `src/platform/web_data.cpp` (
   3. *The background*: everything else the game may read, in the order of first use. It waits
      while any start or miss block is wanted, so as not to share the line, and stays off when
      the browser asks to save data (`navigator.connection.saveData`).
-* **Retries and checks**: a failed request is tried again 4 times (0.5, 1, 2, 4 s later); every
-  block is checked against its SHA-256; a server that ignores ranges sends the whole cabinet once,
-  and it is all kept.
-* **The browser keeps every block** (IndexedDB, keyed by the cabinet's hash and the block) and
-  asks for persistent storage at Play. A later visit fetches nothing and reads the start's blocks
-  in one transaction before the player presses Play; another cabinet (hash) gets a cache of its
-  own. Without IndexedDB (a private window) the blocks come from the network every time.
+* **Retries and checks**: a request that fails for want of a line or a server (no answer, nothing
+  for 30 s, 5xx, 429) is made again until it works: after 0.5 s, then twice as long each time, at most
+  10 s, and at once when the browser is online again or the game reads something new. Meanwhile the
+  bar and the sign over the picture say so. What is wrong with the file itself (404, a block that
+  does not match its SHA-256, which is then asked for past the browser's cache) is given up after 5
+  tries, and the page shows why with Try Again; in the game only when the game reads that block.
+* **A server that ignores ranges** sends the whole file for each request: the first such answer is
+  read and all of it kept, and the other requests for that file are dropped and wait for it.
+* **The browser keeps every block** (IndexedDB, keyed by the cabinet's hash and the block) and asks
+  for persistent storage at Play. A later visit fetches nothing and reads the start's blocks in one
+  transaction before the player presses Play; another cabinet (hash) gets a cache of its own, and
+  once its start is all here the page deletes the blocks of the others (`GhgData.forgetOthers()`),
+  unless an open tab still plays from them: each page holds a shared Web Lock named by its cabinet,
+  and without Web Locks nothing is deleted. Without IndexedDB (a private window) the blocks come
+  from the network every time.
 * **Fallback** (not built yet): the same loader reading a `data1.cab` the player chooses
   (`File.slice` instead of `fetch`), so that the page needs no data on a server at all.
 
@@ -223,12 +231,14 @@ Indycar's sounds; "Impact Wrench" in the workshop's pictures), the Santa car, an
 
 ### The server
 
-* Any static host that answers range requests (`Accept-Ranges: bytes`, `206`), serves
-  `data1.cab` without `Content-Encoding` (it is compressed already) and
-  `Cache-Control: public, max-age=31536000, immutable`; the page and the engine with
-  `Cache-Control: no-cache` (revalidated, so a new version reaches the players at once), the
-  engine as `application/wasm`; and https (the service worker, IndexedDB and the hash checks need
-  a secure context). `data1.cab` is 28 MB, more than some static hosts take in one file.
+* Any static host that answers range requests (`Accept-Ranges: bytes`, `206`), serves `data1.cab`
+  without `Content-Encoding` (it is compressed already) and `Cache-Control: public,
+  max-age=31536000, immutable`; the engine as `application/wasm`; the page best with `Cache-Control:
+  no-cache` (revalidated, so a new version reaches the players at once). GitHub Pages sends
+  `max-age=600` for everything and cannot be told otherwise, so a player may get the old page for
+  ten minutes after a deploy, but always whole: the page names its files with their contents' hash
+  ("Versions" below). And https (the service worker, IndexedDB and the hash checks need a secure
+  context). `data1.cab` is 28 MB, more than some static hosts take in one file.
 * Two layouts, both in the release package (`tools/package/web/`: README.txt, nginx.conf,
   r2-cors.json):
   1. *One server* (nginx): the page at the root, the data in `data/`; no CORS.
@@ -268,8 +278,9 @@ Indycar's sounds; "Impact Wrench" in the workshop's pictures), the Santa car, an
    Workshop view; one origin, so the game embedded there and on its own page share the saves and the
    downloaded data. The game's files are never on GitHub: `GHG_WEB_DATA_URL` names where the page
    looks for them (section 2, "The server"), and without them `play/` says the data is not there.
-7. **Saves and settings** in IndexedDB (Emscripten's IDBFS mounted at the prefDir), written back
-   after every save and settings write. The page asks for persistent storage
+7. **Saves and settings** in IndexedDB (the prefDir is a folder in memory that `web/saves.js` keeps in
+   step with it, in the form of Emscripten's IDBFS), written back after every save and settings
+   write. The page asks for persistent storage
    (`navigator.storage.persist()`) and can export and import the saves (the `.mek` files, the same
    as the PC's and the original's).
 8. **When the tab goes away** (`visibilitychange` to hidden, `pagehide`) the game does what closing
@@ -293,8 +304,9 @@ Done (W0, 2026-11-07; how to build: [BUILDING.md](BUILDING.md#browser-webassembl
   then draw on one, whatever `render_threads` says (so the unit tests pass on one thread too).
 * `data_search.cpp`: no folder dialog and no disc search there (already so, without the warning).
 * `--read-log`: every read of a data file with its offset and length, among the debug lines.
-* `web/index.html`, a development page: a canvas filling the window at 4:3, Play, `?args=`;
-  `GHG_WEB_DATA` packs an installed game next to it, for local tests only.
+* `web/index.html`, a development page: a canvas filling the window at 4:3, Play, `?args=` (on
+  localhost; what a published page takes of it: "The page" below); `GHG_WEB_DATA` packs an installed
+  game next to it, for local tests only.
 * `tools/web_tests.sh <native batch>`: the unit tests (45 of 45) and the scripts in Node, compared
   with a native batch: 30 of 31 the same, the campaign included; `graphics_menu` only in the GPU
   renderer's line. In Chrome the game starts, the workshop and the auction (loaded when first
@@ -307,14 +319,35 @@ page instead of `SDL_ShowSimpleMessageBox` (W3).
 
 Done (W2, 2026-11-07):
 
-* `prefDir()` is `/persist/` in the browser, which the page mounts as IDBFS (`web/saves.js`) before
-  the game starts: `gearhead.cfg` and `saves/` as on a PC, kept in IndexedDB. Every finished write
-  and removed save tells the page (`fs.cpp`), which writes the folder back 300 ms later, one write
-  at a time.
-* When the page is hidden (`visibilitychange`, `pagehide`) it calls `ghg_page_hidden()`: between
-  two frames the game saves at once what closing the window saves (`saveAsOnClose()`: the
-  mechanic, unless a job is under way, and the settings); in the middle of a frame (waiting for
-  data) at its next `delay()`. The page writes the folder back at once.
+* `prefDir()` is `/persist/` in the browser, which the page fills from IndexedDB (`web/saves.js`)
+  before the game starts: `gearhead.cfg` and `saves/` as on a PC. Every finished write and removed
+  save tells the page (`fs.cpp`), which writes the changes back 300 ms later, one write at a time.
+* **Merged, not copied** (2026-12-24). Before that the page used Emscripten's IDBFS, whose
+  `syncfs()` makes the store equal to the page's folder: a second tab, even one where nobody had
+  pressed Play, deleted or rolled back on its next hiding what another had saved, and a page that
+  had failed to read the store emptied it. Now `GhgSaves.merge()` compares three things for each
+  file in one transaction: the folder, the store, and what both had in common the last time.
+  * Changed or deleted here only: written to the store. Changed or deleted there only: taken into the
+    folder, but not while the game runs (it would save over it unseen).
+  * Changed in both: the store's stays, and this page's goes beside it as the first free
+    `mechanicN.mek` with that number inside (`MECH_ID`, which the game goes by), where the page then
+    keeps saving it; the page tells the player. From the eleventh mechanic on the sign-in sheet has no
+    row for it, and it is only in the export. Of the settings the last change stays.
+  * The store is still IDBFS's to the letter (database `/persist`, version 21, `FILE_DATA`), so older
+    saves load, and `-lidbfs.js` stays linked for a page from a browser's cache that still wants it.
+* **One tab plays at a time**: Play takes a Web Lock (`gearhead-garage-game`); where another tab has
+  it, the page says so and offers Try Again or to play all the same. A browser without Web Locks
+  goes without the question; the merge keeps both games' saves there too.
+* **When the storage fails.** Read at start: tried 4 times in 4 s, then the page says that the saves
+  could not be read and offers Try Again or to play without them; nothing is ever written without
+  having read the store in the same transaction, so what is there stays, and a mechanic made
+  meanwhile goes beside it. Written later (a full disk): a note over the page or the game with an
+  export button, and a new try every 10 s; import says it too.
+* When the page is hidden or left (`visibilitychange`, `beforeunload`, `pagehide`) it calls
+  `ghg_page_hidden()`: between two frames the game saves at once what closing the window saves
+  (`saveAsOnClose()`: the mechanic, unless a job is under way or he has signed out, and the
+  settings); in the middle of a frame (waiting for data) at its next `delay()`. The page writes the
+  folder back at once.
 * **Safari's back-forward cache**: a page left for another one is kept frozen in it, and frozen
   only when the next page comes, a moment after `pagehide`; Safari also sends the
   `visibilitychange` after `pagehide`, the other way round from Chrome. The page then started its
@@ -326,25 +359,29 @@ Done (W2, 2026-11-07):
   would never have ended anyway, so nothing is lost that was kept before. Checked in Safari: three
   rounds of leaving the game for another page in the same tab, each next page ready at once, and a
   mechanic made just before leaving, written when the page came back and read by the next one.
+  A page that comes back while another plays, or after one has saved, starts over (a reload) with
+  the saves of both.
   Chrome keeps the game's page out of its cache (`persisted` false) and goes the old way.
 * The sign-in screen's Exit ends `main()`; `Platform::shutdown()` hands over to the page, which
   writes the saves back and shows "Play again" (a reload).
 * The start screen exports the saves as a zip (stored, the PC's file names) and imports one, or
   `.mek` files; the original's `N.mek` becomes `mechanicN.mek`, and replacing a save asks first.
 * **Continue on the home page** (2026-11-08): after the folder is read and after every write-back
-  the page notes the newest `mechanicN.mek` (by its time) in `localStorage` as `ghg-mechanic`
-  (`{slot, name, cash}`, read from its `MECH_NAME` and `MECH_CASH`), or removes the note when there
-  is none. The home page (the same origin) then offers "Continue: name" and starts the game with
-  `--load slot`, which signs that mechanic in, or shows the sign-in sheet when the slot is empty.
-  Checked in Chrome: a mechanic written into the folder gives the note, removing it takes it away,
-  and Continue starts the frame with `--load`.
+  the page notes the newest `mechanicN.mek` the store has (by its time) in `localStorage` as
+  `ghg-mechanic` (`{slot, name, cash}`, read from its `MECH_NAME` and `MECH_CASH`), or removes the
+  note when there is none. The home page (the same origin) then offers "Continue: name" and starts
+  the game with `--load slot`, which signs that mechanic in, or shows the sign-in sheet when the
+  slot is empty. Checked in Chrome: a mechanic written into the folder gives the note, removing it
+  takes it away, and Continue starts the frame with `--load`.
 * Checked in Chrome: a save made by the hidden-page path and the settings survive a reload; a new
   mechanic, Exit, "Play again"; an exported zip passes `zipfile`'s test and its mechanic signs in
   in the PC build (`--load 0`); the import of the zip and of `3.mek`. The engine's test batch is
   unchanged (31 of 31).
-* A change in the last 0.3 s before the page is left (the write-back's delay) is lost: a page
-  that goes away does not finish a write it starts then (seen in Chrome, a new mechanic and at once
-  another address).
+* A page that goes away does not wait for a write it starts then. Until 2026-12-24 what the game
+  saved at that moment was mostly lost (Chrome, 2 saves: kept 1 time of 15 when the tab was closed,
+  never when it went to another address). Now the merge is one short transaction, committed at once
+  (`commit()`), and `beforeunload` starts it while the page still lives: 15 of 15 and 10 of 10. A
+  phone may send no `beforeunload` and relies on being hidden first.
 * Not checked: a phone browser really killing a hidden tab, and Safari keeping the storage for
   more than 7 days without a visit (section 7).
 
@@ -372,6 +409,17 @@ Done (W2, 2026-11-07):
   once on a second visit.
   A missing manifest is an error unless the build packs the game (`GHG_WEB_DATA`), as is an error
   of the game: a line and "Try Again".
+* **What a link may set.** On localhost `?args=` takes the whole command line and `?data=` any URL.
+  A published page ignores `?data=` and takes from `?args=` only `--load N` (the home page's
+  Continue) and the log's `-d`, `--debuglevel` and `--debugflags`: a script (`--script`) writes files,
+  so a link could otherwise replace the saves of whoever follows it and presses Play.
+* **Versions.** `tools/package.sh web` writes the SHA-256 of the engine's two files, `data.js` and
+  `saves.js` into the page (`ghg-files`: `gearhead-garage.wasm?v=...`), and a version made from the
+  page itself (`ghg-version`). The page fetches them by those addresses and checks each before it
+  runs; one that is not the file it names comes from a cache or a half finished deploy, so the page
+  asks whether there is a newer page (and loads it, once), else asks for the file again past the
+  caches, five times, then says that a new version is being published. So the two halves of the
+  engine are always of one build. A page of the build folder has no hashes and checks nothing.
 * **Embedded** (`play/?embed=1`, done 2026-11-07): the home page's Play opens `play/` in a frame
   in its Workshop view, 4:3 and as large as the window allows; the page there shows only the bar
   and starts the game as soon as it is loaded (the click was on the home page; the browser allows
@@ -423,16 +471,20 @@ through its DevTools protocol):
   also reached the game would close it again).
 * **Errors** of the game (`Platform::showError`) are shown on the page, not in an alert box.
 * **Offline and the home screen**: a web manifest (the project page's icons) and a service worker
-  (`web/sw.js`) that takes the page, the engine and the data's manifest from the network and
-  keeps them, and from its cache without a network; the cabinet's ranges it leaves to the loader.
-  With the server stopped, a reload played from the cache and IndexedDB.
+  (`web/sw.js`) that takes the page and the data's manifest from the network, and from a cache
+  without one; the engine and the scripts, whose addresses name their contents, from the cache
+  first; the cabinet's ranges it leaves to the loader. With the server stopped, a reload played from
+  the cache and IndexedDB.
+  The worker only reads the caches. The page fills one per version (`gearhead-garage-<version>`)
+  once the start is all here (`keepForOffline()`): the four files from the bytes it checked, the
+  manifest, and the page itself last; then it deletes the earlier ones, the first worker's
+  `gearhead-garage` too. So a cache that has a page has all of its version, a full storage costs
+  only playing offline, and a version that did not fit leaves the one before to play.
   **On the data's own host** (fixed 2026-11-08): the worker took only requests of its own origin,
   so with the data on another host, as published, the manifest was never kept and a start without
   a network failed. It now also takes a `.manifest` of any origin. And on the first visit the page,
   the engine and the manifest come before the worker is there, so it kept them only from the
-  second visit on: once the start is all here the page puts them into the worker's cache itself
-  (`keepForOffline()`: the engine's and the manifest's bytes it got, the page's small files fetched
-  again), leaving be what the worker keeps already. Checked in Chrome on a fresh origin with the
+  second visit on; hence `keepForOffline()`. Checked in Chrome on a fresh origin with the
   data on another one (`?data=` the CORS server): one visit, both servers stopped, a reload, and
   Play starts the game. What the background had not fetched yet still needs the network.
 * **Phone sizes**: in landscape the picture fills the height with bars at the sides; the start
@@ -479,6 +531,10 @@ Done after W4 (2026-11-07; W5's "WebGL 2 GPU renderer"), checked in headless Chr
   context is current from a frame's first GL call to its readback, then SDL's again: `makeCurrent()`
   is called many times a frame and only the first may remember SDL's (else the page's canvas
   stops at the picture it had when the GPU renderer started).
+* **A new canvas for each context**: a change of the graphics options makes the device again, and a
+  canvas gives its old context back, with the state it was left in and without the answer about
+  software below. The old context is given up at once (`WEBGL_lose_context`): browsers keep about 16
+  and drop the oldest for one more, which is SDL's.
 * **Emscripten's string cache**: `glGetString` answers come from one cache for every context, so
   the device read SDL's WebGL 1 version and extensions as its own; the cache is forgotten at each
   switch.
@@ -523,8 +579,9 @@ GPU, where the rasteriser might be the better "auto").
 * The unit tests in Node (`web-node`), in CI, among them those of `WebData` (a small cabinet made
   in the test, overlays, reads across chunks, the mount); `tests/web/data_test.js`, the page's
   loader in Node with a made-up cabinet and a fetch that answers ranges, the whole file, fails now
-  and then or sends a wrong block, and the start before the background. Neither needs the game's
-  data.
+  and then or for long or sends a wrong block, and the start before the background; and
+  `tests/web/saves_test.js`, the saves of several tabs over one IndexedDB (`fake_browser.js`, in
+  memory) that fails when told to. None needs the game's data.
 * `tools/web_tests.sh`: the script batch with the WebAssembly null build in Node, compared with the
   native batch by `tests/compare_batches.py` (needs the game's data, so local only, like the
   native batch); with `GHG_WEB_DATA=<manifest>` it reads the data from the cabinet as the browser
@@ -536,7 +593,9 @@ GPU, where the rasteriser might be the better "auto").
   the data, so local only): "auto" takes the GPU on the machine's and the page keeps showing
   frames, "auto" on SwiftShader takes the rasteriser, and `renderer=gles2` forced on SwiftShader
   draws `render_views` (with `--virtual-time`) like the rasteriser; SwiftShader lets a machine
-  without a GPU test it. The rasteriser's shots there equal the native batch's to the pixel.
+  without a GPU test it. The rasteriser's shots there equal the native batch's to the pixel. Also
+  there: the car is still drawn after Lighting is changed in the pause menu, and the rasteriser takes
+  over when the context is lost.
 * A browser smoke test without the data: `--hello --smoke N` in headless Chrome in CI.
 * By hand before a release: Chrome, Firefox and Safari on a desktop; Chrome on Android, Safari on
   an iPhone or iPad; a slow line (the browser's throttling); one game controller.
@@ -546,11 +605,11 @@ GPU, where the rasteriser might be the better "auto").
 Done (W4, 2026-11-07):
 
 * `tools/package.sh web` makes `gearhead-garage-web.zip` (768 KB): the page, the engine, the data
-  loader, the saves, the service worker, the web manifest with the project page's icons, and the
-  server's set-up (README.txt with `@DATAURL@` filled in, nginx.conf, r2-cors.json). It refuses a
-  build that packs a game (`GHG_WEB_DATA`).
+  loader, the saves, the service worker, the web manifest with the project page's icons, the hashes
+  in the page ("Versions" above), and the server's set-up (README.txt with `@DATAURL@` filled in,
+  nginx.conf, r2-cors.json). It refuses a build that packs a game (`GHG_WEB_DATA`).
 * The CI job `web` (`.github/workflows/build.yml`) builds it in `emscripten/emsdk:5.0.7`, runs the
-  unit tests and the loader's in Node, and the release job attaches the zip to a `v*` tag's
+  unit tests, the loader's and the saves' in Node, and the release job attaches the zip to a `v*` tag's
   release with the other packages; the repository variable `GHG_WEB_DATA_URL` sets the data's URL.
 
 * The project's web page (2026-11-07, browser first): its deploy (`.github/workflows/pages.yml`)
@@ -583,12 +642,13 @@ Done (W4, 2026-11-07):
 * **The first visit on mobile data**: 6.8 MB before the sign-in screen (5.8 MB with the
   directories in the manifest); the page says how much it will fetch, and "fetch only what is
   played" stops the background.
-* **Safari** keeps script-written storage only 7 days without a visit unless the page is on the
-  home screen or storage is persistent: the saves could vanish on an iPhone, and the downloaded
-  data would be fetched again. Hence the export, the persistence request and the home-screen
-  install; the page must say so.
+* **Safari** clears what a page stored after 7 days of use without a click or a key in it, on a Mac
+  as on an iPhone (https://webkit.org/tracking-prevention/), unless the page is on the home screen,
+  whose storage is its own: the saves could vanish, and the downloaded data would be fetched again.
+  Hence the export, the persistence request and the home-screen install; the home page's Help says
+  so.
 * **Range requests and caches**: some proxies or CDNs answer a range with the whole file; the
-  loader must notice a `200` and keep what it got rather than fetch 28 MB again per block.
+  loader keeps it all (section 2).
 * **Memory on phones**: up to 22 MB of unpacked data plus a 128 MB heap at the start; the initial
   heap can be smaller, and the unpacked chunks can be dropped and inflated again from the cache.
 * **Asyncify and the audio callback**: the browser calls the mixer while the game sleeps in

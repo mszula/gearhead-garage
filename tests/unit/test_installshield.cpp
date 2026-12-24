@@ -95,3 +95,36 @@ TEST(installshield_cabinet) {
 	CHECK_EQ(txt.size(), (size_t)2);
 	CHECK(c.openFile("missing.bin") == nullptr);
 }
+
+TEST(installshield_damaged) {
+	const std::vector<std::uint8_t> good = buildCabinet();
+	std::vector<std::uint8_t> cab;
+	Formats::InstallShieldCabinet c;
+	auto open = [&] {
+		return c.open([&cab](const std::string &name) -> Core::SeekableReadStream * {
+			return name == "data1.cab" ? new Core::MemoryReadStream(cab.data(), (uint32)cab.size()) : nullptr;
+		});
+	};
+	// Fields of the entries (in the order of the files) that claim gigabytes: stored in the cabinet,
+	// uncompressed, and an offset past its end
+	const std::size_t table = 0x240;
+	const struct { int file; std::size_t field; const char *name; } kFields[] = {
+		{ 0, 10, "Plain.txt" }, { 0, 38, "Plain.txt" }, { 1, 10, "Flushed.txt" }, { 1, 14, "Flushed.txt" }, { 2, 10, "Chunks.dat" } };
+	for (const auto &f : kFields) {
+		cab = good;
+		Core::writeLE32(&cab[table + Core::readLE32(&cab[table + 4 * (1 + f.file)]) + f.field], 0xFFFFFFF0);
+		CHECK(open());
+		CHECK(c.openFile(f.name) == nullptr);
+	}
+	// Two counts whose sum wraps to a small one
+	cab = good;
+	Core::writeLE32(&cab[0x200 + 28], 0xFFFFFFFE);
+	CHECK(!open());
+	// A name without an end is none
+	cab = good;
+	cab.resize(cab.size() + 1000, 'x');
+	const std::size_t entry = table + Core::readLE32(&cab[table + 4]);
+	Core::writeLE32(&cab[entry], (std::uint32_t)(good.size() - table));
+	CHECK(open());
+	CHECK_EQ(c.fileCount(), (size_t)2);
+}

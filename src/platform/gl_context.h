@@ -31,6 +31,12 @@ public:
 	/** The context that was current before makeCurrent() again */
 	virtual void restore() = 0;
 	/**
+	 * The system took the context away (a browser does, when the GPU fails or it runs short of
+	 * contexts) and says so without a wait for the GPU: nothing is drawn or read with it any more.
+	 * Elsewhere makeCurrent() fails or the GL's own error tells (Render::GLES2Device::read()).
+	 */
+	virtual bool lost() { return false; }
+	/**
 	 * What runs the context beyond GL_RENDERER, where that hides it (a browser's unmasked renderer:
 	 * "WebKit WebGL" says nothing), or empty
 	 */

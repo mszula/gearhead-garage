@@ -85,13 +85,13 @@ public:
 	 * Auto_installRandomPart: install a part in random condition around
 	 * @p centre; if only attach dependencies are missing, every dependency is
 	 * installed first (1.0 quirk: an already installed one aborts; SP1 counts it as done). Returns
-	 * "more parts wanted" (count < maxParts).
+	 * "more parts wanted" (count < maxParts). @p depth counts the dependencies on the way (kMaxPartDepth).
 	 */
-	bool installRandomPart(int id, float centre, float spread, int maxParts, bool allowCustom);
+	bool installRandomPart(int id, float centre, float spread, int maxParts, bool allowCustom, int depth = 0);
 	/** Auto_randomize: a shuffled fraction of the stock parts */
 	void randomize(float centre, float spread, float fraction);
 	/** Auto_removePartRecursive */
-	void removePartRecursive(int id);
+	void removePartRecursive(int id, int depth = 0);
 	/** JobStat_apply for one start stat */
 	void applyStartStat(int type, int subject, int condition);
 	/** Auto_isComplete: no non-custom part of the region missing that could be attached */

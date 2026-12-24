@@ -58,9 +58,10 @@ if(GHG_SANITIZE)
 	set_source_files_properties(src/formats/image.cpp PROPERTIES COMPILE_OPTIONS -fno-sanitize=shift)
 endif()
 
-# Unit tests (no game data, no SDL): gearhead-tests [FILTER]
+# Unit tests (no game data, no SDL): gearhead-tests [FILTER]. The game's code is linked with the null platform.
 file(GLOB GHG_TEST_SOURCES CONFIGURE_DEPENDS tests/unit/*.cpp)
-add_executable(gearhead-tests ${GHG_TEST_SOURCES} src/game/tlv.cpp src/game/comments.cpp src/game/supportnote.cpp)
+file(GLOB GHG_GAME_SOURCES CONFIGURE_DEPENDS src/game/*.cpp)
+add_executable(gearhead-tests ${GHG_TEST_SOURCES} ${GHG_GAME_SOURCES} src/platform/null_platform.cpp)
 target_link_libraries(gearhead-tests PRIVATE ghg_base)
 
 # The game: GHG_PLATFORM sdl2 (default) or null (no window, input or sound: automated runs and
@@ -75,7 +76,6 @@ if(GHG_WITH_SDL AND GHG_PLATFORM STREQUAL "sdl2" AND (APPLE OR WIN32 OR EMSCRIPT
 endif()
 option(GHG_GLES2 "Build the GPU renderer of the 3D views (OpenGL ES 2.0 level, setting renderer; docs/GLES2.md)" ${_ghg_gles2_default})
 if(GHG_WITH_SDL OR GHG_PLATFORM STREQUAL "null" OR GHG_PLATFORM STREQUAL "sdl12")
-	file(GLOB GHG_GAME_SOURCES CONFIGURE_DEPENDS src/game/*.cpp)
 	add_executable(gearhead-garage src/main.cpp ${GHG_GAME_SOURCES} src/platform/hello.cpp)
 	target_link_libraries(gearhead-garage PRIVATE ghg_base)
 	# Windows: a window program (no console of its own; main() takes the one it was started from)

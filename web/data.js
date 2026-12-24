@@ -12,7 +12,9 @@ class GhgData {
 	 * @param manifest the manifest's bytes (ArrayBuffer)
 	 * @param baseUrl the folder of the manifest and the cabinet (with a trailing slash)
 	 * @param events onProgress(done, total) for the start's bytes (counted as they arrive),
-	 *   onWait(waiting) while the game waits for the network, onError(message)
+	 *   onWait(waiting) while the game waits for the network, onTrouble(on) while the line or the
+	 *   server is down (it goes on by itself), onError(message, inGame) when a block cannot be had:
+	 *   one the game waits for, or one of the start's
 	 */
 	constructor(manifest, baseUrl, events = {}) {
 		this.events = events;
@@ -29,7 +31,13 @@ class GhgData {
 		this.streaming = 0;         // and those of its blocks still arriving (the bar moves with them)
 		this.held = false;         // the page frozen in the back-forward cache: nothing kept meanwhile
 		this.background = !(navigator.connection && navigator.connection.saveData);
-		this.retryDelay = 500; // ms before the first retry of a failed request, doubled for each next
+		this.retryDelay = 500; // ms before the first retry after a failed request, doubled for each next
+		this.retryLimit = 10000; // and at most
+		this.stallLimit = 30000; // ms without a byte: the request is given up and made again
+		this.failures = 0;       // failed rounds one after the other
+		this.paused = 0;         // the timer of the pause after one: no request meanwhile
+		if (globalThis.addEventListener)
+			globalThis.addEventListener('online', () => this.resume());
 	}
 
 	static get MISS() { return 0; }
@@ -106,6 +114,9 @@ class GhgData {
 			const keys = await this.request(this.store('readonly').getAllKeys(IDBKeyRange.bound([this.cabKey, 0], [this.cabKey, Infinity])));
 			for (const k of keys)
 				this.stored.add(k[1]);
+			// Read here: another version's page leaves these blocks be (forgetOthers())
+			if (navigator.locks)
+				navigator.locks.request('gearhead-garage-data-' + this.cabKey, { mode: 'shared' }, () => new Promise(() => {})).catch(() => {});
 		} catch (e) {
 			this.db = null; // no cache (a private window): everything comes from the network
 		}
@@ -158,7 +169,7 @@ class GhgData {
 			}
 			return out;
 		} catch (e) {
-			this.fail(e);
+			this.fail(e, true);
 			return null;
 		} finally {
 			if (waited)
@@ -172,9 +183,9 @@ class GhgData {
 			this.events.onWait(this.waiting > 0);
 	}
 
-	fail(e) {
+	fail(e, inGame) {
 		if (this.events.onError)
-			this.events.onError(String(e && e.message || e));
+			this.events.onError(String(e && e.message || e), inGame);
 	}
 
 	progress() {
@@ -189,12 +200,12 @@ class GhgData {
 			return Promise.resolve(got);
 		const known = this.pending.has(index);
 		const p = this.entry(index, priority);
-		if (!known) {
-			if (this.stored.has(index))
-				this.load(index, p);
-			else
-				this.pump();
-		}
+		if (!known && this.stored.has(index))
+			this.load(index, p);
+		else if (!p.fetching && priority === GhgData.MISS)
+			this.resume(); // (the game waits for it: asked for now, also when it was queued or the line was down)
+		else if (!known)
+			this.pump();
 		return p.promise;
 	}
 
@@ -208,7 +219,7 @@ class GhgData {
 			}
 			return p;
 		}
-		p = { priority, order: this.order++, fetching: false };
+		p = { priority, order: this.order++, fetching: false, tries: 0 };
 		p.promise = new Promise((resolve, reject) => { p.resolve = resolve; p.reject = reject; });
 		p.promise.catch(() => {}); // a failed block nobody waits for (a neighbour in a range) is no error
 		this.pending.set(index, p);
@@ -231,7 +242,14 @@ class GhgData {
 				p.fetching = false;
 				this.pump();
 			};
-			req.onsuccess = () => req.result ? this.got(b, new Uint8Array(req.result), false) : missing();
+			req.onsuccess = () => {
+				if (!req.result) {
+					missing();
+					return;
+				}
+				this.got(b, new Uint8Array(req.result), false);
+				this.pump(); // (the background waits for the last of the start's)
+			};
 			req.onerror = missing;
 		}
 	}
@@ -242,6 +260,7 @@ class GhgData {
 			const data = await this.request(this.store('readonly').get([this.cabKey, index]));
 			if (data) {
 				this.got(index, new Uint8Array(data), false);
+				this.pump();
 				return;
 			}
 		} catch (e) {
@@ -257,10 +276,13 @@ class GhgData {
 	 * The background waits while the start or the game wants anything, so as not to share the line.
 	 */
 	pump() {
-		while (this.requests < 4) {
+		while (this.requests < 4 && !this.paused) {
 			let best = -1, bp = null, urgent = false;
+			const whole = this.parts.some(part => part.whole);
 			for (const [index, p] of this.pending) {
 				urgent = urgent || p.priority < GhgData.LATER;
+				if (whole && this.partOf(index).whole)
+					continue; // (it comes with the rest of its file)
 				if (!p.fetching && (!bp || p.priority < bp.priority || (p.priority === bp.priority && p.order < bp.order))) {
 					best = index;
 					bp = p;
@@ -286,60 +308,139 @@ class GhgData {
 
 	async fetchRange(first, last) {
 		this.requests++;
-		const part = this.partOf(first);
-		const from = (first - part.first) * this.blockSize, to = Math.min(part.size, (last + 1 - part.first) * this.blockSize) - 1;
 		let error = null;
-		for (let attempt = 0; attempt < 5; attempt++) {
-			if (attempt)
-				await new Promise(r => setTimeout(r, this.retryDelay * 2 ** (attempt - 1)));
-			const partial = new Map(); // block -> its bytes in this.streaming
-			try {
-				const res = await fetch(part.url, { headers: { Range: `bytes=${from}-${to}` } });
-				if (res.status !== 206 && res.status !== 200)
-					throw new Error(`${part.name}: HTTP ${res.status}`);
-				// A server without ranges sends the whole file: keep every block of it
-				const base = res.status === 200 ? 0 : from;
-				const lo = res.status === 200 ? part.first : first, hi = res.status === 200 ? part.last : last;
-				const offset = b => (b - part.first) * this.blockSize - base;
-				const body = await this.readBody(res, lo, hi, offset, partial);
-				if (res.status === 200 && body.length !== part.size)
-					throw new Error(`${part.name}: ${body.length} bytes instead of ${part.size}`);
-				for (let b = lo; b <= hi; b++) {
-					const block = body.slice(offset(b), offset(b) + this.blockLength(b));
-					if (block.length !== this.blockLength(b) || !await this.verify(b, block))
-						throw new Error(`${part.name}: block ${b} does not match the manifest`);
-					// (its bytes move from the arriving to the got)
-					this.streaming -= partial.get(b) || 0;
-					partial.delete(b);
-					if (!this.blocks.has(b))
-						this.got(b, block, true);
-				}
-				error = null;
-				break;
-			} catch (e) {
-				error = e;
-			} finally {
-				for (const n of partial.values())
-					this.streaming -= n;
-			}
+		try {
+			await this.fetchBlocks(first, last);
+			this.failures = 0;
+			this.trouble(false);
+		} catch (e) {
+			error = e;
 		}
 		this.requests--;
+		this.settle(first, last, error);
 		if (error)
-			for (let b = first; b <= last; b++) {
-				const p = this.pending.get(b);
-				if (p) {
-					this.pending.delete(b);
-					p.reject(error);
-				}
+			this.pause();
+		else
+			this.resume();
+	}
+
+	/**
+	 * After a request for the blocks first..last: those that did not come are wanted again. What is
+	 * the line's or the server's trouble (@p error.passing) is tried until it is over; what is wrong
+	 * with the file itself is given up after 5 tries.
+	 */
+	settle(first, last, error) {
+		let lost = false;
+		for (let b = first; b <= last; b++) {
+			const p = this.pending.get(b);
+			if (!p)
+				continue;
+			p.fetching = false;
+			if (error && !error.passing && ++p.tries >= 5) {
+				this.pending.delete(b);
+				p.reject(error);
+				lost = lost || this.startSet.has(b);
 			}
+		}
+		if (lost)
+			this.fail(error, false);
+	}
+
+	/** Nothing is sent for a while after a failure: longer each time, or until the line is back (resume()) */
+	pause() {
+		if (this.paused)
+			return;
+		this.paused = setTimeout(() => this.resume(), Math.min(this.retryDelay * 2 ** this.failures, this.retryLimit));
+		if (++this.failures > 1)
+			this.trouble(true);
+	}
+
+	resume() {
+		clearTimeout(this.paused);
+		this.paused = 0;
 		this.pump();
+	}
+
+	trouble(on) {
+		if (this.events.onTrouble)
+			this.events.onTrouble(on);
+	}
+
+	/** Fetches the blocks first..last (one part's); throws when they did not come */
+	async fetchBlocks(first, last) {
+		const part = this.partOf(first);
+		const from = (first - part.first) * this.blockSize, to = Math.min(part.size, (last + 1 - part.first) * this.blockSize) - 1;
+		const options = { headers: { Range: `bytes=${from}-${to}` } };
+		// (after a block that did not match: past the browser's own cache, which may hold the wrong one)
+		for (let b = first; b <= last; b++)
+			if (this.pending.get(b).tries)
+				options.cache = 'reload';
+		const partial = new Map(); // block -> its bytes in this.streaming
+		const cut = new AbortController();
+		options.signal = cut.signal;
+		let timer = 0, whole = false;
+		const alive = () => {
+			clearTimeout(timer);
+			timer = setTimeout(() => cut.abort(), this.stallLimit);
+		};
+		try {
+			let res, body, lo = first, hi = last, base = from;
+			const offset = b => (b - part.first) * this.blockSize - base;
+			try {
+				alive();
+				res = await fetch(part.url, options);
+				// A server without ranges sends the whole file: every block of it is kept, and the other
+				// requests for it, which would send it all again, are given up
+				if (res.status === 200) {
+					if (part.whole || (this.blocks.has(first) && this.blocks.has(last))) {
+						cut.abort();
+						return;
+					}
+					part.whole = whole = true;
+					base = 0;
+					lo = part.first;
+					hi = part.last;
+				}
+				if (res.status === 206 || res.status === 200)
+					body = await this.readBody(res, lo, hi, offset, partial, alive);
+			} catch (e) {
+				throw Object.assign(new Error(`${part.name}: ${cut.signal.aborted ? 'no answer' : e && e.message || e}`), { passing: true });
+			}
+			if (!body)
+				throw Object.assign(new Error(`${part.name}: HTTP ${res.status}`),
+				                    { passing: res.status >= 500 || res.status === 408 || res.status === 429 });
+			if (whole && body.length !== part.size)
+				throw new Error(`${part.name}: ${body.length} bytes instead of ${part.size}`);
+			let wrong = -1;
+			for (let b = lo; b <= hi; b++) {
+				const block = body.slice(offset(b), offset(b) + this.blockLength(b));
+				if (block.length !== this.blockLength(b) || !await this.verify(b, block)) {
+					wrong = b;
+					continue;
+				}
+				// (its bytes move from the arriving to the got)
+				this.streaming -= partial.get(b) || 0;
+				partial.delete(b);
+				if (!this.blocks.has(b))
+					this.got(b, block, true);
+			}
+			if (wrong >= 0)
+				throw new Error(`${part.name}: block ${wrong} does not match the manifest`);
+		} finally {
+			clearTimeout(timer);
+			if (whole)
+				part.whole = false;
+			for (const n of partial.values())
+				this.streaming -= n;
+		}
 	}
 
 	/**
 	 * The body of @p res, its bytes of the start's blocks lo..hi (still wanted) counted in
-	 * this.streaming as they arrive and in @p partial per block; @p offset(b) is block b's in the body
+	 * this.streaming as they arrive and in @p partial per block; @p offset(b) is block b's in the
+	 * body, @p alive() is called for every piece
 	 */
-	async readBody(res, lo, hi, offset, partial) {
+	async readBody(res, lo, hi, offset, partial, alive) {
 		if (!res.body || !res.body.getReader)
 			return new Uint8Array(await res.arrayBuffer());
 		const reader = res.body.getReader(), chunks = [];
@@ -348,6 +449,7 @@ class GhgData {
 			const { done, value } = await reader.read();
 			if (done)
 				break;
+			alive();
 			chunks.push(value);
 			received += value.length;
 			let moved = false;
@@ -398,6 +500,25 @@ class GhgData {
 		if (p) {
 			this.pending.delete(index);
 			p.resolve(block);
+		}
+	}
+
+	/**
+	 * Forgets the blocks of other cabinets (an earlier version's data), which nothing would read again,
+	 * once this one's start is all here. A page still playing one of them holds its lock (open()), and
+	 * its blocks stay; without locks everything stays.
+	 */
+	async forgetOthers() {
+		if (!this.db || this.held || !navigator.locks)
+			return;
+		try {
+			const keys = await this.request(this.store('readonly').getAllKeys());
+			for (const other of new Set(keys.map(k => k[0])))
+				if (other !== this.cabKey)
+					await navigator.locks.request('gearhead-garage-data-' + other, { ifAvailable: true }, lock =>
+						lock && this.request(this.store('readwrite').delete(IDBKeyRange.bound([other, 0], [other, Infinity]))));
+		} catch (e) {
+			// they stay for now
 		}
 	}
 
