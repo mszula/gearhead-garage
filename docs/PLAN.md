@@ -63,7 +63,7 @@ used; the Miyoo Mini has 128 MB of RAM.
 | 3. Own renderer | the rasteriser's speed, measurements on a weak ARM | pictures without artefacts; measured on ARM | done 2026-10-14 (ARM under emulation) |
 | 4. Controls | mouse, pad and touch profiles, on-screen keyboard, the pause menu on a pad | the whole game can be played with a pad alone and with touch alone | done 2026-10-14 |
 | 5. Ports | PortMaster (and the Steam Deck), Android, Vita, Switch, Miyoo Mini | the game plays through on each device | under way |
-| 6. Releases | CI for every target, GitHub Releases, a web page with guides, itch.io | release 1.0 | 0.1.0 and 0.1.1 are out (2026-12-23): the CI makes the packages and a release on a `v*` tag; the web page is in `site/` |
+| 6. Releases | CI for every target, GitHub Releases, a web page with guides, itch.io | release 1.0 | 0.1.0, 0.1.1 and 0.1.2 are out (December 2026): the CI makes the packages and a release on a `v*` tag; the web page is in `site/` |
 
 What each phase brought:
 
