@@ -224,3 +224,9 @@ jobs:
             gearhead-garage-*.tar.gz
           body_path: RELEASE_NOTES.md
           fail_on_unmatched_files: true
+      # A post in the news channel. The release is out by now, so a failure here must not fail the job
+      - name: Announce on Discord
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: tools/discord_release.sh "${GITHUB_REF_NAME}"

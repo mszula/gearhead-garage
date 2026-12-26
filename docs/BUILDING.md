@@ -189,9 +189,10 @@ fine for playing where it was built, but an app with it does not start on a Mac 
 `-DGHG_STATIC_SDL2=ON`.
 
 The CI (`.github/workflows/build.yml`) builds them all and, when a `v*` tag is pushed and every test has
-passed, attaches them to a GitHub Release. The unit tests and `--hello` run there on Linux, macOS and
-Windows (the cross build, on a Windows runner), the browser version's in Node. `pages.yml` publishes `site/`
-and the browser version from every push to `main`, after the browser version's tests.
+passed, attaches them to a GitHub Release and announces it on Discord (`tools/discord_release.sh`; the
+repository secret `DISCORD_WEBHOOK_URL` holds the channel's address). The unit tests and `--hello` run there
+on Linux, macOS and Windows (the cross build, on a Windows runner), the browser version's in Node. `pages.yml`
+publishes `site/` and the browser version from every push to `main`, after the browser version's tests.
 
 ## Not set up yet
 
