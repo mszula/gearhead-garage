@@ -7,6 +7,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
   <img src="https://img.shields.io/badge/C%2B%2B17-SDL2-555555" alt="C++17 and SDL2">
   <a href="https://gearhead.dx9.eu/"><img src="https://img.shields.io/badge/website-gearhead.dx9.eu-c98a1b" alt="Website"></a>
+  <a href="https://discord.dx9.eu/"><img src="https://img.shields.io/badge/chat-discord.dx9.eu-5865f2" alt="Discord"></a>
 </p>
 
 # Gearhead Garage
