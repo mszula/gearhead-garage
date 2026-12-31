@@ -289,6 +289,17 @@ main { min-width: 0; padding: 0 clamp(1rem, 4vw, 3rem) 3rem; }
 .hero__actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
 .hero__actions .plate { min-width: 12rem; }
 .hero__actions .plate--go { min-width: 16rem; }
+/* A sunken box with a lamp, as on the game's own page */
+.switch { display: grid; grid-template-columns: auto 1fr; gap: 0 .6rem; align-self: center; flex: 1 1 16rem; max-width: 24rem; cursor: pointer; }
+.switch[hidden] { display: none; }
+.switch input {
+	appearance: none; -webkit-appearance: none; width: 1.15rem; height: 1.15rem; margin: .1rem 0 0; cursor: pointer;
+	background: var(--steel-950); border: 2px solid; border-color: #6e6e6e #8c8c8c #8c8c8c #6e6e6e;
+}
+.switch input:checked { background: var(--ok); box-shadow: 0 0 6px rgba(99, 180, 99, .6); }
+.switch input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.switch__name { font: 600 1.15rem/1.2 var(--label); color: #f2f0ea; }
+.switch__text { grid-column: 2; font-size: .95rem; line-height: 1.35; color: var(--steel-300); }
 .hero__alt { margin: .9rem 0 0; color: var(--steel-300); }
 .hero__by { margin: .35rem 0 0; color: var(--steel-300); text-wrap: balance; }
 .hero__by > a { white-space: nowrap; }

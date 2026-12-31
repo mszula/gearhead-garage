@@ -60,6 +60,11 @@
 					<p class="hero__note" id="hero-note">Press Play and the garage opens right here, in the newest version. The first start fetches about 8&nbsp;MB, and your mechanics are kept in this browser. Chrome, Firefox and Safari on a computer; phones and tablets are in beta.</p>
 					<div class="hero__actions">
 						<a class="plate plate--go" href="play/" data-play>Play In Your Browser <span class="plate__chev" aria-hidden="true">›</span></a>
+						<label class="switch" id="cars" data-cars hidden>
+							<input type="checkbox" id="cars-on" checked>
+							<span class="switch__name">Fan-made cars</span>
+							<span class="switch__text" id="cars-text" aria-live="polite">More than 150 cars made by players, next to the game’s own.</span>
+						</label>
 					</div>
 					<p class="hero__alt">Have the CD? <a href="#download">Get the app</a> for Windows, macOS, Linux or a handheld.</p>
 					<p class="hero__by">Free and open source, no ads, made after hours by <a href="#support">Mateusz Szuła</a>.
@@ -166,9 +171,9 @@
 						<span class="adds__title">Every version of the game</span>
 						<span class="adds__text">The browser plays 2002, the newest; the apps follow your files. The pause menu picks the rules of any of them: the CD’s 1.0, Service Pack 1 with its endless random jobs, Crash Fix 1 or 2002.</span>
 					</li>
-					<li class="adds__item">
+					<li class="adds__item" data-cars>
 						<span class="adds__title">Cars made by players</span>
-						<span class="adds__text">Over the years players made more than 150 cars for the game. Turn on Fan-made cars on the game’s <a href="play/">own page</a>, and they turn up at the auction and in the random jobs, next to the game’s own. <a href="#faq-cars">How it works</a>.</span>
+						<span class="adds__text">Over the years players made more than 150 cars for the game. In the browser they turn up at the auction and in the random jobs, next to the game’s own; a switch by Play leaves them out. <a href="#faq-cars">How it works</a>.</span>
 					</li>
 					<li class="adds__item">
 						<span class="adds__title">Faithful by default</span>
@@ -505,11 +510,12 @@
 						<p>About 8&nbsp;MB before the sign-in sheet: the engine and the parts of the game it reads first. While you play, the rest follows in the background, about 19&nbsp;MB more, unless the browser asks pages to save data; then only what you play is fetched. What came once stays for the next visit, and once it is all in, the game plays without a network too.</p>
 					</div>
 				</details>
-				<details class="faq" id="faq-cars">
-					<summary class="faq__q">How do I get the fan-made cars?</summary>
+				<details class="faq" id="faq-cars" data-cars>
+					<summary class="faq__q">What are the fan-made cars?</summary>
 					<div class="faq__a">
-						<p>Open the game’s <a href="play/">own page</a> and turn on Fan-made cars before you press Play. The browser remembers it, also for the game on this page. The cars come up at the auction and in the random jobs, at most every second time, so the game’s own stay around. Each is downloaded when it comes up, about 1&nbsp;MB, and kept for the next time.</p>
-						<p>If you turn them off again while a mechanic owns one, the sign-in sheet asks first: Cancel keeps it for when they are back on, OK goes on without it.</p>
+						<p>More than 150 cars that players made for the game. In the browser they come up at the auction and in the random jobs, at most every second time, so the game’s own stay around. Each is downloaded when it comes up, about 1&nbsp;MB, and kept for the next time.</p>
+						<p>For the cars of 1999 only, turn off Fan-made cars by the <a href="#top">Play button</a> before you start. The browser remembers it.</p>
+						<p>If you turn them off while a mechanic owns one, the sign-in sheet asks first: Cancel keeps it for when they are back on, OK goes on without it.</p>
 						<p>The cars are the work of the game’s players, most of them from the early 2000s, and the files don’t say whose. Is one of them yours? <a href="https://github.com/mszula/gearhead-garage/issues/new">Tell us</a>, to have your name here or the car taken out.</p>
 						<p>The apps take such cars the way the original does: put the <code>.car</code> files into the <code>Data\Cars</code> folder of your installed game.</p>
 					</div>
@@ -794,20 +800,49 @@
 		note.replaceChildren(`Welcome back: ${resume.name} is waiting in the garage${cash}. Your mechanics are kept in this browser; to keep a copy, or to take them to another browser, export them on `, own, '.');
 	}
 
+	// The fan-made cars: on until switched off, here or on the game's own page. The two share the note of
+	// it, and the game in the frame hears of a change; one that runs keeps the cars it started with
+	const cars = document.getElementById('cars-on');
+	const carsText = document.getElementById('cars-text');
+	const carsAbout = carsText.textContent;
+	let carsPlaying = null; // what the running game has
+	const showCars = () => {
+		try {
+			cars.checked = localStorage.getItem('ghg-cars') !== 'off';
+			document.getElementById('cars').hidden = false;
+		} catch { /* no storage: the game could not be told */ }
+		carsText.textContent = carsPlaying === null || carsPlaying === cars.checked ? carsAbout :
+			'The game keeps the cars it started with: this counts from its next start.';
+	};
+	cars.addEventListener('change', () => {
+		try { localStorage.setItem('ghg-cars', cars.checked ? 'on' : 'off'); } catch { /* full: as it was */ }
+		showCars();
+	});
+	addEventListener('storage', showCars);
+	addEventListener('pageshow', (e) => { if (e.persisted) showCars(); });
+	showCars();
+
+	// The game's page: it says whether there is a pack of cars (without one nothing here speaks of it),
+	// and names its files with their version (?v=)
+	const playPage = fetch('play/', { priority: 'low' }).then((res) => (res.ok ? res.text() : '')).catch(() => '');
+	playPage.then((page) => {
+		if (page.includes('<meta name="ghg-cars" content="">'))
+			document.querySelectorAll('[data-cars]').forEach((el) => el.remove());
+	});
+
 	// The engine on its way while the pointer is on Play (a computer, unless the browser saves data)
 	let prefetched = false;
 	const prefetch = () => {
 		if (prefetched || narrow.matches || (navigator.connection && navigator.connection.saveData)) return;
 		prefetched = true;
-		// (play/ names its files with their version: ?v=)
-		fetch('play/').then((res) => res.text()).then((page) => {
+		playPage.then((page) => {
 			new Set(page.match(/gearhead-garage\.(?:wasm|js)\?v=\w+/g)).forEach((file) => {
 				const link = document.createElement('link');
 				link.rel = 'prefetch';
 				link.href = `play/${file}`;
 				document.head.appendChild(link);
 			});
-		}).catch(() => {});
+		});
 	};
 
 	const startGame = (e) => {
@@ -857,6 +892,8 @@
 	addEventListener('message', (m) => {
 		if (!game || m.source !== game.contentWindow || !m.data) return;
 		viewport.dataset.game = m.data.ghg; // loading, playing, ended, error
+		carsPlaying = m.data.ghg === 'playing' ? cars.checked : null;
+		showCars();
 	});
 
 	/* ---------------------------------------------------- Car Lot gallery */

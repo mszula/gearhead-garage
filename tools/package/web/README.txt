@@ -9,8 +9,9 @@ the Santa car), in the pieces the game reads, as data1.manifest tells (tools/web
 the source makes both from the CD's cabinet and an installed game with every update).
 
 A pack of cars that players made for the game can go beside it (cars.cab and cars.manifest, made by
-the same tool). The start screen offers it when the page knows where it is (the ghg-cars tag in
-index.html, which tools/package.sh sets from GHG_WEB_CARS_URL; now: @CARSURL@).
+the same tool). The game has them when the page knows where the pack is (the ghg-cars tag in
+index.html, which tools/package.sh sets from GHG_WEB_CARS_URL; now: @CARSURL@);
+the start screen has a switch to play without them.
 
 Putting it on a server
 ----------------------

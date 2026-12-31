@@ -233,18 +233,21 @@ Indycar's sounds; "Impact Wrench" in the workshop's pictures), the Santa car, an
 
 Players made cars for the game, `.car` files like its own. A collection of 166 (153 without the
 game's) runs unchanged in the port, but does not belong in the game's data: it is 608 MB, 128 MB
-packed, and with ten times the cars the game is another one. So it is a pack of its own, off until
-the player turns it on.
+packed, and with ten times the cars the game is another one. So it is a pack of its own, which the
+player can turn off. It is on until then: hardly anybody would find a switch that is off.
 
 * **The files**: `tools/web_manifest.py --cars` makes `cars.cab` and `cars.manifest` in the form of
   the updates' (blocks of 64 KB: a car is read whole). Its two lists are empty, nothing is fetched
   ahead. The game reads the header of every car at its start; the headers are overlays in the
   manifest, so that costs its 0.2 MB instead of a block of every car.
 * **The page**: the meta tag `ghg-cars` says where the pack is; empty (the default), nothing of
-  this shows. Else the start screen has a switch, off at first and remembered. On, the manifest is
-  fetched with the start, and the game gets `--web-cars` beside `--web-data`. Embedded in the home
-  page there is no switch, but what was set holds. Without the manifest the game starts with its
-  own cars and says so.
+  this shows. Else the start screen has a switch, on at first and remembered (`ghg-cars` in
+  localStorage: `off`). On, the manifest is fetched with the start, and the game gets `--web-cars`
+  beside `--web-data`. Embedded in the home page the game starts at once, so the switch is there, by
+  the first Play; a change reaches the frame as a `storage` event while it loads, and a game that runs
+  keeps its cars until its next start. The home page reads the meta tag of `play/` too: without a pack
+  it takes out the switch and what it says about the cars (`data-cars`). Without the manifest the game
+  starts with its own cars and says so.
 * **The loader**: a second `GhgData`, `optional`. The first read of a car asks for all of it, in
   requests of up to 512 KB, and the background waits meanwhile; the memory keeps only the last car,
   IndexedDB all of them (keys of their own, so neither data forgets the other's). On 10 Mbit/s the

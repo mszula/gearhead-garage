@@ -49,8 +49,9 @@ gearhead-garage --cars "C:\My cars"
 
 They come up at the auction and in the random jobs of Service Pack 1, as far as the mechanic's skill
 allows. However many there are, at least half of what comes up are the game's own cars. A car whose
-number the game has already is left out. In the browser the start screen has a switch for them
-("Fan-made cars") where the server has a pack of them.
+number the game has already is left out. In the browser they are in the game where the server has a
+pack of them; the switch "Fan-made cars" on the start screen, and by Play on the home page, leaves them
+out.
 
 "Cars missing" at the sign-in: the mechanic has a car, or parts of one, that is not in the game this
 time. Cancel, and start the game with the fan-made cars again; OK signs in without them, and the next

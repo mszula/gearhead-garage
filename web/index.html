@@ -8,7 +8,8 @@
      data1.cab: web/data.js fetches what the game reads), or from the ghg-data meta tag below;
      without a manifest the game looks for the files GHG_WEB_DATA packed in. The saves and the
      settings stay in the browser (web/saves.js) and can be exported and imported here.
-     With an address in the ghg-cars meta tag there is a switch for an optional pack of fan-made cars.
+     With an address in the ghg-cars meta tag the game has an optional pack of fan-made cars too, unless
+     the player turns it off: the switch is here and, for the game in the Workshop view, on the home page.
      On localhost ?data=URL/ takes the data from elsewhere, ?cars=URL/ the pack, and ?args=... adds any
      command-line options, e.g. ?args=-CarID%204 starts in the workshop; a published page takes only the few
      options that a link to it may set (allowed() below). -->
@@ -184,7 +185,7 @@ body { overflow: hidden; }
 /* The switch of the fan-made cars: a sunken box with a lamp, as the steps have */
 .cars { display: grid; grid-template-columns: auto 1fr; gap: .1rem .6rem; max-width: 26rem; text-align: left; cursor: pointer; }
 .cars input { appearance: none; -webkit-appearance: none; width: 1.15rem; height: 1.15rem; margin: .1rem 0 0; cursor: pointer;
-	background: var(--steel-950); border: 2px solid; border-color: #0c0c0c #4c4c4c #4c4c4c #0c0c0c; }
+	background: var(--steel-950); border: 2px solid; border-color: #6e6e6e #8c8c8c #8c8c8c #6e6e6e; }
 .cars input:checked { background: var(--ok); box-shadow: 0 0 6px rgba(143, 208, 127, .6); }
 .cars input:focus-visible { outline: 3px solid #ffd84a; outline-offset: 3px; }
 .cars__name { font: 600 1.1rem/1.25 var(--label); color: #e6e6e6; }
@@ -235,7 +236,7 @@ body { overflow: hidden; }
 		<p class="status" id="status" role="status"></p>
 		<button class="link" id="other" type="button" hidden></button>
 		<label class="cars" id="cars" hidden>
-			<input type="checkbox" id="cars-on">
+			<input type="checkbox" id="cars-on" checked>
 			<span class="cars__name">Fan-made cars</span>
 			<span class="cars__text">Many more cars, made by players, at the auction and in the random jobs. Each is downloaded when it comes up, about 1&nbsp;MB.</span>
 		</label>
@@ -727,9 +728,9 @@ async function setCars(on) {
 if (cars.url) {
 	const box = document.getElementById('cars-on');
 	try {
-		box.checked = localStorage.getItem('ghg-cars') === 'on';
+		box.checked = localStorage.getItem('ghg-cars') !== 'off';
 	} catch (e) {
-		// no storage: off
+		// no storage: on
 	}
 	box.addEventListener('change', () => {
 		try {
@@ -738,6 +739,14 @@ if (cars.url) {
 			// for this time only
 		}
 		setCars(box.checked);
+	});
+	// Switched on the home page around this one or in another tab. (A game that runs keeps its cars.)
+	window.addEventListener('storage', e => {
+		if (e.key !== 'ghg-cars' && e.key !== null)
+			return;
+		box.checked = e.newValue !== 'off';
+		if (!playing)
+			setCars(box.checked);
 	});
 	document.getElementById('cars').hidden = false;
 	setCars(box.checked);
