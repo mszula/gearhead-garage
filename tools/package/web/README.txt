@@ -8,6 +8,10 @@ the files of Mekada's official updates (the newest version: 2002, Service Pack 1
 the Santa car), in the pieces the game reads, as data1.manifest tells (tools/web_manifest.py of
 the source makes both from the CD's cabinet and an installed game with every update).
 
+A pack of cars that players made for the game can go beside it (cars.cab and cars.manifest, made by
+the same tool). The start screen offers it when the page knows where it is (the ghg-cars tag in
+index.html, which tools/package.sh sets from GHG_WEB_CARS_URL; now: @CARSURL@).
+
 Putting it on a server
 ----------------------
 1. Copy this folder's files to the web server (any static host).
@@ -16,7 +20,7 @@ Putting it on a server
    data1.cab is 28 MB and updates.cab 24 MB: some static hosts take no file that big; an
    object store or a server of your own does.
 3. The server must:
-   - answer range requests for the two .cab files (Accept-Ranges: bytes, 206 Partial Content),
+   - answer range requests for the .cab files (Accept-Ranges: bytes, 206 Partial Content),
      and send them without Content-Encoding (they are compressed already);
    - send gearhead-garage.wasm as application/wasm (gzip or brotli are welcome there);
    - for data on another origin than the page: allow it with CORS (Access-Control-Allow-Origin,

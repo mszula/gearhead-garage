@@ -44,6 +44,7 @@ jobs:
       - run: tools/package.sh web
         env:
           GHG_WEB_DATA_URL: ${{ vars.GHG_WEB_DATA_URL }}
+          GHG_WEB_CARS_URL: ${{ vars.GHG_WEB_CARS_URL }}
       - uses: actions/upload-artifact@v7
         with:
           name: play

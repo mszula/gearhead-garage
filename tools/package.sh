@@ -166,6 +166,7 @@ for target in "$@"; do
 		need "$B/gearhead-garage.wasm"
 		[ ! -f "$B/gearhead-garage.data" ] || { echo "build/web packs a game (GHG_WEB_DATA): build it without one"; exit 1; }
 		data_url="${GHG_WEB_DATA_URL:-data/}"
+		cars_url="${GHG_WEB_CARS_URL:-}" # (none: the page does not offer the fan-made cars)
 		d="$work/gearhead-garage-web"; mkdir -p "$d"
 		for f in gearhead-garage.js gearhead-garage.wasm data.js saves.js sw.js manifest.webmanifest \
 			icon-192.png icon-512.png apple-touch-icon.png favicon.svg; do
@@ -180,17 +181,19 @@ for target in "$@"; do
 			files="$files${files:+ }$f?v=$(sha256 "$d/$f")"
 		done
 		sed -e "s|<meta name=\"ghg-data\" content=\"data/\">|<meta name=\"ghg-data\" content=\"$data_url\">|" \
+			-e "s|<meta name=\"ghg-cars\" content=\"\">|<meta name=\"ghg-cars\" content=\"$cars_url\">|" \
 			-e "s|<meta name=\"ghg-engine\" content=\"\">|<meta name=\"ghg-engine\" content=\"$engine_size\">|" \
 			-e "s|<meta name=\"ghg-files\" content=\"[^\"]*\">|<meta name=\"ghg-files\" content=\"$files\">|" \
 			"$B/index.html" > "$work/index.html"
 		grep -q "content=\"$data_url\"" "$work/index.html" || { echo "index.html has no ghg-data tag to set"; exit 1; }
+		grep -q "name=\"ghg-cars\" content=\"$cars_url\"" "$work/index.html" || { echo "index.html has no ghg-cars tag to set"; exit 1; }
 		grep -q "content=\"$engine_size\"" "$work/index.html" || { echo "index.html has no ghg-engine tag to set"; exit 1; }
 		grep -q "content=\"$files\"" "$work/index.html" || { echo "index.html has no ghg-files tag to set"; exit 1; }
 		# The version is the page's own hash, of all that it names
 		version="$(sha256 "$work/index.html" | cut -c1-16)"
 		sed -e "s|<meta name=\"ghg-version\" content=\"\">|<meta name=\"ghg-version\" content=\"$version\">|" "$work/index.html" > "$d/index.html"
 		grep -q "content=\"$version\"" "$d/index.html" || { echo "index.html has no ghg-version tag to set"; exit 1; }
-		sed -e "s|@VERSION@|$VERSION|" -e "s|@DATAURL@|$data_url|" "$P/web/README.txt" > "$d/README.txt"
+		sed -e "s|@VERSION@|$VERSION|" -e "s|@DATAURL@|$data_url|" -e "s|@CARSURL@|${cars_url:-none}|" "$P/web/README.txt" > "$d/README.txt"
 		cp "$P/web/nginx.conf" "$P/web/r2-cors.json" "$d/"
 		cp "$ROOT/LICENSE" "$d/LICENSE"
 		out="$DIST/gearhead-garage-web.zip"; rm -f "$out"

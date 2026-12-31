@@ -4,7 +4,8 @@
 // against its hashes and kept in IndexedDB, so that a second visit fetches nothing. The game asks
 // for the cabinet's bytes through read() (src/platform/web_data.cpp) and waits for them. The
 // cabinet may be parts one after the other (format 2: the CD's, then updates.cab with the official
-// updates' files), a file each on the server; a request stays within one.
+// updates' files), a file each on the server; a request stays within one. The optional pack of
+// fan-made cars is a cabinet of its own with a loader of its own.
 'use strict';
 
 class GhgData {
@@ -14,11 +15,18 @@ class GhgData {
 	 * @param events onProgress(done, total) for the start's bytes (counted as they arrive),
 	 *   onWait(waiting) while the game waits for the network, onTrouble(on) while the line or the
 	 *   server is down (it goes on by itself), onError(message, inGame) when a block cannot be had:
-	 *   one the game waits for, or one of the start's
+	 *   one the game waits for, or one of the start's; onIdle() when nothing is wanted any more, and
+	 *   busy() that tells whether another loader needs the line more than the background does
+	 * @param optional a pack the game can play without (the fan-made cars): a file of it is fetched
+	 *   whole when the game first reads it, only the last one read stays in memory, and when it does not
+	 *   come the game soon gets no bytes and goes on with something else, instead of waiting for the line
 	 */
-	constructor(manifest, baseUrl, events = {}) {
+	constructor(manifest, baseUrl, events = {}, { optional = false } = {}) {
 		this.events = events;
+		this.optional = optional;
 		this.parse(new DataView(manifest));
+		if (optional)
+			this.cabKey = GhgData.OPTIONAL + this.cabKey;
 		for (const part of this.parts)
 			part.url = baseUrl + part.name;
 		this.blocks = new Map();   // index -> Uint8Array, got this session
@@ -33,16 +41,24 @@ class GhgData {
 		this.background = !(navigator.connection && navigator.connection.saveData);
 		this.retryDelay = 500; // ms before the first retry after a failed request, doubled for each next
 		this.retryLimit = 10000; // and at most
-		this.stallLimit = 30000; // ms without a byte: the request is given up and made again
+		this.stallLimit = optional ? 8000 : 30000; // ms without a byte: the request is given up and made again
+		this.roundLimit = optional ? 3 : Infinity; // failed rounds after which nothing more is tried,
+		this.restTime = 30000;   // and for how many ms the next file is not asked for either
+		this.restUntil = 0;
 		this.failures = 0;       // failed rounds one after the other
 		this.paused = 0;         // the timer of the pause after one: no request meanwhile
 		if (globalThis.addEventListener)
-			globalThis.addEventListener('online', () => this.resume());
+			globalThis.addEventListener('online', () => {
+				this.restUntil = 0;
+				this.resume();
+			});
 	}
 
 	static get MISS() { return 0; }
 	static get START() { return 1; }
 	static get LATER() { return 2; }
+	/** What the keys of an optional pack's blocks start with in the cache */
+	static get OPTIONAL() { return 'optional-'; }
 
 	parse(v) {
 		const magic = i => v.getUint8(i) === 'GHGWEB?\0'.charCodeAt(i);
@@ -71,16 +87,21 @@ class GhgData {
 			this.parts.push({ name: text(), size: this.cabSize, first: 0, last: this.blockCount - 1 });
 		}
 		this.cabName = this.parts[0].name;
-		const files = u32();
-		for (let f = 0; f < files; f++) {
+		// The files: where each is in the cabinet, [offset, end)
+		this.files = [];
+		for (let n = u32(); n > 0; n--) {
 			text();
-			p += 12;
-			const chunks = u32(); // (not "p += u32()": p would be read before u32() moves it)
-			p += 2 * chunks;
+			p += 4;
+			const offset = u32();
+			p += 4;
+			let end = offset;
+			for (let chunks = u32(); chunks > 0; chunks--)
+				end += 2 + u16();
+			this.files.push({ offset, end });
 			const overlays = u32();
 			for (let o = 0; o < overlays; o++) {
 				p += 4;
-				const length = u32();
+				const length = u32(); // (not "p += u32()": p would be read before u32() moves it)
 				p += length;
 			}
 		}
@@ -152,6 +173,8 @@ class GhgData {
 		const first = Math.floor(offset / this.blockSize), last = Math.floor((offset + length - 1) / this.blockSize);
 		const parts = [];
 		let waited = false;
+		if (this.optional && !this.wantFile(offset, first, last))
+			return null;
 		for (let b = first; b <= last; b++) {
 			if (!this.blocks.has(b) && !waited) {
 				waited = true;
@@ -175,6 +198,39 @@ class GhgData {
 			if (waited)
 				this.wait(false);
 		}
+	}
+
+	/**
+	 * An optional pack: the whole file that the game reads at @p offset is wanted, and the others leave the
+	 * memory. False when the blocks first..last, which it needs now, cannot come: there is no connection,
+	 * or a moment ago there was none.
+	 */
+	wantFile(offset, first, last) {
+		const missing = b => !this.blocks.has(b) && !this.stored.has(b);
+		const file = this.files.find(f => offset >= f.offset && offset < f.end);
+		const from = file ? Math.floor(file.offset / this.blockSize) : first;
+		const to = file ? Math.floor((file.end - 1) / this.blockSize) : last;
+		for (const b of this.blocks.keys())
+			if (b < from || b > to)
+				this.blocks.delete(b);
+		const down = Date.now() < this.restUntil || !!globalThis.navigator && navigator.onLine === false;
+		for (let b = first; b <= last; b++) {
+			if (down && missing(b)) {
+				this.fail(new Error('no connection'), true);
+				return false;
+			}
+		}
+		// (all of them before the first request goes out, which then takes them together)
+		let more = false;
+		for (let b = from; b <= to && !down; b++) {
+			if (missing(b)) {
+				this.entry(b, GhgData.MISS);
+				more = true;
+			}
+		}
+		if (more)
+			this.resume();
+		return true;
 	}
 
 	wait(on) {
@@ -276,8 +332,10 @@ class GhgData {
 	 * The background waits while the start or the game wants anything, so as not to share the line.
 	 */
 	pump() {
+		const most = Math.max(1, Math.floor(524288 / this.blockSize)); // blocks in a request
+		const busy = !!this.events.busy && this.events.busy();
 		while (this.requests < 4 && !this.paused) {
-			let best = -1, bp = null, urgent = false;
+			let best = -1, bp = null, urgent = busy;
 			const whole = this.parts.some(part => part.whole);
 			for (const [index, p] of this.pending) {
 				urgent = urgent || p.priority < GhgData.LATER;
@@ -294,7 +352,7 @@ class GhgData {
 			// the same part
 			let last = best;
 			const end = this.partOf(best).last;
-			while (last - best < 31 && last + 1 <= end && !this.blocks.has(last + 1) && !this.stored.has(last + 1)) {
+			while (last - best + 1 < most && last + 1 <= end && !this.blocks.has(last + 1) && !this.stored.has(last + 1)) {
 				const next = this.pending.get(last + 1);
 				if (next ? next.fetching || next.priority > bp.priority : !(bp.priority === GhgData.MISS && this.needed.has(last + 1)))
 					break;
@@ -319,7 +377,7 @@ class GhgData {
 		this.requests--;
 		this.settle(first, last, error);
 		if (error)
-			this.pause();
+			this.pause(error);
 		else
 			this.resume();
 	}
@@ -347,12 +405,34 @@ class GhgData {
 	}
 
 	/** Nothing is sent for a while after a failure: longer each time, or until the line is back (resume()) */
-	pause() {
+	pause(error) {
 		if (this.paused)
 			return;
+		if (this.failures + 1 >= this.roundLimit || (this.optional && globalThis.navigator && navigator.onLine === false)) {
+			this.giveUp(error);
+			return;
+		}
 		this.paused = setTimeout(() => this.resume(), Math.min(this.retryDelay * 2 ** this.failures, this.retryLimit));
 		if (++this.failures > 1)
 			this.trouble(true);
+	}
+
+	/** Nothing wanted now comes any more (an optional pack's): whoever waits for it goes on without */
+	giveUp(error) {
+		const pending = Array.from(this.pending.values());
+		this.pending.clear();
+		this.failures = 0;
+		this.restUntil = Date.now() + this.restTime;
+		this.trouble(false);
+		for (const p of pending)
+			p.reject(error);
+		this.idle();
+	}
+
+	/** Tells when the last wanted block has come or was given up */
+	idle() {
+		if (!this.pending.size && this.events.onIdle)
+			this.events.onIdle();
 	}
 
 	resume() {
@@ -500,13 +580,15 @@ class GhgData {
 		if (p) {
 			this.pending.delete(index);
 			p.resolve(block);
+			this.idle();
 		}
 	}
 
 	/**
 	 * Forgets the blocks of other cabinets (an earlier version's data), which nothing would read again,
 	 * once this one's start is all here. A page still playing one of them holds its lock (open()), and
-	 * its blocks stay; without locks everything stays.
+	 * its blocks stay; without locks everything stays. The game's data and an optional pack leave each
+	 * other's be: a pack that is off now is not downloaded again when it is on.
 	 */
 	async forgetOthers() {
 		if (!this.db || this.held || !navigator.locks)
@@ -514,7 +596,7 @@ class GhgData {
 		try {
 			const keys = await this.request(this.store('readonly').getAllKeys());
 			for (const other of new Set(keys.map(k => k[0])))
-				if (other !== this.cabKey)
+				if (other !== this.cabKey && other.startsWith(GhgData.OPTIONAL) === this.optional)
 					await navigator.locks.request('gearhead-garage-data-' + other, { ifAvailable: true }, lock =>
 						lock && this.request(this.store('readwrite').delete(IDBKeyRange.bound([other, 0], [other, Infinity]))));
 		} catch (e) {

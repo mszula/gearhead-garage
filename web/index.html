@@ -8,8 +8,9 @@
      data1.cab: web/data.js fetches what the game reads), or from the ghg-data meta tag below;
      without a manifest the game looks for the files GHG_WEB_DATA packed in. The saves and the
      settings stay in the browser (web/saves.js) and can be exported and imported here.
-     On localhost ?data=URL/ takes the data from elsewhere and ?args=... adds any command-line
-     options, e.g. ?args=-CarID%204 starts in the workshop; a published page takes only the few
+     With an address in the ghg-cars meta tag there is a switch for an optional pack of fan-made cars.
+     On localhost ?data=URL/ takes the data from elsewhere, ?cars=URL/ the pack, and ?args=... adds any
+     command-line options, e.g. ?args=-CarID%204 starts in the workshop; a published page takes only the few
      options that a link to it may set (allowed() below). -->
 <html lang="en">
 <head>
@@ -37,6 +38,9 @@
 <!-- Where data1.manifest and data1.cab are, relative to the page or a whole URL (tools/package.sh
      writes GHG_WEB_DATA_URL here) -->
 <meta name="ghg-data" content="data/">
+<!-- Where the optional pack of fan-made cars is, cars.manifest and cars.cab (GHG_WEB_CARS_URL): empty
+     for none, and the page does not offer it -->
+<meta name="ghg-cars" content="">
 <!-- The page's other files. tools/package.sh gives each the SHA-256 of its contents as ?v=, so that
      this page never runs with those of another version (load() below), and names the version -->
 <meta name="ghg-files" content="gearhead-garage.wasm gearhead-garage.js data.js saves.js">
@@ -177,6 +181,15 @@ body { overflow: hidden; }
 	text-underline-offset: 3px; cursor: pointer; }
 .saves button:disabled { color: var(--steel-300); text-decoration: none; cursor: default; }
 .embed .saves { display: none; }
+/* The switch of the fan-made cars: a sunken box with a lamp, as the steps have */
+.cars { display: grid; grid-template-columns: auto 1fr; gap: .1rem .6rem; max-width: 26rem; text-align: left; cursor: pointer; }
+.cars input { appearance: none; -webkit-appearance: none; width: 1.15rem; height: 1.15rem; margin: .1rem 0 0; cursor: pointer;
+	background: var(--steel-950); border: 2px solid; border-color: #0c0c0c #4c4c4c #4c4c4c #0c0c0c; }
+.cars input:checked { background: var(--ok); box-shadow: 0 0 6px rgba(143, 208, 127, .6); }
+.cars input:focus-visible { outline: 3px solid #ffd84a; outline-offset: 3px; }
+.cars__name { font: 600 1.1rem/1.25 var(--label); color: #e6e6e6; }
+.cars__text { grid-column: 2; font-size: .9rem; line-height: 1.35; color: var(--steel-300); }
+.embed .cars, .is-message .cars { display: none; }
 .home { font: 600 1rem/1 var(--label); color: var(--steel-300); }
 .home a { color: inherit; }
 .embed .home { display: none; }
@@ -221,6 +234,11 @@ body { overflow: hidden; }
 		<button class="plate" id="play" type="button">Play <span class="plate__chev" aria-hidden="true">›</span></button>
 		<p class="status" id="status" role="status"></p>
 		<button class="link" id="other" type="button" hidden></button>
+		<label class="cars" id="cars" hidden>
+			<input type="checkbox" id="cars-on">
+			<span class="cars__name">Fan-made cars</span>
+			<span class="cars__text">Many more cars, made by players, at the auction and in the random jobs. Each is downloaded when it comes up, about 1&nbsp;MB.</span>
+		</label>
 		<div class="saves">Saves: <button id="export" type="button" disabled>export</button> <button id="import" type="button" disabled>import</button></div>
 		<input id="import-files" type="file" accept=".zip,.mek" multiple hidden>
 		<p class="home"><a id="home" href="../">About the game</a></p>
@@ -261,6 +279,10 @@ let onPlay = null; // what the start screen's button does instead of starting th
 const engine = { done: 0, total: 0, here: false }, index = { done: 0, total: 0 };
 const guess = { engine: 2.3e6, index: 2e5, start: 6.3e6 };
 let shown = 0; // the bar's share, which never goes back
+// The optional pack of fan-made cars: where it is ("" for none), whether the player has it on, its
+// manifest, and whether that is still coming
+const cars = { url: development && params.get('cars') || meta('ghg-cars'), on: false, manifest: null, coming: false,
+	index: { done: 0, total: 0 } };
 const troubles = new Set(); // what does not come at the moment, for want of a connection or a server
 
 // The page's IndexedDB transactions still open (the saves, the blocks of data being kept), which a
@@ -356,9 +378,18 @@ function trouble(what, on) {
 	progress();
 }
 
+/** The sign of the game's wait for data (at once it would only flicker) */
+function waiting(on) {
+	clearTimeout(waitTimer);
+	if (on)
+		waitTimer = setTimeout(() => { wait.hidden = false; }, 150);
+	else
+		wait.hidden = true;
+}
+
 /** Everything the game needs to start: the engine, the saves, and the data it reads first */
 function loaded() {
-	return runtimeReady && dataReady && (!Module.ghgData || Module.ghgData.startDone >= Module.ghgData.startTotal);
+	return runtimeReady && dataReady && !(cars.on && cars.coming) && (!Module.ghgData || Module.ghgData.startDone >= Module.ghgData.startTotal);
 }
 
 /**
@@ -373,7 +404,9 @@ function progress() {
 	const dataDone = data ? Math.min(data.startDone + data.streaming, dataTotal) : 0;
 	const engineTotal = engine.total || Math.max(engine.done, guess.engine);
 	const indexTotal = index.total || Math.max(index.done, manifest || dataReady ? index.done : guess.index);
-	const done = index.done + engine.done + dataDone, total = indexTotal + engineTotal + dataTotal;
+	const carsDone = cars.on ? cars.index.done : 0;
+	const carsTotal = cars.on && cars.coming ? cars.index.total || Math.max(carsDone, guess.index) : carsDone;
+	const done = index.done + engine.done + dataDone + carsDone, total = indexTotal + engineTotal + dataTotal + carsTotal;
 	shown = loaded() ? 1 : Math.max(shown, Math.min(0.999, done / total));
 	document.getElementById('gauge-fill').style.width = (shown * 100).toFixed(1) + '%';
 	gauge.setAttribute('aria-valuenow', Math.round(shown * 100));
@@ -398,7 +431,7 @@ function progress() {
 		// blocks; the both of them short enough for one line on a phone)
 		const engineComing = !engine.here, dataComing = data && data.startDone < dataTotal || !dataReady;
 		phase.textContent = troubles.size ? 'No connection, trying again' : !done ? 'Connecting' : engineComing && dataComing ? 'Loading the engine and the data' :
-			engineComing ? 'Loading the engine' : dataComing ? 'Loading the game data' : 'Opening the saves';
+			engineComing ? 'Loading the engine' : dataComing ? 'Loading the game data' : cars.on && cars.coming ? 'Loading the list of cars' : 'Opening the saves';
 	}
 }
 
@@ -497,10 +530,10 @@ function answer(promise) {
 /**
  * The bytes at @p url with @p counter.done and .total kept as they arrive (the total: @p size, else
  * the answer's length unless compressed, whose length is not the file's); null with the answer when
- * the server has none. While the line or the server is down it is asked for again and again. @p asked:
- * a promise of the answer when it was asked for already (ask()).
+ * the server has none. While the line or the server is down it is asked for again and again, or @p tries
+ * times. @p asked: a promise of the answer when it was asked for already (ask()).
  */
-async function download(url, counter, { asked = null, size = 0, options = {} } = {}) {
+async function download(url, counter, { asked = null, size = 0, options = {}, tries = Infinity } = {}) {
 	for (let failures = 0; ; failures++) {
 		try {
 			const res = await answer(asked || ask(url, options));
@@ -541,6 +574,10 @@ async function download(url, counter, { asked = null, size = 0, options = {} } =
 			console.warn(`${url} did not come:`, e);
 			asked = null;
 			counter.done = 0;
+			if (failures + 1 >= tries) {
+				trouble(url, false);
+				throw e;
+			}
 			if (failures)
 				trouble(url, true);
 			await pause(failures);
@@ -623,14 +660,9 @@ libraries.catch(e => stop('The page could not be loaded: ' + e.message));
 			await libraries;
 			Module.ghgData = new GhgData(manifest, dataUrl, {
 				onProgress: () => progress(),
-				onWait: waiting => {
-					clearTimeout(waitTimer);
-					if (waiting)
-						waitTimer = setTimeout(() => { wait.hidden = false; }, 150);
-					else
-						wait.hidden = true;
-				},
+				onWait: waiting,
 				onTrouble: on => trouble('data', on),
+				busy: () => !!Module.ghgCars && Module.ghgCars.pending.size > 0,
 				// (in the game only a block it waits for ends it: it may never need another of the start's)
 				onError: (message, inGame) => {
 					if (inGame || !playing)
@@ -652,6 +684,64 @@ libraries.catch(e => stop('The page could not be loaded: ' + e.message));
 	dataReady = true;
 	progress();
 })();
+
+/**
+ * The fan-made cars on or off. On, their manifest is fetched now and a car when the game reads it; if
+ * the manifest does not come, the game plays with its own cars, and says so.
+ */
+async function setCars(on) {
+	cars.on = on;
+	if (!on || cars.manifest || cars.coming) {
+		progress();
+		return;
+	}
+	cars.coming = true;
+	progress();
+	try {
+		const url = cars.url + 'cars.manifest';
+		const { res, bytes } = await download(url, cars.index, { tries: 4 });
+		if (!bytes)
+			throw new Error(`${url} is not there (HTTP ${res.status})`);
+		await libraries;
+		const pack = new GhgData(bytes.buffer, cars.url, {
+			onWait: waiting,
+			onTrouble: on => trouble('cars', on),
+			onIdle: () => Module.ghgData && Module.ghgData.pump(),
+			// (the game goes on with another car)
+			onError: message => console.warn('A fan-made car did not come:', message),
+		}, { optional: true });
+		await pack.open();
+		cars.manifest = bytes.buffer;
+		Module.ghgCars = pack;
+		if (settled)
+			keepCars();
+	} catch (e) {
+		console.warn('No fan-made cars:', e);
+		cars.index.done = 0;
+		if (cars.on)
+			tell('The fan-made cars could not be loaded: the game has only its own for now.');
+	}
+	cars.coming = false;
+	progress();
+}
+if (cars.url) {
+	const box = document.getElementById('cars-on');
+	try {
+		box.checked = localStorage.getItem('ghg-cars') === 'on';
+	} catch (e) {
+		// no storage: off
+	}
+	box.addEventListener('change', () => {
+		try {
+			localStorage.setItem('ghg-cars', box.checked ? 'on' : 'off');
+		} catch (e) {
+			// for this time only
+		}
+		setCars(box.checked);
+	});
+	document.getElementById('cars').hidden = false;
+	setCars(box.checked);
+}
 
 // The engine with the bar moving: fetched here (Emscripten would fetch it without telling how far it
 // got) and handed to its loader, which then starts at once
@@ -723,8 +813,9 @@ window.addEventListener('pagehide', e => {
 	frozen = true;
 	if (saves)
 		saves.hold();
-	if (Module.ghgData)
-		Module.ghgData.held = true;
+	for (const data of [Module.ghgData, Module.ghgCars])
+		if (data)
+			data.held = true;
 	for (const t of transactions) {
 		try {
 			t.abort();
@@ -738,8 +829,9 @@ window.addEventListener('pageshow', async e => {
 	if (!e.persisted)
 		return;
 	frozen = false;
-	if (Module.ghgData)
-		Module.ghgData.held = false;
+	for (const data of [Module.ghgData, Module.ghgCars])
+		if (data)
+			data.held = false;
 	if (!saves)
 		return;
 	const kept = await saves.release();
@@ -824,6 +916,20 @@ async function keepForOffline() {
 	}
 }
 
+/** The fan-made cars' manifest beside them, so that a game with them starts offline too */
+async function keepCars() {
+	if (!cars.manifest || !('serviceWorker' in navigator) || !window.caches)
+		return;
+	try {
+		const cache = await caches.open('gearhead-garage-' + (meta('ghg-version') || 'development'));
+		await cache.put(new URL(cars.url + 'cars.manifest', location.href).href,
+		                new Response(cars.manifest, { headers: { 'Content-Type': 'application/octet-stream' } }));
+		await Module.ghgCars.forgetOthers();
+	} catch (e) {
+		// as in keepForOffline()
+	}
+}
+
 /** Once the start is all here: an earlier version's data makes room, and the game can start offline */
 let settled = false;
 async function settle() {
@@ -833,6 +939,7 @@ async function settle() {
 	if (Module.ghgData)
 		await Module.ghgData.forgetOthers();
 	await keepForOffline();
+	await keepCars();
 }
 
 /**
@@ -862,7 +969,12 @@ async function begin(anyway = false) {
 	if (manifest) {
 		Module.FS.mkdir('/web');
 		Module.FS.writeFile('/web/data1.manifest', new Uint8Array(manifest));
-		options = ['--web-data', '/web/data1.manifest'].concat(args);
+		options = ['--web-data', '/web/data1.manifest'];
+		if (cars.on && cars.manifest) {
+			Module.FS.writeFile('/web/cars.manifest', new Uint8Array(cars.manifest));
+			options.push('--web-cars', '/web/cars.manifest');
+		}
+		options = options.concat(args);
 		if (navigator.storage && navigator.storage.persist)
 			navigator.storage.persist();
 	}

@@ -139,12 +139,22 @@ tools/web_serve.py --port 8646 --root work/web-data --cors # the data for a page
 tools/web_serve.py --port 8642 --site site                 # the project's web page, the game at play/
 ```
 
+The optional pack of fan-made cars (docs/WEB.md, "Fan-made cars") is made from a folder of `.car`
+files, without those the game has; the start screen has its switch when the page knows where it is
+(`GHG_WEB_CARS_URL` for the package, `?cars=` on this machine):
+
+```bash
+tools/web_manifest.py --cars /path/to/the/cars work/web-data/cars.manifest --game work/game/Latest   # and cars.cab
+tools/web_serve.py                          # http://localhost:8643/?cars=data/
+```
+
 The saves and the settings stay in the browser (IndexedDB, `web/saves.js`): the start screen
 exports them as a zip of the PC version's files and imports one, or `.mek` files.
 
 `--web-data work/web-data/data1.manifest` makes the native build read its data the same way (the
 cabinet's files next to the manifest; with `GHG_DATA=/data` for the test scripts, whose `--data`
-would win), and `GHG_WEB_DATA=<manifest> tools/web_tests.sh ...` the Node one.
+would win), and `GHG_WEB_DATA=<manifest> tools/web_tests.sh ...` the Node one; `--web-cars
+work/web-data/cars.manifest` adds the pack of cars, `--cars DIR` a folder of them.
 Without a manifest, a build with `-DGHG_WEB_DATA=/path/to/the/installed/game` packs that game into
 `gearhead-garage.data` next to the page instead: for local tests only, never to be published.
 
@@ -181,7 +191,7 @@ for the game:
 | `gearhead-garage-linux-x86_64.tar.gz` | `build/linux-x86_64` | `gearhead-garage/` (needs the system's SDL2) |
 | `gearhead-garage-portmaster.zip` | `build/linux-arm64`, `build/linux-armhf` | `Gearhead Garage.sh`, `gearheadgarage/` with both programs and port.json |
 | `gearhead-garage-miyoo-mini.zip` | `build/miyoo-mini` | `App/GearheadGarage/` for OnionOS (launch.sh, config.json) |
-| `gearhead-garage-web.zip` | `build/web` | `gearhead-garage-web/`: the page and the engine for a web server, its set-up (README.txt, nginx.conf, r2-cors.json); `GHG_WEB_DATA_URL` sets where it finds the data |
+| `gearhead-garage-web.zip` | `build/web` | `gearhead-garage-web/`: the page and the engine for a web server, its set-up (README.txt, nginx.conf, r2-cors.json); `GHG_WEB_DATA_URL` sets where it finds the data, `GHG_WEB_CARS_URL` the optional fan-made cars (without it the page does not offer them) |
 
 The macOS app needs a real SDL2. Homebrew's `sdl2` is sdl2-compat now, which loads SDL3 when it starts:
 fine for playing where it was built, but an app with it does not start on a Mac without SDL3, and

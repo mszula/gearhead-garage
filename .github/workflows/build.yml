@@ -148,7 +148,8 @@ jobs:
 
   # The browser version: WebAssembly with Emscripten (pinned to the version it was tested with), its
   # unit tests and its data loader's in Node, and the page's package. The repository variable
-  # GHG_WEB_DATA_URL says where the page finds data1.manifest and data1.cab (default data/).
+  # GHG_WEB_DATA_URL says where the page finds data1.manifest and data1.cab (default data/), and
+  # GHG_WEB_CARS_URL where the optional fan-made cars are (default: not offered).
   web:
     runs-on: ubuntu-24.04
     container: emscripten/emsdk:5.0.7
@@ -169,6 +170,7 @@ jobs:
       - run: tools/package.sh web
         env:
           GHG_WEB_DATA_URL: ${{ vars.GHG_WEB_DATA_URL }}
+          GHG_WEB_CARS_URL: ${{ vars.GHG_WEB_CARS_URL }}
       - uses: actions/upload-artifact@v7
         with:
           name: package-web

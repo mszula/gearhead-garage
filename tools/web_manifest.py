@@ -15,6 +15,14 @@ needed files that the CD has not, or not alike, go into updates.cab next to OUT,
 own form (10240-byte chunks, each [u16 size][raw DEFLATE]), and the manifest describes the two
 files one after the other as one whole (format 2); the runs of the logs are then that game's.
 
+  tools/web_manifest.py --cars DIR OUT.manifest [--game DIR]
+
+makes the optional pack of more cars (docs/WEB.md, "Fan-made cars") from the car files in DIR, those
+without the extension .car too: OUT.cab next to the manifest, in the same form. The game's own cars
+(--game: whose number it has already) are left out. The two lists at the manifest's end are empty: a
+car is fetched when the game reads it. Its header, which the game reads of every car at its start, is
+an overlay.
+
 The format, little-endian, read by src/platform/web_data.cpp and web/data.js:
   "GHGWEB1\\0" (one cabinet) or "GHGWEB2\\0" (parts)
   u32 the whole's size, 32 bytes its SHA-256, u32 block size, u32 block count, 32 bytes per block
@@ -27,7 +35,7 @@ The format, little-endian, read by src/platform/web_data.cpp and web/data.js:
     u32 cabinet offset of its first chunk, u32 bytes per chunk unpacked (the last one: the rest),
     u32 chunk count, u16 per chunk: its DEFLATE size (each chunk is [u16 size][raw DEFLATE]),
     u32 overlay count, per overlay: u32 offset, u32 length, the bytes (the cLib archives'
-    banner and directory entries, so that opening an archive fetches nothing)
+    banner and directory entries, so that opening an archive fetches nothing; a pack's car headers)
   u32 count + u32 block indices: the start, in reading order
   u32 count + u32 block indices: every other block of the needed files, in order of first use
 """
@@ -40,6 +48,7 @@ import sys
 import zlib
 
 BLOCK = 16384
+CARS_BLOCK = 65536  # of a pack of cars, which are read whole
 # What the 16-bit game reads: no 8-bit data or drivers, no help, no setup programs
 NEEDED_DIRS = ('data\\cars', 'data\\jobs', 'data\\decals')
 NEEDED_FILES = (('', 'ghg.exe'), ('data', 'gfx24.dat'), ('data', 'sound16.dat'), ('data', 'scenes.dat'))
@@ -89,6 +98,9 @@ def chunks_of(cab, f):
         pos += 2 + n
     return out
 
+
+# A car file's chunks (src/game/tags.h): CD_ID, CD_NAME and CD_MINSKILL are its header
+TAG_CARFILE, TAG_CARDATA, TAGS_HEADER = 1, 100, (200, 201, 210)
 
 # The cLib archives' key stream (src/game/archive.cpp)
 KEY = (b"98ru91nb98fH98ufkfQkRAnf09i09kmvVnSjzAc9iu28rir09akdnBCn289ua9f09aRFnf029ur09akQRtan"
@@ -167,6 +179,111 @@ def read_log(path):
                 yield 'screen', None
 
 
+def manifest(parts, firsts, whole, files, start, later, block=BLOCK):
+    """The manifest of @p files in @p whole, which is @p parts [(name, bytes)] from the blocks @p firsts"""
+    ends = [f * block + len(d) for f, (_, d) in zip(firsts, parts)]
+    nblocks = (len(whole) + block - 1) // block
+    out = bytearray(b'GHGWEB2\0' if len(parts) > 1 else b'GHGWEB1\0')
+    out += struct.pack('<I', len(whole)) + hashlib.sha256(b''.join(d for _, d in parts)).digest()
+    out += struct.pack('<II', block, nblocks)
+    for b in range(nblocks):
+        end = next(e for e in ends if b * block < e)
+        out += hashlib.sha256(whole[b * block:min((b + 1) * block, end)]).digest()
+    if len(parts) > 1:
+        out += struct.pack('<I', len(parts))
+        for (name, data), first in zip(parts, firsts):
+            out += struct.pack('<H', len(name.encode())) + name.encode() + struct.pack('<II', len(data), first)
+    else:
+        name = parts[0][0].encode()
+        out += struct.pack('<H', len(name)) + name
+    out += struct.pack('<I', len(files))
+    for f in files:
+        p = f['path'].encode()
+        out += struct.pack('<H', len(p)) + p
+        out += struct.pack('<IIII', f['size'], f['offset'], 10240, len(f['chunks']))
+        out += b''.join(struct.pack('<H', c[1]) for c in f['chunks'])
+        out += struct.pack('<I', len(f['overlay']))
+        for o, b in f['overlay']:
+            out += struct.pack('<II', o, len(b)) + b
+    out += struct.pack('<I', len(start)) + b''.join(struct.pack('<I', b) for b in start)
+    out += struct.pack('<I', len(later)) + b''.join(struct.pack('<I', b) for b in later)
+    return bytes(out)
+
+
+def car_header(data):
+    """(id, name, the bytes to read up to the last of them) of a car file, or None when it is not one"""
+    def children(pos, end):
+        while end - pos >= 8:
+            tag, size = struct.unpack_from('<II', data, pos)
+            if size > end - pos - 8:
+                return
+            yield tag & 0x0FFFFFFF, pos + 8, size
+            pos += 8 + size
+
+    root = next(children(0, len(data)), None)
+    if root is None or root[0] != TAG_CARFILE:
+        return None
+    for tag, pos, size in children(root[1], root[1] + root[2]):
+        if tag != TAG_CARDATA:
+            continue
+        found, end = {}, 0
+        for t, p, n in children(pos, pos + size):
+            if t in TAGS_HEADER and t not in found:
+                found[t], end = data[p:p + n], p + n
+            if len(found) == len(TAGS_HEADER):
+                car_id, name, _ = (found[t] for t in TAGS_HEADER)
+                return struct.unpack('<i', car_id[:4])[0], cstr(name + b'\0', 0), end
+    return None
+
+
+def cars_pack(cars_dir, out_path, game):
+    """The pack of the car files in @p cars_dir that @p game (an installed game, or None) has not"""
+    known = {}
+    if game:
+        for path, data in game_files(game).values():
+            header = car_header(data) if path.lower().endswith('.car') else None
+            if header:
+                known[header[0]] = path
+    files, cab, own, others = [], bytearray(), 0, []
+    for n in sorted(os.listdir(cars_dir), key=str.lower):
+        path = os.path.join(cars_dir, n)
+        if n.startswith('.') or not os.path.isfile(path):
+            continue
+        data = open(path, 'rb').read()
+        header = car_header(data)
+        if header is None:
+            others.append(n)
+            continue
+        car_id, name, end = header
+        if car_id in known:
+            own += 1
+            if known[car_id].lower() != 'data/cars/' + n.lower():
+                print('%s (car %d, %s) is left out: %s has that number' % (n, car_id, name, known[car_id]))
+            continue
+        n = n if n.lower().endswith('.car') else n + '.car'
+        known[car_id] = n
+        chunks, raw = pack(data)
+        f = dict(path=n, size=len(data), offset=len(cab), stored=len(raw), chunks=[], overlay=[(0, data[:end])])
+        pos = len(cab)
+        for size, piece in chunks:
+            f['chunks'].append((pos, size, piece))
+            pos += 2 + size
+        cab += raw
+        files.append(f)
+    if not files:
+        sys.exit('%s has no car file that the game has not' % cars_dir)
+    cab_name = os.path.splitext(os.path.basename(out_path))[0] + '.cab'
+    cab = bytes(cab)
+    out = manifest([(cab_name, cab)], [0], cab, files, [], [], CARS_BLOCK)
+    open(os.path.join(os.path.dirname(os.path.abspath(out_path)), cab_name), 'wb').write(cab)
+    open(out_path, 'wb').write(out)
+    print('%s: %d cars, %d bytes (%d gzipped); %s: %d MB of %d MB of car files' % (
+        out_path, len(files), len(out), len(zlib.compress(out, 9)), cab_name, len(cab) >> 20,
+        sum(f['size'] for f in files) >> 20))
+    print('left out: %d cars of the game, %d files that are not cars%s' % (
+        own, len(others), ' (%s)' % ', '.join(others) if others else ''))
+
+
 def main():
     args = sys.argv[1:]
     game = None
@@ -174,7 +291,10 @@ def main():
         i = args.index('--game')
         game = args[i + 1]
         del args[i:i + 2]
-    if len(args) < 3:
+    if len(args) == 3 and args[0] == '--cars':
+        cars_pack(args[1], args[2], game)
+        return
+    if len(args) < 3 or args[0].startswith('--'):
         sys.exit(__doc__)
     cab_path, out_path, logs = args[0], args[1], args[2:]
     cab = open(cab_path, 'rb').read()
@@ -266,30 +386,7 @@ def main():
                 seen.add(b)
                 later.append(b)
 
-    nblocks = (len(whole) + BLOCK - 1) // BLOCK
-    out = bytearray(b'GHGWEB2\0' if len(parts) > 1 else b'GHGWEB1\0')
-    out += struct.pack('<I', len(whole)) + hashlib.sha256(b''.join(d for _, d in parts)).digest()
-    out += struct.pack('<II', BLOCK, nblocks)
-    for b in range(nblocks):
-        out += hashlib.sha256(whole[b * BLOCK:b * BLOCK + block_length(b)]).digest()
-    if len(parts) > 1:
-        out += struct.pack('<I', len(parts))
-        for (name, data), first in zip(parts, firsts):
-            out += struct.pack('<H', len(name.encode())) + name.encode() + struct.pack('<II', len(data), first)
-    else:
-        name = os.path.basename(cab_path).encode()
-        out += struct.pack('<H', len(name)) + name
-    out += struct.pack('<I', len(files))
-    for f in files:
-        p = f['path'].encode()
-        out += struct.pack('<H', len(p)) + p
-        out += struct.pack('<IIII', f['size'], f['offset'], 10240, len(f['chunks']))
-        out += b''.join(struct.pack('<H', c[1]) for c in f['chunks'])
-        out += struct.pack('<I', len(f['overlay']))
-        for o, b in f['overlay']:
-            out += struct.pack('<II', o, len(b)) + b
-    out += struct.pack('<I', len(start)) + b''.join(struct.pack('<I', b) for b in start)
-    out += struct.pack('<I', len(later)) + b''.join(struct.pack('<I', b) for b in later)
+    out = manifest(parts, firsts, whole, files, start, later)
     open(out_path, 'wb').write(out)
 
     def kb(blocks):

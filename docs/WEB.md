@@ -229,6 +229,42 @@ Indycar's sounds; "Impact Wrench" in the workshop's pictures), the Santa car, an
   the same pictures and logs (only the read lines differ); in Chrome the game reports "2002" and
   the Santa car, the GPU with every extra.
 
+### Fan-made cars (optional, built 2026-12-31)
+
+Players made cars for the game, `.car` files like its own. A collection of 166 (153 without the
+game's) runs unchanged in the port, but does not belong in the game's data: it is 608 MB, 128 MB
+packed, and with ten times the cars the game is another one. So it is a pack of its own, off until
+the player turns it on.
+
+* **The files**: `tools/web_manifest.py --cars` makes `cars.cab` and `cars.manifest` in the form of
+  the updates' (blocks of 64 KB: a car is read whole). Its two lists are empty, nothing is fetched
+  ahead. The game reads the header of every car at its start; the headers are overlays in the
+  manifest, so that costs its 0.2 MB instead of a block of every car.
+* **The page**: the meta tag `ghg-cars` says where the pack is; empty (the default), nothing of
+  this shows. Else the start screen has a switch, off at first and remembered. On, the manifest is
+  fetched with the start, and the game gets `--web-cars` beside `--web-data`. Embedded in the home
+  page there is no switch, but what was set holds. Without the manifest the game starts with its
+  own cars and says so.
+* **The loader**: a second `GhgData`, `optional`. The first read of a car asks for all of it, in
+  requests of up to 512 KB, and the background waits meanwhile; the memory keeps only the last car,
+  IndexedDB all of them (keys of their own, so neither data forgets the other's). On 10 Mbit/s the
+  game waited 0.3 to 1.4 s for a car. The game's own data is waited for as long as it takes, but a
+  car is given up after 3 tries, at once without a connection, and for half a minute after that none
+  is asked for. The game then takes one of its own cars.
+* **The engine**: `/cars` is mounted beside `/data`. The extra models come after the game's
+  (`CarList`), and a random car is drawn from one of the two groups, at most every second time from
+  the extra ones: drawn from one list, the game's own would hardly come up. Without a pack the draw
+  takes the same random numbers as before. The original keeps every model it loaded, about 8 MB
+  each; extra ones that no car uses are unloaded before the next is drawn (after 70 cars at the
+  auction 0.2 GB natively instead of 0.6; the browser's heap stayed at 77 MB).
+* **The saves**: the original drops cars it does not know from a mechanic without a word, and the
+  next save loses them. With a switch that would happen soon, so the sign-in asks first ("Cars
+  missing"); Cancel leaves the save as it is.
+* **Whose they are**: players', and the files do not name them. The web page's Help says so and asks
+  them to get in touch, to be named or to have a car taken out.
+* Checked in Chrome (a slow line, no connection, the server gone in the middle of the game), Firefox
+  151 and Safari 18.1.
+
 ### The server
 
 * Any static host that answers range requests (`Accept-Ranges: bytes`, `206`), serves `data1.cab`
@@ -247,6 +283,8 @@ Indycar's sounds; "Impact Wrench" in the workshop's pictures), the Santa car, an
      (`GHG_WEB_DATA_URL`, written into the page's `ghg-data` tag). Tried locally: the package's
      page on one origin and the data on another (`tools/web_serve.py --cors`) reach the sign-in
      screen.
+* The fan-made cars (`cars.cab`, `cars.manifest`) are served like the data, from the address in
+  `GHG_WEB_CARS_URL`; none, and the page does not offer them.
 
 ## 3. Decisions
 
@@ -579,7 +617,8 @@ GPU, where the rasteriser might be the better "auto").
 * The unit tests in Node (`web-node`), in CI, among them those of `WebData` (a small cabinet made
   in the test, overlays, reads across chunks, the mount); `tests/web/data_test.js`, the page's
   loader in Node with a made-up cabinet and a fetch that answers ranges, the whole file, fails now
-  and then or for long or sends a wrong block, and the start before the background; and
+  and then or for long or sends a wrong block, the start before the background, and the optional
+  pack (a car whole at once, given up in time, its blocks apart from the game's); and
   `tests/web/saves_test.js`, the saves of several tabs over one IndexedDB (`fake_browser.js`, in
   memory) that fails when told to. None needs the game's data.
 * `tools/web_tests.sh`: the script batch with the WebAssembly null build in Node, compared with the
@@ -610,7 +649,8 @@ Done (W4, 2026-11-07):
   nginx.conf, r2-cors.json). It refuses a build that packs a game (`GHG_WEB_DATA`).
 * The CI job `web` (`.github/workflows/build.yml`) builds it in `emscripten/emsdk:5.0.7`, runs the
   unit tests, the loader's and the saves' in Node, and the release job attaches the zip to a `v*` tag's
-  release with the other packages; the repository variable `GHG_WEB_DATA_URL` sets the data's URL.
+  release with the other packages; the repository variables `GHG_WEB_DATA_URL` and
+  `GHG_WEB_CARS_URL` set the URLs of the data and of the optional cars.
 
 * The project's web page (2026-11-07, browser first): its deploy (`.github/workflows/pages.yml`)
   builds the browser version from main and puts the package's page and engine under `play/`; the

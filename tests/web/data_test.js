@@ -18,7 +18,8 @@ for (let b = 0; b < blockCount; b++)
 	if (!start.includes(b))
 		later.push(b);
 
-function manifest() {
+/** test.cab's manifest; with @p files ([offset, end] each) an optional pack's: those files, nothing at the start */
+function manifest(files = null) {
 	const parts = [];
 	const u32 = x => { const b = Buffer.alloc(4); b.writeUInt32LE(x); parts.push(b); };
 	const u16 = x => { const b = Buffer.alloc(2); b.writeUInt16LE(x); parts.push(b); };
@@ -31,12 +32,26 @@ function manifest() {
 	for (let b = 0; b < blockCount; b++)
 		parts.push(crypto.createHash('sha256').update(cab.subarray(b * BLOCK, (b + 1) * BLOCK)).digest());
 	text('test.cab');
-	u32(1); // one file: 2 chunks and an overlay of 3 bytes, which the loader skips
-	text('Data/Test.dat');
-	u32(20000); u32(0); u32(10240); u32(2); u16(100); u16(200);
-	u32(1); u32(0); u32(3); parts.push(Buffer.from('abc'));
-	u32(start.length); start.forEach(u32);
-	u32(later.length); later.forEach(u32);
+	if (files) {
+		u32(files.length);
+		for (const [offset, end] of files) {
+			const chunks = [];
+			for (let left = end - offset; left > 0; left -= chunks[chunks.length - 1])
+				chunks.push(Math.min(left, 9000));
+			text('Test.car');
+			u32(chunks.length * 10240); u32(offset); u32(10240); u32(chunks.length);
+			chunks.forEach(n => u16(n - 2));
+			u32(1); u32(0); u32(3); parts.push(Buffer.from('abc'));
+		}
+		u32(0); u32(0);
+	} else {
+		u32(1); // one file: 2 chunks and an overlay of 3 bytes, which the loader skips
+		text('Data/Test.dat');
+		u32(20000); u32(0); u32(10240); u32(2); u16(100); u16(200);
+		u32(1); u32(0); u32(3); parts.push(Buffer.from('abc'));
+		u32(start.length); start.forEach(u32);
+		u32(later.length); later.forEach(u32);
+	}
 	const all = Buffer.concat(parts);
 	return all.buffer.slice(all.byteOffset, all.byteOffset + all.length);
 }
@@ -126,15 +141,19 @@ function server2({ ranges = true } = {}) {
 	return { fetch, log };
 }
 
-function loader(fetch, events = {}, m = manifest(), browser = {}) {
-	const context = vm.createContext({ navigator: { locks: browser.locks }, indexedDB: browser.indexedDB, IDBKeyRange: fake.IDBKeyRange,
+function loader(fetch, events = {}, m = manifest(), browser = {}, how = undefined) {
+	const context = vm.createContext({ navigator: browser.navigator || { locks: browser.locks }, indexedDB: browser.indexedDB, IDBKeyRange: fake.IDBKeyRange,
 	                                   addEventListener: browser.addEventListener, AbortController, fetch, crypto: crypto.webcrypto, TextDecoder, setTimeout, clearTimeout,
 	                                   console, Promise, Uint8Array, DataView, ArrayBuffer, Map, Set, Math, Error, Array, String });
 	vm.runInContext(fs.readFileSync(path.join(__dirname, '../../web/data.js'), 'utf8') + '\nthis.GhgData = GhgData;', context);
-	const g = new context.GhgData(m, 'data/', events);
+	const g = new context.GhgData(m, 'data/', events, how);
 	g.retryDelay = 1;
 	return g;
 }
+
+// An optional pack's files, which share blocks 5 and 12
+const packed = [[0, BLOCK * 5 + 8000], [BLOCK * 5 + 8000, BLOCK * 12 + 5000], [BLOCK * 12 + 5000, cab.length]];
+const pack = (fetch, events = {}, browser = {}) => loader(fetch, events, manifest(packed), browser, { optional: true });
 
 async function readsMatch(g) {
 	for (let i = 0; i < 40; i++) {
@@ -369,6 +388,100 @@ const tests = {
 		await without.open();
 		await without.forgetOthers();
 		assert.deepStrictEqual(keys(), new Set([g.cabKey]), 'deleted without knowing who uses them');
+	},
+	async 'an optional pack: a file comes whole at its first read, and only the last one stays'() {
+		const s = server(), browser = { indexedDB: fake.indexedDB() };
+		let idle = 0;
+		const g = pack(s.fetch, { onIdle: () => idle++ }, browser);
+		await g.open();
+		g.begin();
+		assert.strictEqual(s.log.length, 0, 'something is fetched before the game asks');
+		const [from, end] = packed[1];
+		const got = await g.read(from, 2);
+		assert.ok(Buffer.from(got).equals(cab.subarray(from, from + 2)));
+		await loaded(g);
+		assert.deepStrictEqual(s.log, [[5 * BLOCK, 13 * BLOCK - 1]]);
+		assert.strictEqual(idle, 1);
+		for (let at = from; at < end; at += 9000)
+			assert.ok(Buffer.from(await g.read(at, Math.min(9000, end - at))).equals(cab.subarray(at, Math.min(at + 9000, end))));
+		assert.strictEqual(s.log.length, 1);
+		// The next file: the block they share is there already
+		assert.ok(await g.read(packed[2][0], 10));
+		await loaded(g);
+		assert.deepStrictEqual(s.log.slice(1), [[13 * BLOCK, cab.length - 1]]);
+		assert.deepStrictEqual([...g.blocks.keys()].sort((a, b) => a - b), Array.from({ length: blockCount - 12 }, (x, i) => 12 + i));
+		// The first again, and in a later visit: from the cache
+		await wait(20);
+		assert.ok(Buffer.from(await g.read(from, end - from)).equals(cab.subarray(from, end)));
+		const next = pack(s.fetch, {}, browser);
+		await next.open();
+		assert.ok(Buffer.from(await next.read(from, end - from)).equals(cab.subarray(from, end)));
+		assert.strictEqual(s.log.length, 2);
+	},
+	async 'an optional pack that does not come is given up soon, and comes again later'() {
+		for (const down of [true, 503, 404]) {
+			const s = server({ down }), troubles = [], errors = [];
+			const g = pack(s.fetch, { onTrouble: on => troubles.push(on), onError: (message, inGame) => errors.push(inGame) });
+			await g.open();
+			assert.strictEqual(await Promise.race([g.read(0, 10), wait(1000)]), null, `down ${down}: the game waits for good`);
+			assert.deepStrictEqual(errors, [true]);
+			assert.strictEqual(troubles[troubles.length - 1], false, 'the sign stays');
+			assert.strictEqual(g.pending.size, 0);
+			assert.strictEqual(g.waiting, 0);
+			// For a moment the next file is not even asked for
+			const requests = s.log.length;
+			assert.strictEqual(await g.read(packed[2][0], 10), null);
+			assert.strictEqual(s.log.length, requests);
+			s.state.down = false;
+			g.restUntil = 0;
+			assert.ok(await g.read(0, 10));
+		}
+	},
+	async 'an optional pack without a connection: what is kept plays, the rest is not waited for'() {
+		const s = server(), browser = { indexedDB: fake.indexedDB(), navigator: { onLine: true } };
+		const g = pack(s.fetch, {}, browser);
+		await g.open();
+		assert.ok(await g.read(0, 10));
+		await loaded(g);
+		await wait(20);
+		browser.navigator.onLine = false;
+		s.state.down = true;
+		assert.strictEqual(await g.read(packed[2][0] + BLOCK, 10), null);
+		assert.strictEqual(s.log.length, 1);
+		assert.ok(Buffer.from(await g.read(0, packed[0][1])).equals(cab.subarray(0, packed[0][1])));
+	},
+	async 'the background makes room for the optional pack'() {
+		const s = server();
+		let busy = true;
+		const g = loader(s.fetch, { busy: () => busy });
+		await g.open();
+		g.begin();
+		while (g.startDone < g.startTotal)
+			await wait(5);
+		await wait(20);
+		assert.strictEqual(g.blocks.size, start.length);
+		assert.ok(await g.read(BLOCK * 20, 10)); // (what the game waits for comes all the same)
+		busy = false;
+		g.pump();
+		await loaded(g);
+		assert.strictEqual(g.blocks.size, blockCount);
+	},
+	async 'the game\'s data and the optional pack leave each other\'s blocks be'() {
+		const browser = { indexedDB: fake.indexedDB(), locks: fake.locks() };
+		const keys = () => new Set([...browser.indexedDB.databases.get('gearhead-garage').get('blocks').values()].map(([key]) => key[0]));
+		const g = loader(server().fetch, {}, manifest(), browser), cars = pack(server().fetch, {}, browser);
+		for (const one of [g, cars]) {
+			await one.open();
+			await one.read(0, 10);
+		}
+		await wait(20);
+		browser.locks = fake.locks();
+		for (const one of [loader(server().fetch, {}, manifest(), browser), pack(server().fetch, {}, browser)]) {
+			await one.open();
+			await one.forgetOthers();
+		}
+		assert.notStrictEqual(g.cabKey, cars.cabKey);
+		assert.deepStrictEqual(keys(), new Set([g.cabKey, cars.cabKey]));
 	},
 };
 
