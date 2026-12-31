@@ -84,7 +84,8 @@ bool TLVReader::parseRange(SeekableReadStream &stream, uint32 end, std::vector<T
 		const uint32 tag = stream.readUint32LE();
 		const uint32 size = stream.readUint32LE();
 		const uint32 body = pos + 8;
-		if (size > end - body)
+		// (a read that failed gives zeros, which would be chunk after chunk of nothing to the file's end)
+		if (stream.err() || size > end - body)
 			return false;
 		TLVChunk *c = new TLVChunk(tag);
 		out.push_back(c);
@@ -144,7 +145,7 @@ TLVChunk *TLVReader::parseHeader(SeekableReadStream &stream, uint rootId, uint l
 		const uint32 tag = stream.readUint32LE();
 		const uint32 size = stream.readUint32LE();
 		const uint32 body = pos + 8;
-		if (size > rootEnd - body) {
+		if (stream.err() || size > rootEnd - body) {
 			delete list;
 			return nullptr;
 		}
@@ -175,7 +176,7 @@ TLVChunk *TLVReader::parseHeader(SeekableReadStream &stream, uint rootId, uint l
 		const uint32 tag = stream.readUint32LE();
 		const uint32 size = stream.readUint32LE();
 		const uint32 body = pos + 8;
-		if (size > listEnd - body) {
+		if (stream.err() || size > listEnd - body) {
 			delete list;
 			return nullptr;
 		}

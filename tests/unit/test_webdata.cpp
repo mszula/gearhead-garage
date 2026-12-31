@@ -227,7 +227,7 @@ TEST(web_data_mounted) {
 	CHECK_EQ(Platform::listData("Data", "*.dat").size(), (std::size_t)1);
 	s.reset();
 	Platform::setDataDir(oldData);
-	Platform::mountVirtualFiles(std::string(), nullptr);
+	Platform::mountVirtualFiles("/web-test", nullptr);
 	CHECK(!Platform::isDirectory("/web-test"));
 }
 
@@ -302,5 +302,59 @@ TEST(web_data_parts) {
 	s.reset(Platform::openFile(std::string(Platform::kWebDataMount) + "/data/old.dat"));
 	CHECK(s && s->read(buf, 100) == 100 && std::memcmp(buf, old.data(), 100) == 0);
 	s.reset();
-	Platform::mountVirtualFiles(std::string(), nullptr);
+	Platform::mountVirtualFiles(Platform::kWebDataMount, nullptr);
+}
+
+TEST(web_data_cars) {
+	// Two trees at once, the game's and the pack of cars: neither takes the other's place
+	const std::vector<std::uint8_t> big = pattern(12000, 5), car = pattern(30000, 7);
+	const TestCabinet a = makeCabinet({ { "Data/Big.dat", big, {} } });
+	const TestCabinet b = makeCabinet({ { "Two.car", car, { { 0, 40 } } } });
+	Platform::WebData *game = Platform::WebData::create(a.manifest), *cars = Platform::WebData::create(b.manifest);
+	CHECK(game && cars);
+	if (!game || !cars)
+		return;
+	int reads[2] = { 0, 0 };
+	auto reader = [&reads](const TestCabinet &t, int k) {
+		return [&t, &reads, k](std::uint32_t offset, std::uint32_t length, std::uint8_t *dst) {
+			reads[k]++;
+			std::memcpy(dst, &t.cab[offset], length);
+			return true;
+		};
+	};
+	game->setReader(reader(a, 0));
+	cars->setReader(reader(b, 1));
+	cars->setKeepUnpacked(false);
+	Platform::mountVirtualFiles("/web-test", game);
+	Platform::mountVirtualFiles("/web-test-cars/", cars);
+	CHECK(Platform::fileExists("/web-test/Data/Big.dat") && !Platform::fileExists("/web-test/Two.car"));
+	CHECK(Platform::fileExists("/web-test-cars/two.CAR") && !Platform::isDirectory("/web-test-cars/Data"));
+	CHECK_EQ(Platform::listDirectory("/web-test-cars").size(), (std::size_t)1);
+
+	// The header needs no read; a closed car's chunks are read again, the game's files' are not
+	std::vector<std::uint8_t> buf(30000);
+	std::unique_ptr<Core::SeekableReadStream> s(Platform::openFile("/web-test-cars/Two.car"));
+	CHECK(s && s->read(buf.data(), 40) == 40 && reads[1] == 0);
+	std::unique_ptr<Core::SeekableReadStream> second(Platform::openFile("/web-test-cars/Two.car"));
+	CHECK(s && s->read(&buf[40], 29960) == 29960 && std::memcmp(buf.data(), car.data(), 30000) == 0);
+	const int once = reads[1];
+	CHECK(once > 0);
+	s.reset();
+	CHECK(second && second->read(buf.data(), 30000) == 30000 && reads[1] == once); // (open elsewhere still)
+	second.reset();
+	s.reset(Platform::openFile("/web-test-cars/Two.car"));
+	CHECK(s && s->read(buf.data(), 30000) == 30000 && reads[1] == 2 * once);
+	for (int i = 0; i < 2; i++) {
+		s.reset(Platform::openFile("/web-test/Data/Big.dat"));
+		CHECK(s && s->read(buf.data(), 12000) == 12000);
+		if (!i)
+			reads[1] = reads[0];
+	}
+	CHECK_EQ(reads[0], reads[1]);
+	s.reset();
+
+	Platform::mountVirtualFiles("/web-test", nullptr);
+	CHECK(!Platform::isDirectory("/web-test") && Platform::isDirectory("/web-test-cars"));
+	Platform::mountVirtualFiles("/web-test-cars", nullptr);
+	CHECK(!Platform::isDirectory("/web-test-cars"));
 }

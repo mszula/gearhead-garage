@@ -111,12 +111,18 @@ Job *JobGen::generate() {
 	job.carColor = paintColor((int)rnd.frandRaw(26.01f));
 
 	// A random model the skill allows (no exception for the dev mechanics), at most 1000 tries
-	const std::vector<CarModel *> &models = e->_cars.models();
+	e->_cars.unloadUnused();
+	const std::vector<CarModel *> *models = &e->_cars.randomPool(rnd, m->_skillIndex);
 	CarModel *model = nullptr;
-	for (int t = 0; t < 1000 && !models.empty(); t++) {
-		const int id = models[ftol(rnd.frand((float)models.size() - 0.001f))]->_id; // AutoDataList_randomId
+	for (int t = 0; t < 1000 && !models->empty(); t++) {
+		const int id = (*models)[ftol(rnd.frand((float)models->size() - 0.001f))]->_id; // AutoDataList_randomId
 		CarModel *cd = e->_cars.find(id, false);
 		if (cd && cd->_minSkill <= m->_skillIndex) {
+			// (an extra car whose file does not come, in a browser without a connection: one of the game's)
+			if (cd->_extra && e->_cars.isUnreadable(id)) {
+				models = &e->_cars.ownModels();
+				continue;
+			}
 			model = cd;
 			break;
 		}

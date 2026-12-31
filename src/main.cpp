@@ -34,8 +34,11 @@ const char kUsage[] =
 	"  --console          read console commands from the terminal\n"
 	"  --fullscreen, --window, --novsync, --mute, --hidden\n"
 	"  --read-log         print every read of the game data (offset and length)\n"
+	"  --cars DIR         more cars: the .car files of a folder, for the auction and the\n"
+	"                     random jobs\n"
 	"  --web-data FILE    the game data from the CD's cabinet as the manifest FILE\n"
 	"                     describes (the browser version's way; tools/web_manifest.py)\n"
+	"  --web-cars FILE    more cars in the same way\n"
 	"  --virtual-time     the clock moves only when the game waits (automation:\n"
 	"                     repeatable and fast runs)\n"
 	"  -d N, --debuglevel N, --debugflags A,B,...  debug output (flags: all,\n"
@@ -64,7 +67,7 @@ int main(int argc, char **argv) {
 	Platform::attachConsole();
 	Core::Config &cfg = Core::config();
 	Platform::Options popt;
-	std::string dataDir, saveDir, configFile, value, webData;
+	std::string dataDir, carsDir, saveDir, configFile, value, webData, webCars;
 	bool hello = false, terminal = false, windowModeSet = false;
 	int smoke = 0;
 	Core::setDebugChannels(Gearhead::kDebugChannels);
@@ -79,6 +82,9 @@ int main(int argc, char **argv) {
 			return 0;
 		} else if (!std::strcmp(a, "--data")) {
 			if (!takeArg(argc, argv, i, dataDir))
+				return 2;
+		} else if (!std::strcmp(a, "--cars")) {
+			if (!takeArg(argc, argv, i, carsDir))
 				return 2;
 		} else if (!std::strcmp(a, "--saves")) {
 			if (!takeArg(argc, argv, i, saveDir))
@@ -119,6 +125,9 @@ int main(int argc, char **argv) {
 			popt.showWindow = false;
 		} else if (!std::strcmp(a, "--web-data")) {
 			if (!takeArg(argc, argv, i, webData))
+				return 2;
+		} else if (!std::strcmp(a, "--web-cars")) {
+			if (!takeArg(argc, argv, i, webCars))
 				return 2;
 		} else if (!std::strcmp(a, "--read-log")) {
 			Platform::setReadLog(true);
@@ -209,6 +218,22 @@ int main(int argc, char **argv) {
 		if (dataDir.empty())
 			dataDir = Platform::kWebDataMount;
 	}
+	// More cars than the game's own. Without them the game plays all the same, and asks before a
+	// mechanic who has one signs in
+	if (!webCars.empty()) {
+#if defined(__EMSCRIPTEN__) && defined(GHG_PLATFORM_SDL2)
+		const bool mounted = Platform::mountWebData(webCars, Platform::pageCabinetReader(true), true);
+#else
+		const bool mounted = Platform::mountWebData(webCars, Platform::CabinetReader(), true);
+#endif
+		if (mounted)
+			carsDir = Platform::kWebCarsMount;
+		else
+			std::fprintf(stderr, "Cannot read the cars described by %s\n", webCars.c_str());
+	} else if (!carsDir.empty() && !Platform::isDirectory(carsDir)) {
+		std::fprintf(stderr, "There is no folder %s with cars\n", carsDir.c_str());
+	}
+	Platform::setCarsDir(carsDir);
 
 	// The game data, before the window opens: without it the player is asked for the folder,
 	// which is remembered (data_dir)

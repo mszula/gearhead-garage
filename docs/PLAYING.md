@@ -33,10 +33,28 @@ workshop's Exit does). "Load mechanic" with his own slot goes back to its last s
 it saves him first. When a save fails, because the disk is full or write-protected, the game says so and
 goes on with what is in memory; Exit, "Load mechanic" and leaving the game then ask before anything is lost.
 
-"Cannot sign in" with "A car file of the game is damaged": a `.car` file in `Data\Cars` is there but
-cannot be read, and the mechanic has a car or parts of that model, which the next save would lose. The
-save is left as it is: copy the file again from the CD or the installed game (the log names it) and
-start the game again. Until then jobs and auctions go on without that car.
+"Cannot sign in" with "A car file of the game cannot be read": a `.car` file is there but damaged (or,
+in a browser, cannot be fetched now), and the mechanic has a car or parts of that model, which the next
+save would lose. The save is left as it is: copy the file again from the CD or the installed game (the
+log names it) and start the game again. Until then jobs and auctions go on without that car.
+
+### More cars
+
+Players have made cars for the game: `.car` files. As in the original, one in `Data\Cars` is a car like
+the game's own. `--cars DIR` takes those of another folder instead, so the game's folder stays as it is:
+
+```
+gearhead-garage --cars "C:\My cars"
+```
+
+They come up at the auction and in the random jobs of Service Pack 1, as far as the mechanic's skill
+allows. However many there are, at least half of what comes up are the game's own cars. A car whose
+number the game has already is left out. In the browser the start screen has a switch for them
+("Fan-made cars") where the server has a pack of them.
+
+"Cars missing" at the sign-in: the mechanic has a car, or parts of one, that is not in the game this
+time. Cancel, and start the game with the fan-made cars again; OK signs in without them, and the next
+save loses them (the original does that without asking).
 
 ## Controls
 

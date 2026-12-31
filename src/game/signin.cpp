@@ -355,16 +355,25 @@ bool SignInScreen::signInSlot(int slot) {
 	// The original loads Mechanics\<MECH_ID>.mek, not the slot's file
 	const int id = g_engine->fixOriginalBugs() ? slot : summary.id;
 	s = g_engine->openMechanic(id);
+	// (from the command line there is no screen yet to ask or tell on)
+	PreFabDialog *dialog = !g_engine->_input->root() ? nullptr : g_engine->_input->root() == this ? _prefab : g_engine->_msgBox;
+	if (s && Mechanic::needsMissingCar(*s)) {
+		if (!dialog || !dialog->ask("Cars missing", "Cars or parts of " + summary.name + " are not in this game. Turn the "
+		                            "fan-made cars on, or lose them. Sign in anyway?", kDlgButtonOk, kDlgButtonCancel)) {
+			debugC(1, kDebugGame, "Mechanic %d needs a car that is not in the game", id);
+			delete s;
+			return false;
+		}
+	}
 	Mechanic *m = new Mechanic();
 	bool carUnreadable = false;
 	if (!s || !m->load(*s, &carUnreadable)) {
 		delete s;
 		delete m;
 		warning("Cannot load mechanic %d", id);
-		// (from the command line there is no screen yet to show it on)
-		if (g_engine->_input->root())
-			(g_engine->_input->root() == this ? _prefab : g_engine->_msgBox)->message("Cannot sign in", carUnreadable ?
-				"A car file of the game is damaged. " + summary.name + " would lose the cars and parts that need it. "
+		if (dialog)
+			dialog->message("Cannot sign in", carUnreadable ?
+				"A car file of the game cannot be read. " + summary.name + " would lose the cars and parts that need it. "
 				"Nothing was changed." : "The file of " + summary.name + " cannot be read.", kDlgButtonOk);
 		return false;
 	}

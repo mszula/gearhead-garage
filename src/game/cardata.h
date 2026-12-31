@@ -8,6 +8,7 @@
 
 namespace Gearhead {
 
+class MsvcRandom;
 class Resources;
 class Sound;
 class TLVChunk;
@@ -125,6 +126,8 @@ public:
 	bool loadHeader(Resources &res, const std::string &path);
 	/** Full load (AutoData_load) */
 	bool load(Resources &res);
+	/** Frees all but the header and the parts' definitions, which parts of the player's may point to */
+	void unload();
 	bool isLoaded() const { return _loaded; }
 
 	const PartDef *findPart(int id) const;
@@ -133,6 +136,8 @@ public:
 	std::string _name;
 	int _minSkill;
 	std::string _path;
+	bool _extra = false; ///< not the game's own: of Platform::carsDir()
+	int _instances = 0;  ///< the CarInstances of it, which use its meshes and materials
 
 	std::vector<Texture3D *> _textures;
 	std::vector<Material3D *> _materials;
@@ -142,12 +147,17 @@ public:
 	std::vector<IgnitionSound> _ignitionSounds;
 
 private:
+	SeekableReadStream *open(Resources &res) const;
+	bool read(Resources &res);
 	Mesh3D *readMesh(const TLVChunk &c);
 	void clear();
 	bool _loaded;
 };
 
-/** Every car model of Data\Cars, loaded (header only) at start-up (AutoDataList) */
+/**
+ * Every car model of Data\Cars, loaded (header only) at start-up (AutoDataList), and then those of
+ * Platform::carsDir(): fan-made ones, which the original finds in Data\Cars when a player puts them there
+ */
 class CarList {
 public:
 	~CarList();
@@ -160,9 +170,25 @@ public:
 	 */
 	bool isUnreadable(int id) { return find(id, false) ? !find(id, true) : _hasNameless; }
 	const std::vector<CarModel *> &models() const { return _models; }
+	/** The game's own ones */
+	const std::vector<CarModel *> &ownModels() const { return _own; }
+	/**
+	 * What a random car for a mechanic of @p skill is drawn from: every model, as in the original. With
+	 * extra ones, those or the game's own by the number of each that the skill allows, but the extra ones
+	 * at most every second time: there may be ten times as many
+	 */
+	const std::vector<CarModel *> &randomPool(MsvcRandom &rnd, int skill) const;
+	/**
+	 * Unloads the extra models that no car uses, when there are more than @p keep: the original never
+	 * does, but it has a dozen of them, not hundreds. Not while a screen shows parts of one
+	 */
+	void unloadUnused(uint keep = 0);
 
 private:
-	std::vector<CarModel *> _models;
+	void add(Resources &res, const std::string &path, bool extra);
+
+	std::vector<CarModel *> _models; ///< _own, then _extra (owned)
+	std::vector<CarModel *> _own, _extra;
 	Resources *_res = nullptr;
 	bool _hasNameless = false; ///< a car file could not even be listed
 };

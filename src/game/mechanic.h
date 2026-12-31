@@ -78,6 +78,12 @@ public:
 	 * file of a car in it cannot be read: signing in would drop its parts, and the next save lose them.
 	 */
 	bool load(SeekableReadStream &stream, bool *carUnreadable = nullptr);
+	/**
+	 * The save has a car, or a part of one, that the game has not got: load() leaves it out like the original,
+	 * and the next save loses it. (Fan-made cars without their files, which the original would lose as well.)
+	 * Leaves @p stream at its start, for load()
+	 */
+	static bool needsMissingCar(SeekableReadStream &stream);
 	/** Mechanic_saveToDisk + Mechanic_writeBody, same chunk order */
 	bool save(WriteStream &stream) const;
 	/**

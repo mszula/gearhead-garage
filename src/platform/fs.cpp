@@ -41,25 +41,25 @@ void filesChanged() {
 	ghgFilesChanged();
 #endif
 }
-std::string g_mountPoint;
-std::unique_ptr<VirtualFiles> g_mounted;
+std::map<std::string, std::unique_ptr<VirtualFiles>> g_mounts; ///< by mount point
 
-/** The mounted tree, with @p path relative to it, if @p path is under its mount point */
+/** The mounted tree whose mount point @p path is under, with @p path relative to it */
 VirtualFiles *mounted(const std::string &path, std::string &rel) {
-	if (!g_mounted || path.compare(0, g_mountPoint.size(), g_mountPoint) != 0)
-		return nullptr;
-	size_t i = g_mountPoint.size();
-	if (i < path.size() && path[i] != '/' && path[i] != '\\')
-		return nullptr;
-	while (i < path.size() && (path[i] == '/' || path[i] == '\\'))
-		i++;
-	rel = path.substr(i);
-	for (char &c : rel)
-		if (c == '\\')
-			c = '/';
-	while (!rel.empty() && rel.back() == '/')
-		rel.pop_back();
-	return g_mounted.get();
+	for (const auto &m : g_mounts) {
+		size_t i = m.first.size();
+		if (path.compare(0, i, m.first) != 0 || (i < path.size() && path[i] != '/' && path[i] != '\\'))
+			continue;
+		while (i < path.size() && (path[i] == '/' || path[i] == '\\'))
+			i++;
+		rel = path.substr(i);
+		for (char &c : rel)
+			if (c == '\\')
+				c = '/';
+		while (!rel.empty() && rel.back() == '/')
+			rel.pop_back();
+		return m.second.get();
+	}
+	return nullptr;
 }
 
 #ifdef _WIN32
@@ -195,7 +195,7 @@ private:
 	bool _err;
 };
 
-std::string g_dataDir, g_saveDir;
+std::string g_dataDir, g_carsDir, g_saveDir;
 std::mutex g_cacheLock;
 std::map<std::string, std::vector<std::string>> g_dirCache;
 
@@ -298,10 +298,13 @@ bool matchPattern(const char *str, const char *pattern) {
 
 void mountVirtualFiles(const std::string &mountPoint, VirtualFiles *files) {
 	std::lock_guard<std::mutex> l(g_cacheLock);
-	g_mounted.reset(files);
-	g_mountPoint = mountPoint;
-	while (g_mountPoint.size() > 1 && (g_mountPoint.back() == '/' || g_mountPoint.back() == '\\'))
-		g_mountPoint.pop_back();
+	std::string point = mountPoint;
+	while (point.size() > 1 && (point.back() == '/' || point.back() == '\\'))
+		point.pop_back();
+	if (files)
+		g_mounts[point].reset(files);
+	else
+		g_mounts.erase(point);
 	g_dirCache.clear();
 }
 
@@ -402,6 +405,14 @@ void setDataDir(const std::string &dir) {
 
 const std::string &dataDir() {
 	return g_dataDir;
+}
+
+void setCarsDir(const std::string &dir) {
+	g_carsDir = dir;
+}
+
+const std::string &carsDir() {
+	return g_carsDir;
 }
 
 Core::SeekableReadStream *openData(const std::string &relPath) {

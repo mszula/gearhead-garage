@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <climits>
+
 #include "game/auction.h"
 #include "game/base.h"
 #include "game/car.h"
@@ -576,19 +578,26 @@ void AuctionScreen::activate(int mode) {
 void AuctionScreen::generateCar() {
 	Mechanic *m = g_engine->_mechanic;
 	MsvcRandom &rnd = g_engine->_rnd;
-	const std::vector<CarModel *> &models = g_engine->_cars.models();
-	if (models.empty())
+	CarList &cars = g_engine->_cars;
+	if (cars.models().empty())
 		error("Auction: no car models");
+	cars.unloadUnused();
 	// A random model the mechanic's skill allows (any model for the dev mechanics), at most 1000 tries
-	const int skill = skillLevel(m->_skillIndex).index;
+	const int skill = m->isDev() ? INT_MAX : skillLevel(m->_skillIndex).index;
+	const std::vector<CarModel *> *models = &cars.randomPool(rnd, skill);
 	int id = 0;
 	for (int tries = 0; tries < 1000; tries++) {
-		id = models[ftol(rnd.frand((float)models.size() - 0.001f))]->_id; // AutoDataList_randomId
-		const CarModel *cd = g_engine->_cars.find(id, false);
-		if (cd && (m->isDev() || skill >= cd->_minSkill) && !g_engine->_cars.isUnreadable(id)) // (a damaged car file)
+		id = (*models)[ftol(rnd.frand((float)models->size() - 0.001f))]->_id; // AutoDataList_randomId
+		const CarModel *cd = cars.find(id, false);
+		if (!cd || skill < cd->_minSkill)
+			continue;
+		if (!cars.isUnreadable(id)) // (a damaged car file)
 			break;
+		// (a browser without a connection has no other extra car either)
+		if (cd->_extra && !cars.ownModels().empty())
+			models = &cars.ownModels();
 	}
-	CarModel *model = g_engine->_cars.find(id, true);
+	CarModel *model = cars.find(id, true);
 	if (!model)
 		error("Auction: cannot load car %d", id);
 	_car = new CarInstance(model, rnd);

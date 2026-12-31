@@ -15,6 +15,8 @@ namespace Platform {
 
 /** Where mountWebData() puts the game's files (the browser version's data folder) */
 constexpr const char *kWebDataMount = "/data";
+/** And where it puts the optional pack of more cars */
+constexpr const char *kWebCarsMount = "/cars";
 
 /** Reads @p length bytes at @p offset of the cabinet into @p dst; false when it cannot */
 typedef std::function<bool(std::uint32_t offset, std::uint32_t length, std::uint8_t *dst)> CabinetReader;
@@ -36,6 +38,11 @@ public:
 	static WebData *create(const std::vector<std::uint8_t> &manifest);
 	/** Where the cabinet's bytes come from (set before the first read) */
 	void setReader(const CabinetReader &reader) { _reader = reader; }
+	/**
+	 * Whether a file's unpacked chunks stay when it is closed (they do unless told otherwise). A pack of
+	 * cars, each read once and whole, would only pile up
+	 */
+	void setKeepUnpacked(bool keep) { _keepUnpacked = keep; }
 
 	/** A file of the cabinet: its name, size, and where it starts in the whole */
 	struct Part {
@@ -63,14 +70,18 @@ private:
 		std::vector<std::uint16_t> chunkLengths; ///< DEFLATE bytes after the u16
 		std::vector<Overlay> overlays;
 		std::vector<std::vector<std::uint8_t>> unpacked; ///< the chunks inflated so far
+		int streams = 0;                                 ///< open now
 	};
 
 	WebData() {}
 	/** The unpacked chunk @p index of @p f, read and inflated when first needed; nullptr on failure */
 	const std::vector<std::uint8_t> *chunk(File &f, std::uint32_t index);
+	/** A stream of @p f is gone */
+	void closed(File &f);
 	static std::string key(const std::string &rel);
 
 	CabinetReader _reader;
+	bool _keepUnpacked = true;
 	std::vector<Part> _parts;
 	std::vector<File> _files;
 	std::map<std::string, std::size_t> _byPath;                  ///< lower-case path -> _files
@@ -78,18 +89,19 @@ private:
 };
 
 /**
- * Mounts at kWebDataMount the files the manifest @p path describes, the cabinet's bytes coming
- * from @p reader: pageCabinetReader() in the browser; without one, from the cabinet's files next
- * to the manifest (tests of this layer: --web-data). False when the manifest or a file of the
- * cabinet cannot be read.
+ * Mounts at kWebDataMount (or kWebCarsMount: @p cars) the files the manifest @p path describes, the
+ * cabinet's bytes coming from @p reader: pageCabinetReader() in the browser; without one, from the
+ * cabinet's files next to the manifest (tests of this layer: --web-data). False when the manifest or
+ * a file of the cabinet cannot be read.
  */
-bool mountWebData(const std::string &path, const CabinetReader &reader = CabinetReader());
+bool mountWebData(const std::string &path, const CabinetReader &reader = CabinetReader(), bool cars = false);
 
 /**
  * The browser version only (web_page.cpp): the page's loader (web/data.js) gives the cabinet's
- * bytes, from its cache or fetched, and the game waits for them (Asyncify)
+ * bytes, from its cache or fetched, and the game waits for them (Asyncify); @p cars: those of the
+ * pack of more cars
  */
-CabinetReader pageCabinetReader();
+CabinetReader pageCabinetReader(bool cars = false);
 
 } // namespace Platform
 

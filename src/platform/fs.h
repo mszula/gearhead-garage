@@ -24,6 +24,9 @@ Core::SeekableReadStream *openData(const std::string &relPath);
 bool dataExists(const std::string &relPath);
 /** Names of the files in data directory @p relDir matching @p pattern ('*' and '?', case-insensitive) */
 std::vector<std::string> listData(const std::string &relDir, const std::string &pattern);
+/** A folder with more cars than the game's own (*.car: --cars, --web-cars); "" for none */
+void setCarsDir(const std::string &dir);
+const std::string &carsDir();
 /**
  * The read log (--read-log): every read of a data file as "READ <path> <offset> <length>"
  * (tab separated) on the standard output, among the debug lines. What the game reads and
@@ -62,7 +65,7 @@ public:
 	virtual std::vector<std::string> list(const std::string &rel) const = 0;
 	virtual Core::SeekableReadStream *open(const std::string &rel) = 0;
 };
-/** Puts @p files (owned) at @p mountPoint, instead of what was mounted before; nullptr unmounts */
+/** Puts @p files (owned) at @p mountPoint, instead of what was mounted there before; nullptr unmounts */
 void mountVirtualFiles(const std::string &mountPoint, VirtualFiles *files);
 
 /** '*' and '?' wildcards, case-insensitive */

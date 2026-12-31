@@ -75,6 +75,7 @@ void savePart(TLVWriter &w, uint tag, const Part &p) {
 
 CarInstance::CarInstance(CarModel *model, MsvcRandom &rnd) : _repairTimeMs(0), _repairCost(0.0f), _purchaseCost(0.0f),
 	_careerNum(0), _isTop(false), _model(model), _rnd(rnd), _running(false), _falseStart(false) {
+	_model->_instances++;
 	// Auto_createPaintMaterial
 	_paintTexture.create(kMaxTextureSize);
 	_paintTexture.name = format("PaintOnTex%d", (int)_rnd.frand(99999.0f));
@@ -90,6 +91,7 @@ CarInstance::~CarInstance() {
 	stopEngine();
 	for (uint i = 0; i < _parts.size(); i++)
 		delete _parts[i];
+	_model->_instances--;
 }
 
 void quantizePaint565(const Vec3 &c, byte &r, byte &g, byte &b) {

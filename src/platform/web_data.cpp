@@ -70,7 +70,8 @@ private:
 /** A file of WebData: reads go to the unpacked chunks under them, or to an overlay */
 class WebDataStream : public Core::SeekableReadStream {
 public:
-	WebDataStream(WebData *data, WebData::File *file) : _data(data), _file(file) {}
+	WebDataStream(WebData *data, WebData::File *file) : _data(data), _file(file) { _file->streams++; }
+	~WebDataStream() override { _data->closed(*_file); }
 
 	uint32 read(void *dataPtr, uint32 dataSize) override {
 		const WebData::File &f = *_file;
@@ -244,6 +245,13 @@ Core::SeekableReadStream *WebData::open(const std::string &rel) {
 	return it == _byPath.end() ? nullptr : new WebDataStream(this, &_files[it->second]);
 }
 
+void WebData::closed(File &f) {
+	if (--f.streams || _keepUnpacked)
+		return;
+	for (std::vector<std::uint8_t> &c : f.unpacked)
+		std::vector<std::uint8_t>().swap(c);
+}
+
 const std::vector<std::uint8_t> *WebData::chunk(File &f, std::uint32_t index) {
 	if (index >= f.unpacked.size())
 		return nullptr;
@@ -265,7 +273,7 @@ const std::vector<std::uint8_t> *WebData::chunk(File &f, std::uint32_t index) {
 	return &out;
 }
 
-bool mountWebData(const std::string &path, const CabinetReader &reader) {
+bool mountWebData(const std::string &path, const CabinetReader &reader, bool cars) {
 	std::unique_ptr<Core::SeekableReadStream> s(openFile(path));
 	if (!s)
 		return false;
@@ -296,7 +304,8 @@ bool mountWebData(const std::string &path, const CabinetReader &reader) {
 			return false;
 		});
 	}
-	mountVirtualFiles(kWebDataMount, data.release());
+	data->setKeepUnpacked(!cars);
+	mountVirtualFiles(cars ? kWebCarsMount : kWebDataMount, data.release());
 	return true;
 }
 

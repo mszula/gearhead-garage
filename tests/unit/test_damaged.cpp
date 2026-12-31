@@ -68,7 +68,9 @@ public:
 		if (rel == "Data")
 			names.push_back("Cars");
 		for (const auto &f : files)
-			if (f.first.compare(0, rel.size() + 1, rel + "/") == 0 && f.first.find('/', rel.size() + 1) == std::string::npos)
+			if (rel.empty() && f.first.find('/') == std::string::npos)
+				names.push_back(f.first);
+			else if (f.first.compare(0, rel.size() + 1, rel + "/") == 0 && f.first.find('/', rel.size() + 1) == std::string::npos)
 				names.push_back(f.first.substr(rel.size() + 1));
 		return names;
 	}
@@ -80,14 +82,21 @@ public:
 
 /** An engine that has read @p files, without a screen */
 struct Game {
-	MemoryFiles *files = new MemoryFiles();
+	MemoryFiles *files = new MemoryFiles(), *extraFiles = nullptr;
 	std::string oldData = Platform::dataDir();
 	GearheadEngine *engine = nullptr;
 
-	explicit Game(const std::map<std::string, Bytes> &f) {
+	/** @p extra: the files of a folder of more cars */
+	explicit Game(const std::map<std::string, Bytes> &f, const std::map<std::string, Bytes> &extra = {}) {
 		files->files = f;
 		Platform::mountVirtualFiles("/damaged", files);
 		Platform::setDataDir("/damaged");
+		if (!extra.empty()) {
+			extraFiles = new MemoryFiles();
+			extraFiles->files = extra;
+			Platform::mountVirtualFiles("/extra", extraFiles);
+			Platform::setCarsDir("/extra");
+		}
 		engine = new GearheadEngine();
 		engine->_res = new Resources();
 		engine->_res->init(PixelFormat::createFormatRGB565());
@@ -96,12 +105,15 @@ struct Game {
 	~Game() {
 		delete engine;
 		Platform::setDataDir(oldData);
-		Platform::mountVirtualFiles(std::string(), nullptr);
+		Platform::mountVirtualFiles("/damaged", nullptr);
+		Platform::mountVirtualFiles("/extra", nullptr);
+		Platform::setCarsDir(std::string());
 	}
 };
 
 struct CarSpec {
 	int id = 1;
+	int skill = 0;
 	int meshIndex = 0;
 	bool vertices = true;
 	bool parts = true;
@@ -115,7 +127,7 @@ Bytes makeCar(const CarSpec &spec) {
 	w.begin(kTag_CARDATA);
 	w.writeInt(kTag_CD_ID, spec.id);
 	w.writeString(kTag_CD_NAME, "Test");
-	w.writeInt(kTag_CD_MINSKILL, 0);
+	w.writeInt(kTag_CD_MINSKILL, spec.skill);
 	for (int id = 10; id < 12 && spec.parts; id++) {
 		w.begin(kTag_CD_PARTDATA);
 		w.writeInt(kTag_PD_ID, id);
@@ -607,7 +619,7 @@ TEST(damaged_car_file_keeps_save) {
 	CHECK_EQ(m._id, 7);
 	// Another car's part only
 	CHECK(!loadMechanic(m, makeMechanic(9, 1)));
-	// A car that the game does not have at all is left out, as in the original
+	// A car that the game does not have at all is left out, as in the original (the sign-in asks before)
 	carUnreadable = false;
 	CHECK(loadMechanic(m, makeMechanic(9, 9), &carUnreadable));
 	CHECK(!carUnreadable && m._cars.empty());
@@ -633,4 +645,171 @@ TEST(damaged_car_header_keeps_save) {
 	carUnreadable = false;
 	CHECK(loadMechanic(m, makeMechanic(2, 2), &carUnreadable));
 	CHECK(!carUnreadable && m._car && m._car->_parts.size() == 1);
+}
+
+// ---- more cars than the game's own (--cars)
+
+TEST(extra_cars_listed) {
+	CarSpec one, two, again, three;
+	two.id = 2;
+	three.id = 3;
+	Game game({ { "Data/Cars/1.car", makeCar(one) } },
+	          { { "b.CAR", makeCar(two) }, { "c.car", makeCar(three) }, { "a.car", makeCar(again) }, { "._b.car", { 1 } }, { "readme.txt", { 1 } } });
+	CarList &cars = game.engine->_cars;
+	// The game's own car 1 stays, and what is not a car file is not taken for a damaged one
+	CHECK_EQ(cars.models().size(), (size_t)3);
+	CHECK_EQ(cars.ownModels().size(), (size_t)1);
+	const CarModel *m = cars.find(1, false);
+	CHECK(m && !m->_extra);
+	m = cars.find(3, true);
+	CHECK(m && m->_extra && m->_parts.size() == 2 && m->_meshes.size() == 1);
+	CHECK(!cars.isUnreadable(9));
+}
+
+TEST(extra_cars_random_pool) {
+	std::map<std::string, Bytes> own, extra;
+	for (int i = 1; i <= 4; i++) {
+		CarSpec c;
+		c.id = i;
+		c.skill = i - 1;
+		own[format("Data/Cars/%d.car", i)] = makeCar(c);
+	}
+	for (int i = 10; i < 30; i++) {
+		CarSpec c;
+		c.id = i;
+		c.skill = i == 10 ? 0 : 2;
+		extra[format("%d.car", i)] = makeCar(c);
+	}
+	MsvcRandom rnd, same;
+	{
+		// As the original draws it: from every car, and no random number is taken
+		Game game(own);
+		rnd.setSeed(1);
+		same.setSeed(1);
+		CHECK(&game.engine->_cars.randomPool(rnd, 0) == &game.engine->_cars.models());
+		CHECK_EQ(rnd.frand(1.0f), same.frand(1.0f));
+	}
+	Game game(own, extra);
+	const CarList &cars = game.engine->_cars;
+	// Of 1 and 1 cars half are extra ones, of 2 and 1 a third, of 4 and 20 still only half
+	const int skills[] = { 0, 1, 3 };
+	const double shares[] = { 0.5, 1.0 / 3, 0.5 };
+	for (int k = 0; k < 3; k++) {
+		int n = 0;
+		for (int i = 0; i < 6000; i++)
+			n += &cars.randomPool(rnd, skills[k]) != &cars.ownModels();
+		CHECK(std::abs(n / 6000.0 - shares[k]) < 0.03);
+	}
+	// None that the skill allows
+	Game hard(own, { { "9.car", extra["12.car"] } });
+	CHECK(&hard.engine->_cars.randomPool(rnd, 0) == &hard.engine->_cars.ownModels());
+}
+
+TEST(extra_cars_unloaded) {
+	CarSpec one, two;
+	two.id = 2;
+	Game game({ { "Data/Cars/1.car", makeCar(one) } }, { { "2.car", makeCar(two) } });
+	CarList &cars = game.engine->_cars;
+	CarModel *own = cars.find(1, true), *extra = cars.find(2, false);
+	CHECK(own && extra);
+	if (!own || !extra)
+		return;
+	const PartDef *def = nullptr;
+	{
+		Mechanic m;
+		CHECK(loadMechanic(m, makeMechanic(2, 2)));
+		CHECK(m._car && m._car->_parts.size() == 1);
+		if (!m._car || m._car->_parts.empty())
+			return;
+		def = m._car->_parts[0]->def;
+		// In use
+		CHECK_EQ(extra->_instances, 1);
+		cars.unloadUnused();
+		CHECK(extra->isLoaded() && !extra->_meshes.empty());
+	}
+	CHECK_EQ(extra->_instances, 0);
+	// Not yet: it is the only one
+	cars.unloadUnused(1);
+	CHECK(extra->isLoaded());
+	cars.unloadUnused();
+	CHECK(!extra->isLoaded() && extra->_meshes.empty());
+	// The game's own stay, as in the original
+	CHECK(own->isLoaded());
+	// The parts' definitions stay where they are, also when the model is loaded again
+	CHECK(extra->_parts.size() == 2 && extra->_parts[0] == def);
+	CHECK(cars.find(2, true) == extra && extra->_meshes.size() == 1);
+	CHECK(extra->_parts.size() == 2 && extra->_parts[0] == def && def->meshIndex == 0);
+	// Another file by now is as good as none, and what points to the definitions still may
+	cars.unloadUnused();
+	CarSpec other = two;
+	other.parts = false;
+	game.extraFiles->files["2.car"] = makeCar(other);
+	CHECK(cars.isUnreadable(2));
+	CHECK(extra->_parts.size() == 2 && extra->_parts[0] == def);
+}
+
+TEST(extra_cars_missing_from_save) {
+	auto missing = [](const Bytes &mek) {
+		MemoryReadStream s(mek.data(), (uint32)mek.size());
+		return Mechanic::needsMissingCar(s);
+	};
+	CarSpec one, two;
+	two.id = 2;
+	{
+		Game game({ { "Data/Cars/1.car", makeCar(one) } }, { { "2.car", makeCar(two) } });
+		CHECK(!missing(makeMechanic(1, 1)));
+		CHECK(!missing(makeMechanic(2, 2)));
+	}
+	// The same mechanic without the extra cars: he would lose the car, or only a part of one
+	Game game({ { "Data/Cars/1.car", makeCar(one) } });
+	CHECK(!missing(makeMechanic(1, 1)));
+	CHECK(missing(makeMechanic(2, 2)));
+	CHECK(missing(makeMechanic(1, 2)));
+	CHECK(!missing(Bytes{ 1, 2, 3 }));
+	// The same stream is then loaded
+	const Bytes mek = makeMechanic(1, 1), lost = makeMechanic(2, 2);
+	Mechanic after;
+	MemoryReadStream s(mek.data(), (uint32)mek.size()), l(lost.data(), (uint32)lost.size());
+	CHECK(!Mechanic::needsMissingCar(s) && after.load(s) && after._cars.size() == 1);
+	CHECK(Mechanic::needsMissingCar(l) && after.load(l) && after._cars.empty());
+	// A file that does not say which car it is may be that one: load() refuses the save, nobody is asked
+	Game damaged({ { "Data/Cars/1.car", makeCar(one) }, { "Data/Cars/2.car", Bytes{ 1 } } });
+	CHECK(!missing(makeMechanic(2, 2)));
+	Mechanic m;
+	bool carUnreadable = false;
+	CHECK(!loadMechanic(m, makeMechanic(2, 2), &carUnreadable) && carUnreadable);
+}
+
+TEST(extra_cars_read_fails) {
+	// The line goes down in the middle of a car (web/data.js gives no bytes then): the file is given up at
+	// once, not read on as zeros to its end
+	struct FailingStream : MemoryReadStream {
+		int reads = 0;
+		int64 good;
+		bool failed = false;
+		FailingStream(const Bytes &b, int64 n) : MemoryReadStream(b.data(), (uint32)b.size()), good(n) {}
+		uint32 read(void *p, uint32 n) override {
+			reads++;
+			if (pos() + n <= good)
+				return MemoryReadStream::read(p, n);
+			failed = true;
+			return 0;
+		}
+		bool err() const override { return failed; }
+	};
+	TLVWriter w;
+	w.open(kTag_CARFILE);
+	w.begin(kTag_CARDATA);
+	w.writeInt(kTag_CD_ID, 1);
+	w.writeString(kTag_CD_NAME, std::string(200000, 'x'));
+	w.writeInt(kTag_CD_MINSKILL, 0);
+	w.end();
+	const Bytes car = finish(w);
+	for (int64 good : { (int64)0, (int64)8, (int64)30, (int64)car.size() - 14 }) {
+		FailingStream a(car, good), b(car, good);
+		std::unique_ptr<TLVChunk> whole(TLVReader::parseFile(a, kTag_CARFILE));
+		CHECK(!whole && a.reads < 20);
+		std::unique_ptr<TLVChunk> header(TLVReader::parseHeader(b, kTag_CARFILE, kTag_CARDATA, { kTag_CD_ID, kTag_CD_NAME, kTag_CD_MINSKILL }));
+		CHECK(!header && b.reads < 20);
+	}
 }

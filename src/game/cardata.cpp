@@ -5,10 +5,12 @@
 #include "game/cardata.h"
 #include "game/detection.h"
 #include "game/gearhead.h"
+#include "game/random.h"
 #include "game/renderer3d.h"
 #include "game/resources.h"
 #include "game/sound.h"
 #include "game/tlv.h"
+#include "platform/fs.h"
 
 namespace Gearhead {
 
@@ -222,9 +224,20 @@ void CarModel::clear() {
 	_loaded = false;
 }
 
+void CarModel::unload() {
+	std::vector<PartDef *> parts;
+	parts.swap(_parts);
+	clear();
+	_parts.swap(parts);
+}
+
+SeekableReadStream *CarModel::open(Resources &res) const {
+	return _extra ? Platform::openFile(_path) : res.open(_path);
+}
+
 bool CarModel::loadHeader(Resources &res, const std::string &path) {
 	_path = path;
-	SeekableReadStream *s = res.open(path);
+	SeekableReadStream *s = open(res);
 	if (!s)
 		return false;
 	// Only the three values, first in every car's CARDATA: the 3D data is read when the car is
@@ -295,8 +308,30 @@ static bool isPaintTextureName(const std::string &name) {
 bool CarModel::load(Resources &res) {
 	if (_loaded)
 		return true;
+	// The definitions of a model that was unloaded stay the ones that parts point to
+	std::vector<PartDef *> known;
+	known.swap(_parts);
+	bool ok = read(res);
+	if (known.empty())
+		return ok;
+	bool same = ok && _parts.size() == known.size();
+	for (uint i = 0; same && i < known.size(); i++)
+		same = _parts[i]->id == known[i]->id && _parts[i]->meshIndex == known[i]->meshIndex &&
+		       _parts[i]->paintPolys == known[i]->paintPolys;
+	if (!same) {
+		// (another file by now: as good as none)
+		clear();
+		ok = false;
+	}
+	for (PartDef *p : _parts)
+		delete p;
+	_parts.swap(known);
+	return ok;
+}
+
+bool CarModel::read(Resources &res) {
 	clear();
-	SeekableReadStream *s = res.open(_path);
+	SeekableReadStream *s = open(res);
 	if (!s)
 		return false;
 	TLVChunk *root = TLVReader::parseFile(*s, kTag_CARFILE);
@@ -478,17 +513,59 @@ CarList::~CarList() {
 void CarList::loadAll(Resources &res) {
 	_res = &res;
 	const std::vector<std::string> files = res.list("Data\\Cars", "*.car");
-	for (uint i = 0; i < files.size(); i++) {
-		CarModel *m = new CarModel();
-		if (m->loadHeader(res, "Data\\Cars\\" + files[i])) {
-			_models.push_back(m);
-			debugC(1, kDebugGame, "Car %d: %s (%s)", m->_id, m->_name.c_str(), files[i].c_str());
-		} else {
-			warning("Cannot read the car file %s: the game goes on without this car", m->_path.c_str());
-			delete m;
-			_hasNameless = true;
-		}
+	for (uint i = 0; i < files.size(); i++)
+		add(res, "Data\\Cars\\" + files[i], false);
+	if (Platform::carsDir().empty())
+		return;
+	std::vector<std::string> extra = Platform::listDirectory(Platform::carsDir());
+	std::sort(extra.begin(), extra.end());
+	for (const std::string &n : extra)
+		if (n[0] != '.' && Platform::matchPattern(n.c_str(), "*.car"))
+			add(res, Platform::joinPath(Platform::carsDir(), n), true);
+	debugC(1, kDebugGame, "%d cars of the game, %d more in %s", (int)_own.size(), (int)_extra.size(), Platform::carsDir().c_str());
+}
+
+void CarList::add(Resources &res, const std::string &path, bool extra) {
+	CarModel *m = new CarModel();
+	m->_extra = extra;
+	if (!m->loadHeader(res, path)) {
+		warning("Cannot read the car file %s: the game goes on without this car", m->_path.c_str());
+		delete m;
+		_hasNameless = true;
+		return;
 	}
+	// (a folder of cars often has the game's own too)
+	if (extra && find(m->_id, false)) {
+		debugC(1, kDebugGame, "Car %d is there already: %s is left out", m->_id, path.c_str());
+		delete m;
+		return;
+	}
+	_models.push_back(m);
+	(extra ? _extra : _own).push_back(m);
+	debugC(1, kDebugGame, "Car %d: %s (%s)", m->_id, m->_name.c_str(), path.substr(path.find_last_of("/\\") + 1).c_str());
+}
+
+const std::vector<CarModel *> &CarList::randomPool(MsvcRandom &rnd, int skill) const {
+	if (_extra.empty())
+		return _models;
+	auto allowed = [skill](const std::vector<CarModel *> &list) {
+		return std::count_if(list.begin(), list.end(), [skill](const CarModel *m) { return m->_minSkill <= skill; });
+	};
+	const float own = (float)allowed(_own), extra = (float)allowed(_extra);
+	if (own == 0.0f || extra == 0.0f)
+		return extra == 0.0f && !_own.empty() ? _own : _extra;
+	return rnd.frand(1.0f) < std::min(0.5f, extra / (own + extra)) ? _extra : _own;
+}
+
+void CarList::unloadUnused(uint keep) {
+	std::vector<CarModel *> unused;
+	for (CarModel *m : _extra)
+		if (m->isLoaded() && !m->_instances)
+			unused.push_back(m);
+	if (unused.size() <= keep)
+		return;
+	for (CarModel *m : unused)
+		m->unload();
 }
 
 CarModel *CarList::find(int id, bool load) {

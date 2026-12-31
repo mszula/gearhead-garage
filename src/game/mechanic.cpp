@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <memory>
+
 #include "game/base.h"
 #include "game/gearhead.h"
 #include "game/gfx.h"
@@ -156,17 +158,47 @@ void Mechanic::init(const std::string &name, int id, float cash, int skillIndex)
 	_job = nullptr;
 }
 
-/** Whether a car or a part in the save needs a car file that is there but cannot be read */
-static bool hasUnreadableCar(const TLVChunk &body) {
+/** Extra car models a save's parts may load before those that no car uses are unloaded again */
+static const uint kModelsKept = 8;
+
+/** The car models that the cars and the parts in the save are of */
+static std::vector<int> neededModels(const TLVChunk &body) {
+	std::vector<int> ids;
+	auto add = [&ids](int id) {
+		if (std::find(ids.begin(), ids.end(), id) == ids.end())
+			ids.push_back(id);
+	};
 	for (const TLVChunk *c : body.children()) {
-		if (c->id() == kTag_MECH_AUTO && g_engine->_cars.isUnreadable(c->getInt(kTag_CAR_ID, -1)))
-			return true;
+		if (c->id() == kTag_MECH_AUTO)
+			add(c->getInt(kTag_CAR_ID, -1));
 		if (c->id() == kTag_MECH_AUTO || c->id() == kTag_MECH_PARTSBANK)
 			for (const TLVChunk *p : c->children())
-				if ((p->id() == kTag_CAR_PART || p->id() == kTag_PBANK_INBINPART || p->id() == kTag_PBANK_INYARDPART) &&
-				    g_engine->_cars.isUnreadable(p->getInt(kTag_PART_AUTOID, 0)))
-					return true;
+				if (p->id() == kTag_CAR_PART || p->id() == kTag_PBANK_INBINPART || p->id() == kTag_PBANK_INYARDPART)
+					add(p->getInt(kTag_PART_AUTOID, 0));
 	}
+	return ids;
+}
+
+/** Whether a car or a part in the save needs a car file that is there but cannot be read */
+static bool hasUnreadableCar(const TLVChunk &body) {
+	for (int id : neededModels(body)) {
+		if (g_engine->_cars.isUnreadable(id))
+			return true;
+		g_engine->_cars.unloadUnused(kModelsKept);
+	}
+	return false;
+}
+
+bool Mechanic::needsMissingCar(SeekableReadStream &stream) {
+	std::unique_ptr<TLVChunk> root(TLVReader::parseFile(stream, kTag_MECHANICFILE));
+	stream.seek(0); // (for load())
+	const TLVChunk *body = root ? root->find(kTag_MECHANIC) : nullptr;
+	if (!body || !body->isList())
+		return false;
+	// (with a file that does not say which car it is, any may be that one: load() refuses the save then)
+	for (int id : neededModels(*body))
+		if (!g_engine->_cars.find(id, false) && !g_engine->_cars.isUnreadable(id))
+			return true;
 	return false;
 }
 
@@ -216,6 +248,7 @@ bool Mechanic::load(SeekableReadStream &stream, bool *carUnreadable) {
 			PartsBank *b = new PartsBank();
 			b->load(*c);
 			_banks.push_back(b);
+			g_engine->_cars.unloadUnused(kModelsKept);
 			break;
 		}
 		case kTag_MECH_AUTO: {
