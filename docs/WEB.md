@@ -269,8 +269,18 @@ player can turn off. It is on until then: hardly anybody would find a switch tha
 * **The saves**: the original drops cars it does not know from a mechanic without a word, and the
   next save loses them. With a switch that would happen soon, so the sign-in asks first ("Cars
   missing"); Cancel leaves the save as it is.
-* **Whose they are**: players', and the files do not name them. The web page's Help says so and asks
-  them to get in touch, to be named or to have a car taken out.
+* **Whose they are**: players', and the files do not name them. The web page says so and asks them to
+  get in touch, to be named or to have a car taken out.
+* **The list on the web page** (2027-01-01): the home page shows this port's own cars turning and a few of
+  the players', `site/cars.html` all of them, each under where it is from. Both read
+  `site/assets/cars/cars.json`. `tools/site_cars.py` adds the cars of the pack's folder that it lacks and
+  has the game take their pictures (the camera's ray-traced photo), so after a change of the pack:
+
+  ```bash
+  tools/site_cars.py work/cars-pack --game work/game/Latest   # needs Pillow; a turntable takes minutes
+  ```
+
+  Then give the new ones their `kind`, and our own their `text` and `colour`, by hand in the list.
 * Checked in Chrome (a slow line, no connection, the server gone in the middle of the game), Firefox
   151 and Safari 18.1.
 

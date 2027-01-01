@@ -237,8 +237,8 @@ body { overflow: hidden; }
 		<button class="link" id="other" type="button" hidden></button>
 		<label class="cars" id="cars" hidden>
 			<input type="checkbox" id="cars-on" checked>
-			<span class="cars__name">Fan-made cars</span>
-			<span class="cars__text">Many more cars, made by players, and five classics made for this port, at the auction and in the random jobs. Each is downloaded when it comes up, about 1&nbsp;MB.</span>
+			<span class="cars__name">Extra cars</span>
+			<span class="cars__text">This port’s own classics and more than 150 cars made by players, at the auction and in the random jobs. Each is downloaded when it comes up, about 1&nbsp;MB.</span>
 		</label>
 		<div class="saves">Saves: <button id="export" type="button" disabled>export</button> <button id="import" type="button" disabled>import</button></div>
 		<input id="import-files" type="file" accept=".zip,.mek" multiple hidden>
@@ -720,7 +720,7 @@ async function setCars(on) {
 		console.warn('No fan-made cars:', e);
 		cars.index.done = 0;
 		if (cars.on)
-			tell('The fan-made cars could not be loaded: the game has only its own for now.');
+			tell('The extra cars could not be loaded: the game has only its own for now.');
 	}
 	cars.coming = false;
 	progress();

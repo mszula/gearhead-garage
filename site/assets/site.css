@@ -406,6 +406,127 @@ main { min-width: 0; padding: 0 clamp(1rem, 4vw, 3rem) 3rem; }
 .lotinfo__text { grid-column: 1 / -1; margin: .75rem 0 0; color: var(--steel-100); max-width: 36rem; min-height: 3.2em; }
 .lot__credit { max-width: 640px; margin: .75rem auto 0; font-size: .9rem; color: var(--steel-400); }
 
+/* ------------------------------------------------------------ cars (the home page's section, cars.html) */
+
+/* Ours: brass, filled, the only one of its kind */
+.stamp.stamp--ours { color: var(--ochre-ink); background: linear-gradient(180deg, #f0cb66, #c08f2b); border-color: #6b5012; }
+
+.show {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem);
+	background: var(--steel-900);
+	border: 3px solid; border-color: #101010 #4a4a4a #4a4a4a #101010;
+}
+.show__view { position: relative; display: flex; flex-direction: column; justify-content: center; background: var(--viewport); }
+.show__view .stamp { position: absolute; left: .9rem; top: .9rem; font-size: 1.1rem; }
+.show__canvas {
+	display: block; width: 100%; height: auto; aspect-ratio: 600 / 360;
+	cursor: grab; touch-action: pan-y;
+}
+.show__canvas:active { cursor: grabbing; }
+.show__turn { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: 0 .9rem .9rem; }
+.show__hint { font: 600 .95rem/1.3 var(--label); color: #d4d4d4; }
+.show__info { padding: 1.4rem 1.4rem 1.25rem; display: flex; flex-direction: column; }
+.show__name { margin: 0 0 .6rem; font: 700 2rem/1.05 var(--label); color: #f2f0ea; text-shadow: 2px 2px 0 #000; }
+.show__text { margin: 0 0 1.25rem; color: var(--steel-100); min-height: 9.6em; }
+.show__facts { margin: auto 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .4rem .9rem; align-items: center; }
+.show__facts dt { font: 700 1.1rem/1 var(--label); color: var(--ochre-text); text-shadow: 1px 1px 0 #000; }
+.show__facts dd {
+	margin: 0; padding: .3rem .6rem;
+	font: 700 1.1rem/1.1 var(--label); color: #f0eee8;
+	background: #3a3a3a; border: 2px solid; border-color: #181818 #5b5b5b #5b5b5b #181818;
+}
+.show__picks {
+	grid-column: 1 / -1;
+	display: grid; grid-template-columns: repeat(auto-fit, minmax(7.2rem, 1fr)); gap: .6rem;
+	padding: .75rem;
+	border-top: 2px solid #101010;
+}
+.show__pick {
+	padding: 0 0 .4rem;
+	font: 700 1.05rem/1.15 var(--label); color: var(--steel-300); text-align: center;
+	background: var(--steel-800);
+	border: 2px solid; border-color: #4a4a4a #101010 #101010 #4a4a4a;
+	cursor: pointer;
+}
+.show__pick img { display: block; width: 100%; height: auto; margin-bottom: .35rem; background: var(--viewport); }
+.show__pick:hover { color: #f2f0ea; }
+.show__pick[aria-pressed="true"] { color: var(--ochre-hi); border-color: var(--ochre-hi); }
+
+.fans { margin-top: 3rem; }
+.fans__title { margin: 0 0 .35rem; font: 700 1.7rem/1.1 var(--label); color: #efece6; text-shadow: 2px 2px 0 #000; }
+.fans__text { margin: 0 0 1.25rem; max-width: 40rem; color: var(--steel-300); }
+.fans .cars { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fans__all { margin-top: 1.25rem; width: max-content; max-width: 100%; }
+
+.cars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1rem .9rem; }
+.car { display: flex; flex-direction: column; min-width: 0; scroll-margin-top: calc(var(--header-h) + 4rem); }
+.car[hidden] { display: none; }
+.car img {
+	display: block; width: 100%; height: auto; aspect-ratio: 4 / 3;
+	background: var(--viewport);
+	border: 2px solid; border-color: #161616 #5a5a5a #5a5a5a #161616;
+}
+.car__name { margin-top: .4rem; font: 700 1.15rem/1.2 var(--label); color: #f2f0ea; overflow-wrap: anywhere; }
+.car__by { font-size: .95rem; color: var(--steel-300); }
+.car__text { margin-top: .25rem; font-size: .98rem; line-height: 1.5; color: var(--steel-300); }
+.car--ours img { border-color: var(--ochre-hi); }
+.car--linked img { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.catalog { padding-top: 3rem; }
+.catalog__title { font-size: clamp(2.6rem, 6vw, 3.6rem); }
+.catalog__none { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: 2.5rem 0; font-size: 1.125rem; }
+.catalog__none[hidden], .origin[hidden], .rack__nav .plate[hidden] { display: none; }
+.filter { display: flex; flex-direction: column; gap: .8rem; }
+.filter__row { display: flex; flex-wrap: wrap; gap: .5rem .9rem; }
+.filter__row:first-child { gap: .4rem; }
+.tab[aria-pressed="true"] {
+	color: #111; text-shadow: 1px 1px 0 rgba(255, 255, 255, .35);
+	background-image: linear-gradient(180deg, #a8a8a8, #7d7d7d);
+	border-color: #d0d0d0 #3a3a3a #3a3a3a #d0d0d0;
+}
+.tab[aria-pressed="false"] { color: #a4a29d; }
+.tab[aria-pressed="false"]:hover { color: #dedbd3; }
+.tab__count { font: 700 1rem/1 var(--label); letter-spacing: 0; text-shadow: none; }
+.filter__field { display: flex; align-items: center; gap: .55rem; font: 700 1.1rem/1 var(--label); color: var(--ochre-text); text-shadow: 1px 1px 0 #000; }
+.filter__field--wide { flex: 1 1 16rem; max-width: 24rem; }
+.filter__field select, .filter__field input {
+	min-width: 0; height: 2.5rem; padding: 0 .6rem;
+	font: 600 1.05rem/1 var(--body); color: #f0eee8;
+	background: #3a3a3a; border: 2px solid; border-color: #181818 #5b5b5b #5b5b5b #181818; border-radius: 0;
+}
+.filter__field input { flex: 1; width: 100%; }
+.filter__field input::placeholder { color: #a4a29d; opacity: 1; }
+
+/* Whose cars these are stays in view while their photos scroll by */
+.origin { margin-top: 2.75rem; }
+.origin__head {
+	position: sticky; top: var(--header-h); z-index: 5;
+	display: flex; align-items: baseline; gap: .7rem;
+	margin: 0 -.75rem .6rem; padding: .7rem .75rem .6rem;
+	background: #262626; border-bottom: 2px solid var(--steel-950);
+}
+.origin__title { margin: 0; font: 700 1.9rem/1 var(--label); color: #efece6; text-shadow: 2px 2px 0 #000; }
+.origin__count { font: 400 1.35rem/1 var(--display); color: var(--ochre-text); letter-spacing: .03em; }
+.origin__text { margin: 0 0 1.25rem; max-width: 42rem; color: var(--steel-300); }
+.cars--ours { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1.5rem 1.1rem; }
+
+@media (max-width: 760px) {
+	.show { grid-template-columns: minmax(0, 1fr); }
+	/* (room for the stamp: the picture is too small here to have it in its corner) */
+	.show__view { padding-top: 2.6rem; }
+	.show__view .stamp { left: .7rem; top: .7rem; font-size: 1rem; }
+	.show__text { min-height: 0; }
+	.show__picks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; padding: .5rem; }
+	.show__pick { font-size: .98rem; }
+	.cars { grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: .9rem .7rem; }
+	.fans .cars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.cars--ours { grid-template-columns: minmax(0, 1fr); }
+	.fans__all { width: 100%; }
+	.filter__field, .filter__field--wide { flex: 1 1 100%; max-width: none; }
+	.filter__field select { flex: 1; }
+}
+
 /* ------------------------------------------------------------ Sign In roster (platforms) */
 
 .form {

@@ -51,15 +51,15 @@ They come up at the auction and in the random jobs of Service Pack 1, as far as 
 allows. However many there are, at least half of what comes up are the game's own cars. Cars in a folder
 inside DIR are a group of their own: a few of them come up about as often as the game's, also beside a
 hundred others. A car whose number the game has already is left out. In the browser they are in the game
-where the server has a pack of them; the switch "Fan-made cars" on the start screen, and by Play on the
-home page, leaves them out.
+where the server has a pack of them; the switch "Extra cars" on the start screen, and by Play on the home
+page, leaves them out. The web page shows [every car](https://gearhead.dx9.eu/cars.html) of its pack.
 
-The original paints every car in a random colour. The five classics made for this port, which the web
-page's pack has too, name their factory colour in the file (the field `CD_FACTORYCOLOR`, 250: three
+The original paints every car in a random colour. This port's own classics, which the web page's
+pack has too, name their factory colour in the file (the field `CD_FACTORYCOLOR`, 250: three
 floats), and come up in it at the auction and in the random jobs.
 
 "Cars missing" at the sign-in: the mechanic has a car, or parts of one, that is not in the game this
-time. Cancel, and start the game with the fan-made cars again; OK signs in without them, and the next
+time. Cancel, and start the game with the extra cars again; OK signs in without them, and the next
 save loses them (the original does that without asking).
 
 ## Controls

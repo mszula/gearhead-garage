@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every car of the Gearhead Garage port</title>
+<meta name="description" content="All the cars you can meet in Gearhead Garage in your browser: the port’s own classics, more than 150 made by the game’s players, and the ones it came with.">
+<meta name="author" content="Mateusz Szuła">
+<meta name="theme-color" content="#262626">
+<link rel="canonical" href="https://gearhead.dx9.eu/cars.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gearhead Garage port">
+<meta property="og:title" content="Every car of the Gearhead Garage port">
+<meta property="og:description" content="The port’s own classics, more than 150 cars made by players, and the ones the game came with.">
+<meta property="og:url" content="https://gearhead.dx9.eu/cars.html">
+<meta property="og:image" content="https://gearhead.dx9.eu/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Gearhead Garage logo next to an orange late-sixties coupe drawn by the port.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+<script async src="https://bobr.szula.top/tag.js" data-website-id="c0c13ab3-a733-47b0-b947-6877c6e7d503" data-domains="gearhead.dx9.eu"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the cars</a>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+	<symbol id="i-github" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+	<symbol id="i-coffee" viewBox="0 0 16 16"><path d="M1.5 6h10v6a2.5 2.5 0 0 1-2.5 2.5H4A2.5 2.5 0 0 1 1.5 12z"/><path d="M11.5 7.5h1a2 2 0 0 1 0 4h-1M4.5 4.2c-.8-1 .8-1.6 0-2.7M8 4.2c-.8-1 .8-1.6 0-2.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+</svg>
+
+<header class="topbar">
+	<a class="wordmark" href="index.html">Gearhead Garage</a>
+	<div class="screen-title" id="screen-title" aria-hidden="true">Catalog</div>
+</header>
+
+<div class="frame">
+	<main id="content">
+		<div class="bay catalog">
+			<div class="bay__head">
+				<h1 class="bay__title catalog__title">Every car in the garage</h1>
+				<p class="bay__lede">All of them turn up in the <a href="index.html">browser version</a>, at the auction and in the random jobs. The photos are from the game’s own camera; the paint is different each time, but for the cars with a factory colour.</p>
+			</div>
+
+			<form class="filter" id="filter" role="search" aria-label="Find a car">
+				<div class="filter__row" role="group" aria-label="Where the car is from">
+					<button class="tab" type="button" data-from="" aria-pressed="true">All <span class="tab__count"></span></button>
+					<button class="tab" type="button" data-from="ours" aria-pressed="false">Only here <span class="tab__count"></span></button>
+					<button class="tab" type="button" data-from="players" aria-pressed="false">By players <span class="tab__count"></span></button>
+					<button class="tab" type="button" data-from="game" aria-pressed="false">The game’s <span class="tab__count"></span></button>
+				</div>
+				<div class="filter__row">
+					<label class="filter__field">Kind
+						<select id="kind">
+							<option value="">Any</option>
+							<option value="street">Street cars</option>
+							<option value="rod">Hot rods and customs</option>
+							<option value="race">Race cars</option>
+							<option value="truck">Trucks, vans and off-road</option>
+							<option value="odd">Everything else</option>
+						</select>
+					</label>
+					<label class="filter__field filter__field--wide">Name
+						<input type="search" id="name" autocomplete="off" spellcheck="false" placeholder="mustang, 57, dragster">
+					</label>
+				</div>
+			</form>
+			<p class="visually-hidden" id="found" role="status"></p>
+
+			<section class="origin" id="ours" data-screen="Only Here" aria-labelledby="ours-title">
+				<div class="origin__head"><h2 class="origin__title" id="ours-title">Only here</h2><span class="origin__count"></span></div>
+				<p class="origin__text">Made from scratch for this port. No other copy of the game has them. Each has parts in the catalog that its factory never sold.</p>
+				<ul class="cars cars--ours"></ul>
+			</section>
+
+			<section class="origin" id="players" data-screen="Fan-Made" aria-labelledby="players-title">
+				<div class="origin__head"><h2 class="origin__title" id="players-title">Made by players</h2><span class="origin__count"></span></div>
+				<p class="origin__text">Built by the game’s players, most of them in the early 2000s, and named the way they named them. The files rarely say whose they are. Is one of them yours? <a href="https://github.com/mszula/gearhead-garage/issues/new">Tell us</a>, to have your name here or the car taken out.</p>
+				<ul class="cars"></ul>
+			</section>
+
+			<section class="origin" id="game" data-screen="Since 1999" aria-labelledby="game-title">
+				<div class="origin__head"><h2 class="origin__title" id="game-title">From the game itself</h2><span class="origin__count"></span></div>
+				<p class="origin__text">The thirteen of the CD, and the sleigh that came with an official update.</p>
+				<ul class="cars"></ul>
+			</section>
+
+			<p class="catalog__none" id="none" hidden>No car matches that. <button class="plate plate--small" type="button" id="reset">Show All Cars</button></p>
+			<noscript><p class="catalog__none">The list needs JavaScript, as the game does.</p></noscript>
+		</div>
+	</main>
+
+	<aside class="rack" aria-label="Sections">
+		<nav class="rack__nav" aria-label="Sections">
+			<a class="plate" href="index.html">Go Back To WorkShop <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate plate--go" href="play/">Play <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#ours" data-for="ours">Only Here <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#players" data-for="players">Made By Players <span class="plate__chev" aria-hidden="true">›</span></a>
+			<a class="plate" href="#game" data-for="game">From The Game <span class="plate__chev" aria-hidden="true">›</span></a>
+		</nav>
+	</aside>
+</div>
+
+<footer class="footer">
+	<div class="footer__inner">
+		<div>
+			<p>Gearhead Garage (© 1999 Ratloop, Inc.) was developed by Mekada and published by Head Games. This is an unofficial reimplementation of its engine; it contains none of the game’s files.</p>
+			<p>Gearhead Garage and Snap-on are trademarks of their respective owners. This project is not affiliated with them. The port is made by Mateusz Szuła, and its code is released under the GPL-3.0-or-later.</p>
+		</div>
+		<ul class="footer__links">
+			<li><a href="index.html">Home</a></li>
+			<li><a href="https://github.com/mszula/gearhead-garage"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>GitHub</a></li>
+			<li><a href="https://discord.dx9.eu/">Discord</a></li>
+			<li><a href="https://dx9.eu/">More at dx9.eu</a></li>
+			<li><a href="index.html#support"><svg class="icon" aria-hidden="true"><use href="#i-coffee"/></svg>Buy me a coffee</a></li>
+		</ul>
+	</div>
+</footer>
+
+<script src="assets/cars.js"></script>
+<script>
+(() => {
+	const filter = document.getElementById('filter');
+	const tabs = [...filter.querySelectorAll('[data-from]')];
+	const kind = document.getElementById('kind');
+	const name = document.getElementById('name');
+	const groups = ['ours', 'players', 'game'].map((id) => document.getElementById(id));
+	const plates = [...document.querySelectorAll('.rack__nav [data-for]')];
+	let cars = []; // { car, item, text }
+	let from = '';
+
+	const apply = () => {
+		const words = name.value.toLowerCase().split(/\s+/).filter(Boolean);
+		let all = 0;
+		const counts = { '': 0, ours: 0, players: 0, game: 0 };
+		cars.forEach(({ car, item, text }) => {
+			const fits = (!kind.value || car.kind === kind.value) && words.every((w) => text.includes(w));
+			if (fits) { counts[car.origin] += 1; counts[''] += 1; }
+			item.hidden = !fits || (from && car.origin !== from);
+			if (!item.hidden) all += 1;
+		});
+		// The tabs say what each of them would show
+		tabs.forEach((t) => {
+			t.setAttribute('aria-pressed', t.dataset.from === from);
+			t.querySelector('.tab__count').textContent = counts[t.dataset.from];
+		});
+		groups.forEach((g) => {
+			g.hidden = !counts[g.id] || (from && from !== g.id);
+			g.querySelector('.origin__count').textContent = counts[g.id];
+		});
+		plates.forEach((p) => { p.hidden = document.getElementById(p.dataset.for).hidden; });
+		document.getElementById('none').hidden = all > 0;
+		document.getElementById('found').textContent = `${all} ${all === 1 ? 'car' : 'cars'}`;
+		// The address keeps the choice, to come back to or to send on
+		const q = new URLSearchParams();
+		if (from) q.set('from', from);
+		if (kind.value) q.set('kind', kind.value);
+		if (name.value.trim()) q.set('name', name.value.trim());
+		const query = q.toString();
+		history.replaceState(null, '', location.pathname + (query ? `?${query}` : '') + location.hash);
+	};
+
+	const asked = new URLSearchParams(location.search);
+	if (tabs.some((t) => t.dataset.from === asked.get('from'))) from = asked.get('from');
+	if ([...kind.options].some((o) => o.value === asked.get('kind'))) kind.value = asked.get('kind');
+	name.value = asked.get('name') || '';
+
+	tabs.forEach((t) => t.addEventListener('click', () => { from = t.dataset.from; apply(); }));
+	kind.addEventListener('change', apply);
+	name.addEventListener('input', apply);
+	filter.addEventListener('submit', (e) => e.preventDefault());
+	document.getElementById('reset').addEventListener('click', () => {
+		from = kind.value = name.value = '';
+		apply();
+		name.focus();
+	});
+
+	// A link to one car (#car-26181) or a group: they are not there yet when the page opens
+	const showLinked = () => {
+		document.querySelectorAll('.car--linked').forEach((c) => c.classList.remove('car--linked'));
+		const linked = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+		if (!linked) return;
+		const one = linked.matches('.car');
+		if (one) linked.classList.add('car--linked');
+		linked.scrollIntoView({ block: one ? 'center' : 'start' });
+	};
+	addEventListener('hashchange', showLinked);
+
+	Cars.load().then((list) => {
+		cars = list.map((car) => ({ car, item: Cars.card(car), text: `${car.name} ${car.by || ''}`.toLowerCase() }));
+		groups.forEach((g) => g.querySelector('.cars').append(...cars.filter((c) => c.car.origin === g.id).map((c) => c.item)));
+		apply();
+		showLinked();
+	}).catch((e) => {
+		console.warn('No list of the cars:', e);
+		document.getElementById('none').hidden = false;
+		document.getElementById('none').textContent = 'The list did not load. Try again in a moment.';
+	});
+
+	// The big title in the header follows the part being read, like the game's screen names
+	const title = document.getElementById('screen-title');
+	const io = new IntersectionObserver((entries) => {
+		entries.forEach((e) => {
+			if (!e.isIntersecting) return;
+			title.textContent = e.target.dataset.screen;
+			plates.forEach((p) => p.setAttribute('aria-current', p.dataset.for === e.target.id ? 'true' : 'false'));
+		});
+	}, { rootMargin: '-40% 0px -55% 0px' });
+	groups.forEach((g) => io.observe(g));
+})();
+</script>
+</body>
+</html>
