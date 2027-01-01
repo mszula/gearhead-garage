@@ -221,6 +221,7 @@ void CarModel::clear() {
 	_meshes.clear();
 	_specMeshes.clear();
 	_parts.clear();
+	_hasFactoryColour = false;
 	_loaded = false;
 }
 
@@ -356,6 +357,14 @@ bool CarModel::read(Resources &res) {
 		case kTag_CD_MINSKILL:
 			_minSkill = c.asInt();
 			break;
+		case kTag_CD_FACTORYCOLOR: {
+			// (as in PaintColors.tga at most 255 / 256: 1.0 is too much for the 16-bit red of fillPaint())
+			const Vec3 v = readVec3(&c);
+			auto channel = [](float f) { return f > 0.0f ? std::min(f, 255.0f / 256.0f) : 0.0f; };
+			_factoryColour = Vec3(channel(v.x), channel(v.y), channel(v.z));
+			_hasFactoryColour = true;
+			break;
+		}
 		case kTag_CD_TEXTURE: {
 			Texture3D *t = new Texture3D();
 			t->name = c.getString(kTag_TEX_NAME);
@@ -517,11 +526,25 @@ void CarList::loadAll(Resources &res) {
 		add(res, "Data\\Cars\\" + files[i], false);
 	if (Platform::carsDir().empty())
 		return;
-	std::vector<std::string> extra = Platform::listDirectory(Platform::carsDir());
-	std::sort(extra.begin(), extra.end());
-	for (const std::string &n : extra)
-		if (n[0] != '.' && Platform::matchPattern(n.c_str(), "*.car"))
-			add(res, Platform::joinPath(Platform::carsDir(), n), true);
+	// The folder's cars, then those of each folder in it
+	std::vector<std::string> folders(1, Platform::carsDir());
+	for (uint i = 0; i < folders.size(); i++) {
+		const std::string folder = folders[i];
+		const uint before = _extra.size();
+		std::vector<std::string> names = Platform::listDirectory(folder);
+		std::sort(names.begin(), names.end());
+		for (const std::string &n : names) {
+			const std::string path = Platform::joinPath(folder, n);
+			if (n[0] == '.')
+				continue;
+			if (Platform::matchPattern(n.c_str(), "*.car"))
+				add(res, path, true);
+			else if (i == 0 && Platform::isDirectory(path))
+				folders.push_back(path);
+		}
+		if (_extra.size() > before)
+			_extraFolders.emplace_back(_extra.begin() + before, _extra.end());
+	}
 	debugC(1, kDebugGame, "%d cars of the game, %d more in %s", (int)_own.size(), (int)_extra.size(), Platform::carsDir().c_str());
 }
 
@@ -554,7 +577,26 @@ const std::vector<CarModel *> &CarList::randomPool(MsvcRandom &rnd, int skill) c
 	const float own = (float)allowed(_own), extra = (float)allowed(_extra);
 	if (own == 0.0f || extra == 0.0f)
 		return extra == 0.0f && !_own.empty() ? _own : _extra;
-	return rnd.frand(1.0f) < std::min(0.5f, extra / (own + extra)) ? _extra : _own;
+	const float share = std::min(0.5f, extra / (own + extra));
+	float r = rnd.frand(1.0f);
+	if (r >= share)
+		return _own;
+	// The same number tells which folder
+	std::vector<float> weights;
+	float sum = 0.0f;
+	for (const std::vector<CarModel *> &folder : _extraFolders) {
+		weights.push_back(std::min((float)allowed(folder), own));
+		sum += weights.back();
+	}
+	r *= sum / share;
+	const std::vector<CarModel *> *pool = &_extra;
+	for (uint i = 0; i < weights.size() && r >= 0.0f; i++) {
+		if (weights[i] == 0.0f)
+			continue;
+		pool = &_extraFolders[i];
+		r -= weights[i];
+	}
+	return *pool;
 }
 
 void CarList::unloadUnused(uint keep) {

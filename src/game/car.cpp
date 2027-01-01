@@ -84,7 +84,7 @@ CarInstance::CarInstance(CarModel *model, MsvcRandom &rnd) : _repairTimeMs(0), _
 	_paintMaterial.flags |= Material3D::kFlagTwoSided;
 	_paintMaterial.texture = &_paintTexture;
 	_paintMaterial.name = "Paint";
-	fillPaint(paintColor((int)_rnd.frand(26.01f)));
+	fillPaint(_model->newPaint(paintColor((int)_rnd.frand(26.01f))));
 }
 
 CarInstance::~CarInstance() {

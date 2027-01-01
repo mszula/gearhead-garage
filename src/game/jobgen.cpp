@@ -136,6 +136,7 @@ Job *JobGen::generate() {
 	// A temporary car (whole, Perfect) to pick the damage on
 	CarInstance car(model, rnd);
 	job.carId = model->_id;
+	job.carColor = model->newPaint(job.carColor);
 	JobStat whole;
 	whole.type = 1;
 	whole.subject = 0;

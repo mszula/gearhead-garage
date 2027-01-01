@@ -6,6 +6,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <set>
 
 #include "formats/image.h"
 #include "formats/inflate.h"
@@ -55,24 +56,26 @@ Bytes finish(TLVWriter &w) {
 	return Bytes(out.getData(), out.getData() + out.size());
 }
 
-/** A data folder in memory: Data\Cars\*.car and Data\*.3ds */
+/** A data folder in memory: Data\Cars\*.car and Data\*.3ds, or a folder of more cars and folders in it */
 class MemoryFiles : public Platform::VirtualFiles {
 public:
 	std::map<std::string, Bytes> files; ///< by path
-	bool isDirectory(const std::string &rel) const override { return rel.empty() || rel == "Data" || rel == "Data/Cars"; }
+	bool isDirectory(const std::string &rel) const override {
+		const std::map<std::string, Bytes>::const_iterator f = files.lower_bound(rel + "/");
+		return rel.empty() || rel == "Data" || rel == "Data/Cars" || (f != files.end() && f->first.compare(0, rel.size() + 1, rel + "/") == 0);
+	}
 	bool isFile(const std::string &rel) const override { return files.count(rel) != 0; }
 	std::vector<std::string> list(const std::string &rel) const override {
-		std::vector<std::string> names;
+		const std::string folder = rel.empty() ? rel : rel + "/";
+		std::set<std::string> names;
 		if (rel.empty())
-			names.push_back("Data");
+			names.insert("Data");
 		if (rel == "Data")
-			names.push_back("Cars");
+			names.insert("Cars");
 		for (const auto &f : files)
-			if (rel.empty() && f.first.find('/') == std::string::npos)
-				names.push_back(f.first);
-			else if (f.first.compare(0, rel.size() + 1, rel + "/") == 0 && f.first.find('/', rel.size() + 1) == std::string::npos)
-				names.push_back(f.first.substr(rel.size() + 1));
-		return names;
+			if (f.first.compare(0, folder.size(), folder) == 0)
+				names.insert(f.first.substr(folder.size(), f.first.find('/', folder.size()) - folder.size()));
+		return std::vector<std::string>(names.begin(), names.end());
 	}
 	SeekableReadStream *open(const std::string &rel) override {
 		const std::map<std::string, Bytes>::const_iterator f = files.find(rel);
@@ -118,6 +121,7 @@ struct CarSpec {
 	bool vertices = true;
 	bool parts = true;
 	std::vector<int> attachDep, removeDep; ///< of part 10 (part 11 needs part 10 when there are any)
+	std::vector<float> factoryColour;
 };
 
 /** A car of two parts and one triangle */
@@ -128,6 +132,12 @@ Bytes makeCar(const CarSpec &spec) {
 	w.writeInt(kTag_CD_ID, spec.id);
 	w.writeString(kTag_CD_NAME, "Test");
 	w.writeInt(kTag_CD_MINSKILL, spec.skill);
+	if (!spec.factoryColour.empty()) {
+		w.begin(kTag_CD_FACTORYCOLOR);
+		for (float f : spec.factoryColour)
+			w.appendFloat(f);
+		w.end();
+	}
 	for (int id = 10; id < 12 && spec.parts; id++) {
 		w.begin(kTag_CD_PARTDATA);
 		w.writeInt(kTag_PD_ID, id);
@@ -703,6 +713,74 @@ TEST(extra_cars_random_pool) {
 	// None that the skill allows
 	Game hard(own, { { "9.car", extra["12.car"] } });
 	CHECK(&hard.engine->_cars.randomPool(rnd, 0) == &hard.engine->_cars.ownModels());
+}
+
+TEST(extra_cars_folders) {
+	// A few cars in a folder of their own beside many: each comes up as often as one of the game's
+	std::map<std::string, Bytes> own, extra;
+	for (int i = 1; i <= 30; i++) {
+		CarSpec c;
+		c.id = i;
+		c.skill = i == 30 ? 3 : 0;
+		(i <= 4 ? own : extra)[format(i <= 4 ? "Data/Cars/%d.car" : i <= 26 ? "%d.car" : i <= 29 ? "few/%d.car" : "hard/%d.car", i)] = makeCar(c);
+	}
+	extra["few/again.car"] = extra["5.car"];
+	extra["few/deeper/31.car"] = { 1 };
+	extra["none/readme.txt"] = { 1 };
+	Game game(own, extra);
+	const CarList &cars = game.engine->_cars;
+	CHECK_EQ(cars.models().size(), (size_t)30);
+	MsvcRandom rnd;
+	rnd.setSeed(1);
+	int ofGame = 0, many = 0, few = 0, hard = 0;
+	for (int i = 0; i < 14000; i++) {
+		const std::vector<CarModel *> &pool = cars.randomPool(rnd, 0);
+		ofGame += pool.size() == 4 && !pool[0]->_extra;
+		many += pool.size() == 22 && pool[0]->_extra;
+		few += pool.size() == 3 && pool[0]->_id == 27;
+		hard += pool[0]->_id == 30;
+	}
+	// Half the game's; the rest 4 (of 22, no more than the game has) to 3
+	CHECK_EQ(ofGame + many + few, 14000);
+	CHECK(std::abs(ofGame / 14000.0 - 0.5) < 0.02);
+	CHECK(std::abs(few / 14000.0 - 0.5 * 3 / 7) < 0.02);
+	// None that the skill does not allow, and one it allows now
+	CHECK_EQ(hard, 0);
+	for (int i = 0; i < 1000; i++)
+		hard += cars.randomPool(rnd, 3)[0]->_id == 30;
+	CHECK(hard > 0);
+}
+
+TEST(factory_colour) {
+	const float nan = std::numeric_limits<float>::quiet_NaN();
+	CarSpec plain, steel, odd, cut;
+	steel.id = 2;
+	steel.factoryColour = { 0.5f, 0.25f, 0.75f };
+	odd.id = 3;
+	odd.factoryColour = { 1e30f, nan, -1.0f };
+	cut.id = 4;
+	cut.factoryColour = { 0.5f };
+	Game game({ { "Data/Cars/1.car", makeCar(plain) }, { "Data/Cars/2.car", makeCar(steel) },
+	            { "Data/Cars/3.car", makeCar(odd) }, { "Data/Cars/4.car", makeCar(cut) } });
+	for (Vec3 &c : game.engine->_paintColors)
+		c = Vec3(0.125f, 0.125f, 0.125f);
+	// The random colour of the original, or the factory's: the same random numbers are taken
+	const int expected[4][3] = { { 33, 32, 33 }, { 132, 65, 198 }, { 255, 0, 0 }, { 0, 0, 0 } };
+	float next = 0.0f;
+	for (int i = 0; i < 4; i++) {
+		CarModel *model = game.engine->_cars.find(i + 1, true);
+		CHECK(model != nullptr);
+		if (!model)
+			return;
+		MsvcRandom rnd;
+		rnd.setSeed(5);
+		CarInstance car(model, rnd);
+		for (int k = 0; k < 3; k++)
+			CHECK_EQ((int)car._paintTexture.rgba[k], expected[i][k]);
+		const float after = rnd.frand(1.0f);
+		CHECK(i == 0 || after == next);
+		next = after;
+	}
 }
 
 TEST(extra_cars_unloaded) {

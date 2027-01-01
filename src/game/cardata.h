@@ -132,6 +132,12 @@ public:
 
 	const PartDef *findPart(int id) const;
 
+	/**
+	 * The paint of a new car: the factory's, which only files made for this port name, or else @p random,
+	 * as the original paints every car
+	 */
+	Vec3 newPaint(const Vec3 &random) const { return _hasFactoryColour ? _factoryColour : random; }
+
 	int _id;
 	std::string _name;
 	int _minSkill;
@@ -145,6 +151,8 @@ public:
 	std::vector<Mesh3D *> _specMeshes;   ///< same indexing
 	std::vector<PartDef *> _parts;       ///< file order
 	std::vector<IgnitionSound> _ignitionSounds;
+	bool _hasFactoryColour = false;      ///< CD_FACTORYCOLOR
+	Vec3 _factoryColour;
 
 private:
 	SeekableReadStream *open(Resources &res) const;
@@ -156,7 +164,8 @@ private:
 
 /**
  * Every car model of Data\Cars, loaded (header only) at start-up (AutoDataList), and then those of
- * Platform::carsDir(): fan-made ones, which the original finds in Data\Cars when a player puts them there
+ * Platform::carsDir(): fan-made ones, which the original finds in Data\Cars when a player puts them there.
+ * The folders in it are groups of their own for randomPool()
  */
 class CarList {
 public:
@@ -175,7 +184,9 @@ public:
 	/**
 	 * What a random car for a mechanic of @p skill is drawn from: every model, as in the original. With
 	 * extra ones, those or the game's own by the number of each that the skill allows, but the extra ones
-	 * at most every second time: there may be ten times as many
+	 * at most every second time: there may be ten times as many. Of several folders of extra ones each has
+	 * its share by the number of its cars too, a big one no more than the game's own would have: a few cars
+	 * beside a hundred would hardly ever come up otherwise
 	 */
 	const std::vector<CarModel *> &randomPool(MsvcRandom &rnd, int skill) const;
 	/**
@@ -189,6 +200,7 @@ private:
 
 	std::vector<CarModel *> _models; ///< _own, then _extra (owned)
 	std::vector<CarModel *> _own, _extra;
+	std::vector<std::vector<CarModel *>> _extraFolders; ///< _extra by the folder they are in
 	Resources *_res = nullptr;
 	bool _hasNameless = false; ///< a car file could not even be listed
 };

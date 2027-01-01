@@ -34,6 +34,7 @@ enum TagId {
 	kTag_CD_SOUND_FALSESTART = 208,
 	kTag_CD_SOUND_IGNITION = 209,
 	kTag_CD_MINSKILL = 210,
+	kTag_CD_FACTORYCOLOR = 250, ///< of this port: the colour of a new car (three floats, 0 to 1)
 	kTag_PD_ID = 300,
 	kTag_PD_NAME = 301,
 	kTag_PD_CUSTOM = 302,
