@@ -126,6 +126,8 @@ def main():
                     left -= len(piece)
                     throttle(len(piece))
 
+    # (the default, 5 waiting connections, drops some of the catalogue's pictures)
+    ThreadingHTTPServer.request_queue_size = 128
     server = ThreadingHTTPServer(('127.0.0.1', opt.port), Handler)
     print('http://localhost:%d/ (%spage: %s, data: %s)' % (opt.port, 'site: %s, under play/ the ' % opt.site if opt.site else '',
                                                        opt.root, opt.data), flush=True)
