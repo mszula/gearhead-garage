@@ -240,6 +240,10 @@ player can turn off. It is on until then: hardly anybody would find a switch tha
   the updates' (blocks of 64 KB: a car is read whole). Its two lists are empty, nothing is fetched
   ahead. The game reads the header of every car at its start; the headers are overlays in the
   manifest, so that costs its 0.2 MB instead of a block of every car.
+* **The classics** (2027-01-01): five cars made from scratch for this port are in the same pack, in the
+  folder `classics`. The tool puts each folder into a cabinet of its own (`classics.cab`, 6 MB), so
+  they came without the 128 MB again. The manifest's hash is the key of the browser's cache, so a
+  changed pack fetches the players' cars again as they come up.
 * **The page**: the meta tag `ghg-cars` says where the pack is; empty (the default), nothing of
   this shows. Else the start screen has a switch, on at first and remembered (`ghg-cars` in
   localStorage: `off`). On, the manifest is fetched with the start, and the game gets `--web-cars`
@@ -256,8 +260,10 @@ player can turn off. It is on until then: hardly anybody would find a switch tha
   is asked for. The game then takes one of its own cars.
 * **The engine**: `/cars` is mounted beside `/data`. The extra models come after the game's
   (`CarList`), and a random car is drawn from one of the two groups, at most every second time from
-  the extra ones: drawn from one list, the game's own would hardly come up. Without a pack the draw
-  takes the same random numbers as before. The original keeps every model it loaded, about 8 MB
+  the extra ones: drawn from one list, the game's own would hardly come up. Of the extra ones each
+  folder has a share by the number of its cars, a big one no more than the game's own would have: one of
+  the classics comes up about as often as a car of the game, not once in 300 times. Without a pack the
+  draw takes the same random numbers as before. The original keeps every model it loaded, about 8 MB
   each; extra ones that no car uses are unloaded before the next is drawn (after 70 cars at the
   auction 0.2 GB natively instead of 0.6; the browser's heap stayed at 77 MB).
 * **The saves**: the original drops cars it does not know from a mechanic without a word, and the
@@ -286,7 +292,7 @@ player can turn off. It is on until then: hardly anybody would find a switch tha
      (`GHG_WEB_DATA_URL`, written into the page's `ghg-data` tag). Tried locally: the package's
      page on one origin and the data on another (`tools/web_serve.py --cors`) reach the sign-in
      screen.
-* The fan-made cars (`cars.cab`, `cars.manifest`) are served like the data, from the address in
+* The fan-made cars (`cars.cab`, `classics.cab`, `cars.manifest`) are served like the data, from the address in
   `GHG_WEB_CARS_URL`; none, and the page does not offer them.
 
 ## 3. Decisions

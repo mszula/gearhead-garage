@@ -21,7 +21,9 @@ makes the optional pack of more cars (docs/WEB.md, "Fan-made cars") from the car
 without the extension .car too: OUT.cab next to the manifest, in the same form. The game's own cars
 (--game: whose number it has already) are left out. The two lists at the manifest's end are empty: a
 car is fetched when the game reads it. Its header, which the game reads of every car at its start, is
-an overlay.
+an overlay. The cars of a folder in DIR go into a cabinet of their own, FOLDER.cab, and the manifest
+describes them all as one whole (format 2): the game gives them a share of their own among the random
+cars, and one cabinet can change (under a new name, as the .cab files are kept for good) without the other.
 
 The format, little-endian, read by src/platform/web_data.cpp and web/data.js:
   "GHGWEB1\\0" (one cabinet) or "GHGWEB2\\0" (parts)
@@ -244,41 +246,52 @@ def cars_pack(cars_dir, out_path, game):
             header = car_header(data) if path.lower().endswith('.car') else None
             if header:
                 known[header[0]] = path
-    files, cab, own, others = [], bytearray(), 0, []
-    for n in sorted(os.listdir(cars_dir), key=str.lower):
-        path = os.path.join(cars_dir, n)
-        if n.startswith('.') or not os.path.isfile(path):
-            continue
-        data = open(path, 'rb').read()
-        header = car_header(data)
-        if header is None:
-            others.append(n)
-            continue
-        car_id, name, end = header
-        if car_id in known:
-            own += 1
-            if known[car_id].lower() != 'data/cars/' + n.lower():
-                print('%s (car %d, %s) is left out: %s has that number' % (n, car_id, name, known[car_id]))
-            continue
-        n = n if n.lower().endswith('.car') else n + '.car'
-        known[car_id] = n
-        chunks, raw = pack(data)
-        f = dict(path=n, size=len(data), offset=len(cab), stored=len(raw), chunks=[], overlay=[(0, data[:end])])
-        pos = len(cab)
-        for size, piece in chunks:
-            f['chunks'].append((pos, size, piece))
-            pos += 2 + size
-        cab += raw
-        files.append(f)
+    visible = [n for n in sorted(os.listdir(cars_dir), key=str.lower) if not n.startswith('.')]
+    folders = [n for n in visible if os.path.isdir(os.path.join(cars_dir, n))]
+    files, parts, firsts, whole, own, others = [], [], [], bytearray(), 0, []
+    for folder in [''] + folders:
+        where = os.path.join(cars_dir, folder)
+        cab, start = bytearray(), (len(whole) + CARS_BLOCK - 1) // CARS_BLOCK * CARS_BLOCK
+        for n in sorted(os.listdir(where), key=str.lower):
+            path = os.path.join(where, n)
+            if n.startswith('.') or not os.path.isfile(path):
+                continue
+            n = folder + '/' + n if folder else n
+            data = open(path, 'rb').read()
+            header = car_header(data)
+            if header is None:
+                others.append(n)
+                continue
+            car_id, name, end = header
+            if car_id in known:
+                own += 1
+                if known[car_id].lower() != 'data/cars/' + n.lower():
+                    print('%s (car %d, %s) is left out: %s has that number' % (n, car_id, name, known[car_id]))
+                continue
+            n = n if n.lower().endswith('.car') else n + '.car'
+            known[car_id] = n
+            chunks, raw = pack(data)
+            pos = start + len(cab)
+            f = dict(path=n, size=len(data), offset=pos, stored=len(raw), chunks=[], overlay=[(0, data[:end])])
+            for size, piece in chunks:
+                f['chunks'].append((pos, size, piece))
+                pos += 2 + size
+            cab += raw
+            files.append(f)
+        if cab:
+            # (the cabinets one after the other, each from a block)
+            whole += bytes(start - len(whole)) + cab
+            parts.append(((folder or os.path.splitext(os.path.basename(out_path))[0]) + '.cab', bytes(cab)))
+            firsts.append(start // CARS_BLOCK)
     if not files:
         sys.exit('%s has no car file that the game has not' % cars_dir)
-    cab_name = os.path.splitext(os.path.basename(out_path))[0] + '.cab'
-    cab = bytes(cab)
-    out = manifest([(cab_name, cab)], [0], cab, files, [], [], CARS_BLOCK)
-    open(os.path.join(os.path.dirname(os.path.abspath(out_path)), cab_name), 'wb').write(cab)
+    out = manifest(parts, firsts, bytes(whole), files, [], [], CARS_BLOCK)
+    for cab_name, cab in parts:
+        open(os.path.join(os.path.dirname(os.path.abspath(out_path)), cab_name), 'wb').write(cab)
     open(out_path, 'wb').write(out)
-    print('%s: %d cars, %d bytes (%d gzipped); %s: %d MB of %d MB of car files' % (
-        out_path, len(files), len(out), len(zlib.compress(out, 9)), cab_name, len(cab) >> 20,
+    print('%s: %d cars, %d bytes (%d gzipped); %s of %d MB of car files' % (
+        out_path, len(files), len(out), len(zlib.compress(out, 9)),
+        ', '.join('%s: %.1f MB' % (cab_name, len(cab) / 1048576) for cab_name, cab in parts),
         sum(f['size'] for f in files) >> 20))
     print('left out: %d cars of the game, %d files that are not cars%s' % (
         own, len(others), ' (%s)' % ', '.join(others) if others else ''))

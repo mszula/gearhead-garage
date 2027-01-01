@@ -144,7 +144,7 @@ files, without those the game has; the start screen has its switch when the page
 (`GHG_WEB_CARS_URL` for the package, `?cars=` on this machine):
 
 ```bash
-tools/web_manifest.py --cars /path/to/the/cars work/web-data/cars.manifest --game work/game/Latest   # and cars.cab
+tools/web_manifest.py --cars /path/to/the/cars work/web-data/cars.manifest --game work/game/Latest   # and cars.cab, FOLDER.cab for each folder in it
 tools/web_serve.py                          # http://localhost:8643/?cars=data/
 ```
 
