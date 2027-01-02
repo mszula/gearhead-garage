@@ -14,7 +14,8 @@ takes them all anew, and car numbers (IDs) only those cars'. A new car gets a li
 site/assets/cars/cars.json, which the two pages read. Its number, name, origin and skill come from the
 car; the rest is written by hand, and kept:
 
-  kind     street, rod, race, truck or odd: the catalogue's filter (street unless you change it)
+  kind     street, rod, race, truck, screen or odd: the catalogue's filter (street unless you change
+           it); the home page shows its own of the kind screen apart, the others by their year
   pick     true: among the few players' cars that the home page shows
   colour, text
            what the home page says of a car of our own

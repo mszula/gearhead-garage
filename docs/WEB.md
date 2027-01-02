@@ -240,12 +240,12 @@ player can turn off. It is on until then: hardly anybody would find a switch tha
   the updates' (blocks of 64 KB: a car is read whole). Its two lists are empty, nothing is fetched
   ahead. The game reads the header of every car at its start; the headers are overlays in the
   manifest, so that costs its 0.2 MB instead of a block of every car.
-* **This port's own cars**: eleven made from scratch are in the same pack, five in the folder `classics`
-  (2027-01-01), six in `classics2` (2027-01-02). The tool puts each folder into a cabinet of its own
-  (`classics.cab`, 6 MB, and `classics2.cab`, 8 MB), so they came without the 128 MB again. A cabinet
-  is served as never changing: new cars go into a new folder, not into one that is out already. The
-  manifest's hash is the key of the browser's cache, so a changed pack fetches the players' cars again
-  as they come up.
+* **This port's own cars**: thirty made from scratch are in the same pack, five in the folder `classics`
+  (2027-01-01), six in `classics2` (2027-01-02), nineteen in `classics3` (2027-01-02). The tool puts each
+  folder into a cabinet of its own (`classics.cab`, 6 MB, `classics2.cab`, 8 MB, and `classics3.cab`,
+  30 MB), so they came without the 128 MB again. A cabinet is served as never changing: new cars go into
+  a new folder, not into one that is out already. The manifest's hash is the key of the browser's cache,
+  so a changed pack fetches the players' cars again as they come up.
 * **The page**: the meta tag `ghg-cars` says where the pack is; empty (the default), nothing of
   this shows. Else the start screen has a switch, on at first and remembered (`ghg-cars` in
   localStorage: `off`). On, the manifest is fetched with the start, and the game gets `--web-cars`
@@ -273,8 +273,9 @@ player can turn off. It is on until then: hardly anybody would find a switch tha
   missing"); Cancel leaves the save as it is.
 * **Whose they are**: players', and the files do not name them. The web page says so and asks them to
   get in touch, to be named or to have a car taken out.
-* **The list on the web page** (2027-01-01): the home page shows this port's own cars turning and a few of
-  the players', `site/cars.html` all of them, each under where it is from. Both read
+* **The list on the web page** (2027-01-01): the home page shows this port's own cars turning, in three
+  groups (classics, modern ones from 2000 on, and those after films and cartoons), and a few of the
+  players', `site/cars.html` all of them, each under where it is from. Both read
   `site/assets/cars/cars.json`. `tools/site_cars.py` adds the cars of the pack's folder that it lacks and
   has the game take their pictures (the camera's ray-traced photo), so after a change of the pack:
 
@@ -306,8 +307,8 @@ player can turn off. It is on until then: hardly anybody would find a switch tha
      (`GHG_WEB_DATA_URL`, written into the page's `ghg-data` tag). Tried locally: the package's
      page on one origin and the data on another (`tools/web_serve.py --cors`) reach the sign-in
      screen.
-* The extra cars (`cars.cab`, `classics.cab`, `classics2.cab`, `cars.manifest`) are served like the data,
-  from the address in `GHG_WEB_CARS_URL`; none, and the page does not offer them.
+* The extra cars (`cars.cab`, `classics.cab`, `classics2.cab`, `classics3.cab`, `cars.manifest`) are served
+  like the data, from the address in `GHG_WEB_CARS_URL`; none, and the page does not offer them.
 
 ## 3. Decisions
 
