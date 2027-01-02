@@ -20,9 +20,10 @@ car; the rest is written by hand, and kept:
            what the home page says of a car of our own
   by       who made it, where known
   turn     how many 42nds of a turn to turn the car further for its photo (21: it drives backwards)
+  seed     what to draw its state from instead of its number: a car can come without its hood
 
-Needs Pillow and the game's files. Every random number comes from the car's own number, so that the
-same car always gets the same paint.
+Needs Pillow and the game's files. Every random number comes from the car's own number (or its seed),
+so that the same car always gets the same paint.
 """
 import argparse
 import concurrent.futures
@@ -38,7 +39,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'site', 'assets', 'cars')
 LIST = os.path.join(OUT, 'cars.json')
-FIELDS = ('id', 'name', 'origin', 'kind', 'skill', 'colour', 'text', 'by', 'pick', 'turn')
+FIELDS = ('id', 'name', 'origin', 'kind', 'skill', 'colour', 'text', 'by', 'pick', 'turn', 'seed')
 ORIGINS = ('ours', 'players', 'game')
 
 TURNS = 42                         # presses of the right arrow in a full turn
@@ -118,7 +119,7 @@ def photos(binary, game, car, shots, first, samples):
             os.mkdir(os.path.join(run, 'cars'))
             os.symlink(os.path.realpath(car['path']), os.path.join(run, 'cars', 'car.car'))
             options += ['--cars', os.path.join(run, 'cars')]
-        for setting in ('gearhead_carid=%d' % car['id'], 'gearhead_seed=%d' % car['id'], 'renderer=software',
+        for setting in ('gearhead_carid=%d' % car['id'], 'gearhead_seed=%d' % car.get('seed', car['id']), 'renderer=software',
                         'antialiasing=ssaa', 'texture_filter=trilinear', 'photo=raytraced', 'photo_samples=%d' % samples,
                         'render_threads=2'):
             options += ['--set', setting]
@@ -170,6 +171,8 @@ def main():
         with open(LIST, encoding='utf-8') as f:
             listed = {car['id']: car for car in json.load(f)}
     found = find_cars(args.folder, args.game)
+    for number, car in found.items():
+        car['seed'] = listed.get(number, {}).get('seed', number)
     for number in sorted(set(listed) - set(found)):
         print('listed, but not in the folders: %d, %s' % (number, listed[number]['name']))
 

@@ -63,7 +63,7 @@
 						<label class="switch" id="cars-switch" data-cars hidden>
 							<input type="checkbox" id="cars-on" checked>
 							<span class="switch__name">Extra cars</span>
-							<span class="switch__text" id="cars-text" aria-live="polite">Our own classics and more than 150 cars made by players, next to the game’s.</span>
+							<span class="switch__text" id="cars-text" aria-live="polite">Our own cars and more than 150 made by players, next to the game’s.</span>
 						</label>
 					</div>
 					<p class="hero__alt">Have the CD? <a href="#download">Get the app</a> for Windows, macOS, Linux or a handheld.</p>
@@ -553,7 +553,7 @@
 					<summary class="faq__q">What are the extra cars?</summary>
 					<div class="faq__a">
 						<p>Our own, made from scratch for this port, and more than 150 that players made for the game. In the browser they come up at the auction and in the random jobs, at most every second time, so the game’s own stay around. Each is downloaded when it comes up, about 1&nbsp;MB, and kept for the next time. <a href="cars.html">See them all</a>.</p>
-						<p>Each of our own comes up in its factory colour about as often as one of the game’s cars, and its catalog has parts the factory never sold, such as a wedding kit for the Tin Snail. The Tin Snail is there from the start; the others wait until your mechanic has more skill.</p>
+						<p>Each of our own comes up in its factory colour about as often as one of the game’s cars, and its catalog has parts the factory never sold, such as a wedding kit for the Tin Snail. The Tin Snail and the Flat Four Bug are there from the start; the others wait until your mechanic has more skill.</p>
 						<p>For the cars of the game only, turn off Extra cars by the <a href="#top">Play button</a> before you start. The browser remembers it.</p>
 						<p>If you turn them off while a mechanic owns one, the sign-in sheet asks first: Cancel keeps it for when they are back on, OK goes on without it.</p>
 						<p>The players’ cars are mostly from the early 2000s, and the files don’t say whose they are. Is one of them yours? <a href="https://github.com/mszula/gearhead-garage/issues/new">Tell us</a>, to have your name here or the car taken out.</p>
@@ -877,7 +877,7 @@
 		const table = Cars.turntable(document.getElementById('show-car'), document.getElementById('show-left'), document.getElementById('show-right'));
 		const picks = document.getElementById('show-picks');
 		const pickCar = (car) => {
-			table.show(`assets/cars/${car.id}-turn.webp`, 42, 5);
+			table.show(`assets/cars/${car.id}-turn.webp`, 42, (5 + (car.turn || 0)) % 42); // (as its photo)
 			document.getElementById('show-name').textContent = car.name;
 			document.getElementById('show-text').textContent = car.text || '';
 			document.getElementById('show-colour').textContent = car.colour || 'Any';

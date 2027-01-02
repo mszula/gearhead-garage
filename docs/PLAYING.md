@@ -54,7 +54,7 @@ hundred others. A car whose number the game has already is left out. In the brow
 where the server has a pack of them; the switch "Extra cars" on the start screen, and by Play on the home
 page, leaves them out. The web page shows [every car](https://gearhead.dx9.eu/cars.html) of its pack.
 
-The original paints every car in a random colour. This port's own classics, which the web page's
+The original paints every car in a random colour. This port's own cars, which the web page's
 pack has too, name their factory colour in the file (the field `CD_FACTORYCOLOR`, 250: three
 floats), and come up in it at the auction and in the random jobs.
 

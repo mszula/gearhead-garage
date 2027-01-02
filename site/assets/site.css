@@ -438,11 +438,12 @@ main { min-width: 0; padding: 0 clamp(1rem, 4vw, 3rem) 3rem; }
 }
 .show__picks {
 	grid-column: 1 / -1;
-	display: grid; grid-template-columns: repeat(auto-fit, minmax(7.2rem, 1fr)); gap: .6rem;
+	display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .6rem;
 	padding: .75rem;
 	border-top: 2px solid #101010;
 }
 .show__pick {
+	display: flex; flex-direction: column; align-items: stretch; /* (a button centres its content: the photos would not line up) */
 	padding: 0 0 .4rem;
 	font: 700 1.05rem/1.15 var(--label); color: var(--steel-300); text-align: center;
 	background: var(--steel-800);
